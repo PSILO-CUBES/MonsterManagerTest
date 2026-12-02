@@ -110,7 +110,7 @@ func _run() -> void:
 	var wild: Array = data.FREE_BATTLE_ENEMIES.keys().slice(0, 3)
 
 	for round_number in [1, 2]:
-		ranch.open_battle_menu()
+		ranch.open_menu(ranch.battle_menu)
 		await _frames(3)
 		var clock: float = game.ranch_seconds
 		ranch.battle_menu.battle_chosen.emit(team, wild)
@@ -137,7 +137,7 @@ func _run() -> void:
 		for m in game.monsters:
 			m.injured = false
 
-	ranch.open_globe()
+	ranch.open_menu(ranch.globe)
 	await _frames(3)
 	ranch.globe.places["plains"].pressed.emit()
 	seen = await _watch("to plains", "5_to_plains", _esc)

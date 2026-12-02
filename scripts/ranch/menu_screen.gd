@@ -2,7 +2,7 @@ class_name MenuScreen
 extends CanvasLayer
 ## What every full-screen menu shares: the dark shade over what is behind it, the
 ## ranch's look, opening and closing. A new one extends this, calls build() first in
-## its _ready(), and puts its things in _screen.
+## its _ready(), puts its things in _screen, and gets a line in _add_menus() of ranch.gd.
 
 ## Made by add_close_button().
 var close_button: Button

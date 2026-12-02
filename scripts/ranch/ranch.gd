@@ -68,6 +68,8 @@ var achievement_screen := AchievementScreen.new()
 var module_menu := ModuleMenu.new()
 ## Opened from the globe, and goes back to it.
 var belt_menu := BeltMenu.new()
+## The full-screen menus, and the input action that opens and closes each, "" if none.
+var _menus := {}
 ## The module menu was opened from the globe, and goes back to it.
 var _from_globe := false
 ## The challenge battle being fought, if it is one.
@@ -98,38 +100,18 @@ func _ready() -> void:
 	hud.build_pressed.connect(toggle_build)
 	hud.item_pressed.connect(select_tool)
 	hud.station_grabbed.connect(grab_station)
-	hud.battle_pressed.connect(open_battle_menu)
+	_add_menus()
 	battle_menu.battle_chosen.connect(func(fighters: Array[RaisedMonster], wild: Array) -> void:
 		go_to_battle(fighters, wild))
 	battle_menu.challenge_chosen.connect(func(fighters: Array[RaisedMonster], challenge: Dictionary) -> void:
 		go_to_battle(fighters, challenge["team"], challenge))
-	# The menu takes the whole screen.
-	battle_menu.visibility_changed.connect(func() -> void: hud.visible = not battle_menu.visible)
-	hud.hunt_pressed.connect(open_globe)
 	globe.node_chosen.connect(go_to_hunt)
-	globe.visibility_changed.connect(func() -> void: hud.visible = not globe.visible)
-	add_child(globe)
-	hud.monstropedia_pressed.connect(open_monstropedia)
-	monstropedia.visibility_changed.connect(func() -> void: hud.visible = not monstropedia.visible)
-	add_child(monstropedia)
-	hud.calendar_pressed.connect(open_calendar)
-	hud.skip_day_pressed.connect(skip_day)
-	calendar.visibility_changed.connect(func() -> void: hud.visible = not calendar.visible)
-	add_child(calendar)
-	hud.shop_pressed.connect(open_shop)
-	shop.visibility_changed.connect(func() -> void: hud.visible = not shop.visible)
-	shop.skin_chosen.connect(wear_island)
-	add_child(shop)
-	hud.achievements_pressed.connect(open_achievements)
-	achievement_screen.visibility_changed.connect(func() -> void: hud.visible = not achievement_screen.visible)
-	add_child(achievement_screen)
-	hud.modules_pressed.connect(open_modules)
 	globe.modules_pressed.connect(open_modules)
-	module_menu.visibility_changed.connect(_on_module_menu_toggled)
-	add_child(module_menu)
 	globe.belt_pressed.connect(open_belt)
 	belt_menu.closed.connect(globe.open)
-	add_child(belt_menu)
+	module_menu.visibility_changed.connect(_on_module_menu_toggled)
+	shop.skin_chosen.connect(wear_island)
+	hud.skip_day_pressed.connect(skip_day)
 	debug_menu.spawn_chosen.connect(spawn_monster)
 	debug_menu.island_chosen.connect(change_island)
 	add_child(debug_menu)
@@ -142,6 +124,28 @@ func _ready() -> void:
 	# A ranch with nothing on it opens ready for building.
 	build_mode = Game.stations.is_empty()
 	_apply_build_mode()
+
+
+## Every full-screen menu: what opens it, and the input action that does too.
+func _add_menus() -> void:
+	_add_menu(battle_menu, hud.battle_pressed, "battle_menu")
+	_add_menu(globe, hud.hunt_pressed, "hunt_menu")
+	_add_menu(monstropedia, hud.monstropedia_pressed, "monstropedia")
+	_add_menu(calendar, hud.calendar_pressed, "calendar")
+	_add_menu(shop, hud.shop_pressed, "shop")
+	_add_menu(achievement_screen, hud.achievements_pressed)
+	_add_menu(module_menu, hud.modules_pressed)
+	_add_menu(belt_menu)
+
+
+func _add_menu(menu: MenuScreen, opener := Signal(), key := "") -> void:
+	_menus[menu] = key
+	if not opener.is_null():
+		opener.connect(open_menu.bind(menu))
+	# A menu takes the whole screen.
+	menu.visibility_changed.connect(func() -> void: hud.visible = not menu.visible)
+	if menu.get_parent() == null:
+		add_child(menu)
 
 
 func _process(delta: float) -> void:
@@ -173,9 +177,14 @@ func mouse_world() -> Vector2:
 
 ## A menu that takes the whole screen is open, or a monster is changing form.
 func _menu_open() -> bool:
-	return battle_menu.visible or globe.visible or monstropedia.visible or calendar.visible or shop.visible \
-			or module_menu.visible or belt_menu.visible or achievement_screen.visible \
-			or evolution != null
+	return _current_menu() != null or evolution != null
+
+
+func _current_menu() -> MenuScreen:
+	for menu: MenuScreen in _menus:
+		if menu.visible:
+			return menu
+	return null
 
 
 # --- Input ------------------------------------------------------------------
@@ -220,53 +229,20 @@ func _let_go() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if evolution != null:
 		return
-	if battle_menu.visible:
+	var current := _current_menu()
+	if current != null:
 		if event.is_action_pressed("ui_cancel"):
-			battle_menu.back()
-		elif event.is_action_pressed("battle_menu"):
-			battle_menu.close()
+			current.back()
+		elif _menus[current] != "" and event.is_action_pressed(_menus[current]):
+			current.close()
 		return
-	if globe.visible:
-		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("hunt_menu"):
-			globe.close()
-		return
-	if monstropedia.visible:
-		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("monstropedia"):
-			monstropedia.close()
-		return
-	if module_menu.visible:
-		if event.is_action_pressed("ui_cancel"):
-			module_menu.close()
-		return
-	if belt_menu.visible:
-		if event.is_action_pressed("ui_cancel"):
-			belt_menu.back()
-		return
-	if shop.visible:
-		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("shop"):
-			shop.close()
-		return
-	if achievement_screen.visible:
-		if event.is_action_pressed("ui_cancel"):
-			achievement_screen.close()
-		return
-	if calendar.visible:
-		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("calendar"):
-			calendar.close()
-		return
+	for menu: MenuScreen in _menus:
+		if _menus[menu] != "" and event.is_action_pressed(_menus[menu]):
+			open_menu(menu)
+			return
 	if event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_F1:
 		debug_menu.visible = not debug_menu.visible
-	elif event.is_action_pressed("battle_menu"):
-		open_battle_menu()
-	elif event.is_action_pressed("hunt_menu"):
-		open_globe()
-	elif event.is_action_pressed("monstropedia"):
-		open_monstropedia()
-	elif event.is_action_pressed("calendar"):
-		open_calendar()
-	elif event.is_action_pressed("shop"):
-		open_shop()
 	elif event.is_action_pressed("debug_restart"):
 		Game.new_ranch()
 		get_tree().reload_current_scene()
@@ -608,19 +584,11 @@ func _show_next_change() -> void:
 
 func _end_change() -> void:
 	evolution = null
-	hud.visible = not (battle_menu.visible or globe.visible or monstropedia.visible or calendar.visible)
+	hud.visible = not _menu_open()
 	_show_next_change()
 
 
 # --- Battles ----------------------------------------------------------------
-
-func open_battle_menu() -> void:
-	if build_mode or battle != null or hunt != null:
-		return
-	_empty_hands()
-	battle_menu.open()
-	_update_hover()
-
 
 ## Puts down whatever you are holding, before a menu takes the screen.
 func _empty_hands() -> void:
@@ -695,34 +663,21 @@ func skip_day() -> void:
 	hud.say("Day %d" % Game.day())
 
 
-func open_shop() -> void:
+func open_menu(menu: MenuScreen) -> void:
 	if build_mode or battle != null or hunt != null:
 		return
 	_empty_hands()
-	shop.open()
-	_update_hover()
-
-
-func open_achievements() -> void:
-	if build_mode or battle != null or hunt != null:
-		return
-	_empty_hands()
-	achievement_screen.open()
+	menu.open()
 	_update_hover()
 
 
 func open_modules() -> void:
-	if build_mode or battle != null or hunt != null:
-		return
-	_empty_hands()
-	_from_globe = globe.visible
+	_from_globe = true
 	globe.close()
-	module_menu.open()
-	_update_hover()
+	open_menu(module_menu)
 
 
 func _on_module_menu_toggled() -> void:
-	hud.visible = not module_menu.visible
 	if not module_menu.visible and _from_globe:
 		_from_globe = false
 		globe.open()
@@ -731,34 +686,9 @@ func _on_module_menu_toggled() -> void:
 func open_belt() -> void:
 	globe.close()
 	belt_menu.open()
-	hud.visible = false
-
-
-func open_calendar() -> void:
-	if build_mode or battle != null or hunt != null:
-		return
-	_empty_hands()
-	calendar.open()
-	_update_hover()
-
-
-func open_monstropedia() -> void:
-	if build_mode or battle != null or hunt != null:
-		return
-	_empty_hands()
-	monstropedia.open()
-	_update_hover()
 
 
 # --- Catching ---------------------------------------------------------------
-
-func open_globe() -> void:
-	if build_mode or battle != null or hunt != null:
-		return
-	_empty_hands()
-	globe.open()
-	_update_hover()
-
 
 ## Loads the place behind the loading bar, then goes there.
 func go_to_hunt(node_id: String) -> void:

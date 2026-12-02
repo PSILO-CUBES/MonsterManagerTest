@@ -28,13 +28,13 @@ func _run() -> void:
 	if ranch.build_mode:
 		await _key(KEY_B)
 	var menus := {
-		"battle": [ranch.battle_menu, KEY_F, ranch.open_battle_menu],
-		"globe": [ranch.globe, KEY_H, ranch.open_globe],
-		"monstropedia": [ranch.monstropedia, KEY_M, ranch.open_monstropedia],
-		"calendar": [ranch.calendar, KEY_C, ranch.open_calendar],
-		"shop": [ranch.shop, KEY_P, ranch.open_shop],
-		"achievements": [ranch.achievement_screen, KEY_NONE, ranch.open_achievements],
-		"modules": [ranch.module_menu, KEY_NONE, ranch.open_modules],
+		"battle": [ranch.battle_menu, KEY_F, ranch.open_menu],
+		"globe": [ranch.globe, KEY_H, ranch.open_menu],
+		"monstropedia": [ranch.monstropedia, KEY_M, ranch.open_menu],
+		"calendar": [ranch.calendar, KEY_C, ranch.open_menu],
+		"shop": [ranch.shop, KEY_P, ranch.open_menu],
+		"achievements": [ranch.achievement_screen, KEY_NONE, ranch.open_menu],
+		"modules": [ranch.module_menu, KEY_NONE, ranch.open_menu],
 	}
 	var others := func(menu) -> bool:
 		return menus.values().all(func(row: Array) -> bool: return row[0] == menu or not row[0].visible)
@@ -47,7 +47,7 @@ func _run() -> void:
 			_check(menu.visible and not ranch.hud.visible and others.call(menu), name + ": its key opens it")
 			await _key(key)
 			_check(not menu.visible and ranch.hud.visible, name + ": and closes it")
-		menus[name][2].call()
+		menus[name][2].call(menu)
 		await _frames(60)
 		_check(menu.visible and not ranch.hud.visible and ranch._menu_open(), name + ": opens")
 		await _shot(name)
@@ -57,7 +57,7 @@ func _run() -> void:
 		_check(menu.visible and others.call(menu), name + ": the keys of the others do nothing")
 		await _click(_button_of(menu).get_global_rect().get_center())
 		_check(not menu.visible and ranch.hud.visible, name + ": its button closes it")
-		menus[name][2].call()
+		menus[name][2].call(menu)
 		await _key(KEY_ESCAPE)
 		_check(not menu.visible and ranch.hud.visible and not ranch._menu_open(), name + ": Esc closes it")
 
