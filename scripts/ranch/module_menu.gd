@@ -1,5 +1,5 @@
 class_name ModuleMenu
-extends CanvasLayer
+extends MenuScreen
 ## Where modules are plugged in: the sockets on the left, a drawer with the ones you
 ## own on the right, and what the one you point at does on top. Drag a key into a
 ## socket to plug it in, and out of it to take it back. Opened from the globe and
@@ -23,11 +23,9 @@ const SPARK_SECONDS := 0.3
 ## Which tab is open, a key of ModuleData.TYPES.
 var type := "analyzer"
 var tabs := {}
-var close_button := Button.new()
 ## The key in your hand, "" if none.
 var held := ""
 
-var _screen := Control.new()
 ## Everything that is drawn, and takes the dragging.
 var _board := Control.new()
 ## Where on the key it was picked up.
@@ -42,15 +40,7 @@ var _plug_time := 0.0
 
 
 func _ready() -> void:
-	layer = 2
-	visible = false
-	_screen.theme = RanchTheme.create()
-	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_screen)
-	var shade := ColorRect.new()
-	shade.color = Color(0.1, 0.09, 0.16, 0.9)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_screen.add_child(shade)
+	build(0.9)
 	_board.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_board.draw.connect(_draw_board)
 	_board.gui_input.connect(_on_board_input)
@@ -67,12 +57,7 @@ func _ready() -> void:
 		tab.pressed.connect(show_type.bind(id))
 		_screen.add_child(tab)
 		tabs[id] = tab
-	close_button.text = "Back (Esc)"
-	close_button.position = Vector2(550.0, 657.0)
-	close_button.size = Vector2(180.0, 48.0)
-	close_button.focus_mode = Control.FOCUS_NONE
-	close_button.pressed.connect(close)
-	_screen.add_child(close_button)
+	add_close_button()
 
 
 func open() -> void:

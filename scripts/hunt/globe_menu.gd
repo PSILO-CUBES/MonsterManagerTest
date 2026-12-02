@@ -1,5 +1,5 @@
 class_name GlobeMenu
-extends CanvasLayer
+extends MenuScreen
 ## The globe: drag to turn it, and pick a place to go and catch monsters. The
 ## places are listed in hunt_data.gd.
 
@@ -52,7 +52,6 @@ var tilt := 0.0
 ## One button per place, by its id.
 var places := {}
 
-var _screen := Control.new()
 var _ball := ColorRect.new()
 var _pins := Control.new()
 ## The button is down, and whether it has moved far enough to be a drag.
@@ -64,17 +63,7 @@ var belt_button := Button.new()
 
 
 func _ready() -> void:
-	layer = 2
-	visible = false
-	_screen.theme = RanchTheme.create()
-	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_screen)
-
-	# Covers the ranch, so clicks stay in the menu.
-	var shade := ColorRect.new()
-	shade.color = Color(0.1, 0.09, 0.16, 0.9)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_screen.add_child(shade)
+	build(0.9)
 
 	_ball.position = MIDDLE - Vector2(REACH, REACH)
 	_ball.size = Vector2(REACH, REACH) * 2.0
@@ -102,13 +91,7 @@ func _ready() -> void:
 		_screen.add_child(button)
 		places[node_id] = button
 
-	var back := Button.new()
-	back.text = "Back (Esc)"
-	back.position = Vector2(550.0, 657.0)
-	back.size = Vector2(180.0, 48.0)
-	back.focus_mode = Control.FOCUS_NONE
-	back.pressed.connect(close)
-	_screen.add_child(back)
+	add_close_button()
 
 	var modules := Button.new()
 	modules.text = "Modules"
@@ -157,10 +140,6 @@ func open() -> void:
 	_dragged = false
 	visible = true
 	_turned()
-
-
-func close() -> void:
-	visible = false
 
 
 ## Runs before the buttons, so a drag can start on one without pressing it.

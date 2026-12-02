@@ -1,5 +1,5 @@
 class_name BeltMenu
-extends CanvasLayer
+extends MenuScreen
 ## Your tool belt: a round socket each for the rope, the cage and the bait you take
 ## on a hunt. Click one for a list of what you own of that kind, and click there to
 ## hang it on the belt. Opened from the globe.
@@ -18,32 +18,17 @@ const ROW := Vector2(276.0, 60.0)
 ## The socket whose list is open, a key of KINDS, or "".
 var opened := ""
 
-var _screen := Control.new()
 var _board := Control.new()
 var _mouse := Vector2.ZERO
 
 
 func _ready() -> void:
-	layer = 2
-	visible = false
-	_screen.theme = RanchTheme.create()
-	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_screen)
-	var shade := ColorRect.new()
-	shade.color = Color(0.1, 0.09, 0.16, 0.9)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_screen.add_child(shade)
+	build(0.9)
 	_board.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_board.draw.connect(_draw_board)
 	_board.gui_input.connect(_on_board_input)
 	_screen.add_child(_board)
-	var button := Button.new()
-	button.text = "Back (Esc)"
-	button.position = Vector2(550.0, 657.0)
-	button.size = Vector2(180.0, 48.0)
-	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(close)
-	_screen.add_child(button)
+	add_close_button()
 
 
 func open() -> void:

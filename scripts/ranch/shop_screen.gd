@@ -1,5 +1,5 @@
 class_name ShopScreen
-extends CanvasLayer
+extends MenuScreen
 ## The shop: tabs along the top for the credit shop and the gem shop, a bar with the
 ## categories of the open one down the left side, and the cards of the open category
 ## beside it. Opened from Manage or with P. Prices are in ranch_data.gd, and those of
@@ -17,7 +17,6 @@ const BAR_WIDTH := 240.0
 const PAPER := Color("fff1d6")
 const INK := Color("222034")
 
-var close_button := Button.new()
 ## One button for each shop, by its name, and one for each category.
 var shop_tabs := {}
 var tabs := {}
@@ -25,21 +24,12 @@ var tabs := {}
 var shop := "Shop"
 var categories := {}
 
-var _screen := Control.new()
 var _page := Control.new()
 var _cards := HFlowContainer.new()
 
 
 func _ready() -> void:
-	layer = 2
-	visible = false
-	_screen.theme = RanchTheme.create()
-	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_screen)
-	var shade := ColorRect.new()
-	shade.color = Color(0.1, 0.09, 0.16, 0.9)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_screen.add_child(shade)
+	build(0.9)
 
 	var bar := Panel.new()
 	bar.add_theme_stylebox_override("panel",
@@ -71,22 +61,13 @@ func _ready() -> void:
 	_cards.add_theme_constant_override("v_separation", 16)
 	_screen.add_child(_cards)
 
-	close_button.text = "Close (P)"
-	close_button.position = Vector2(18.0, 644.0)
-	close_button.size = Vector2(BAR_WIDTH - 36.0, 52.0)
-	close_button.focus_mode = Control.FOCUS_NONE
-	close_button.pressed.connect(close)
-	_screen.add_child(close_button)
+	add_close_button("Close (P)", Rect2(18.0, 644.0, BAR_WIDTH - 36.0, 52.0))
 	Game.layout_changed.connect(_fill)
 
 
 func open() -> void:
 	visible = true
 	show_shop(shop)
-
-
-func close() -> void:
-	visible = false
 
 
 func show_shop(shop_name: String) -> void:

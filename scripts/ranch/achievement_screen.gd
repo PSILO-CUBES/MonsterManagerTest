@@ -1,5 +1,5 @@
 class_name AchievementScreen
-extends CanvasLayer
+extends MenuScreen
 ## Everything you can achieve, the gems each one pays, and which are done. Opened
 ## from Manage; the list is in achievement_data.gd.
 
@@ -10,41 +10,21 @@ const PAPER := Color("fff1d6")
 const TODO_PAPER := Color("c9bda6")
 const INK := Color("222034")
 
-var close_button := Button.new()
-
-var _screen := Control.new()
 var _page := Control.new()
 
 
 func _ready() -> void:
-	layer = 2
-	visible = false
-	_screen.theme = RanchTheme.create()
-	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_screen)
-	var shade := ColorRect.new()
-	shade.color = Color(0.1, 0.09, 0.16, 0.82)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_screen.add_child(shade)
+	build(0.82)
 	_page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_page.draw.connect(_draw_page)
 	_screen.add_child(_page)
-	close_button.text = "Close (Esc)"
-	close_button.position = Vector2(540.0, 640.0)
-	close_button.size = Vector2(200.0, 48.0)
-	close_button.focus_mode = Control.FOCUS_NONE
-	close_button.pressed.connect(close)
-	_screen.add_child(close_button)
+	add_close_button("Close (Esc)", Rect2(540.0, 640.0, 200.0, 48.0))
 
 
 func open() -> void:
 	visible = true
 	_page.queue_redraw()
-
-
-func close() -> void:
-	visible = false
 
 
 func _draw_page() -> void:

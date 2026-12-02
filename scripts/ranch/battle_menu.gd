@@ -1,5 +1,5 @@
 class_name BattleMenu
-extends CanvasLayer
+extends MenuScreen
 ## Choosing a battle: turn the pyramid and click a kind of battle, pick one to
 ## three of your monsters, then the team to fight, which starts the battle. The
 ## kinds and the teams are listed in ranch_data.gd.
@@ -21,7 +21,6 @@ var mode := 0
 ## first.
 var picked: Array[RaisedMonster] = []
 
-var _screen := Control.new()
 var _title := Label.new()
 var _caption := Label.new()
 var fighters := HFlowContainer.new()
@@ -36,17 +35,7 @@ var wasd_button := Button.new()
 
 
 func _ready() -> void:
-	layer = 2
-	visible = false
-	_screen.theme = RanchTheme.create()
-	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_screen)
-
-	# Covers the ranch, so clicks stay in the menu.
-	var shade := ColorRect.new()
-	shade.color = Color(0.1, 0.09, 0.16, 0.82)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_screen.add_child(shade)
+	build(0.82)
 
 	_add_label(_title, 21.0, 36)
 	pyramid.position = Vector2(340.0, 72.0)
@@ -125,10 +114,6 @@ func open() -> void:
 	(wasd_button if Game.wasd_controls else moba_button).button_pressed = true
 	pyramid.turn_to(0)
 	_show_pyramid()
-
-
-func close() -> void:
-	visible = false
 
 
 ## One step back: from the teams to your monsters, from those to the pyramid,

@@ -1,5 +1,5 @@
 class_name CalendarScreen
-extends CanvasLayer
+extends MenuScreen
 ## The calendar: one season at a time as a grid of its eight days, today lit, the
 ## days with a challenge battle marked, and what each one is below. Also your rank,
 ## credits and medals. Opened from the day clock or with C; the days and fights are in
@@ -18,22 +18,12 @@ const INK := Color("222034")
 var season := 0
 var left_button := Button.new()
 var right_button := Button.new()
-var close_button := Button.new()
 
-var _screen := Control.new()
 var _page := Control.new()
 
 
 func _ready() -> void:
-	layer = 2
-	visible = false
-	_screen.theme = RanchTheme.create()
-	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_screen)
-	var shade := ColorRect.new()
-	shade.color = Color(0.1, 0.09, 0.16, 0.82)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_screen.add_child(shade)
+	build(0.82)
 	_page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_page.draw.connect(_draw_page)
@@ -49,12 +39,7 @@ func _ready() -> void:
 	right_button.position.x = 1160.0
 	left_button.pressed.connect(step.bind(-1))
 	right_button.pressed.connect(step.bind(1))
-	close_button.text = "Close (C)"
-	close_button.position = Vector2(540.0, 640.0)
-	close_button.size = Vector2(200.0, 48.0)
-	close_button.focus_mode = Control.FOCUS_NONE
-	close_button.pressed.connect(close)
-	_screen.add_child(close_button)
+	add_close_button("Close (C)", Rect2(540.0, 640.0, 200.0, 48.0))
 
 
 ## Opens on the season it is now.
@@ -62,10 +47,6 @@ func open() -> void:
 	season = RanchData.SEASONS.find(RanchData.date(Game.day())["season"])
 	visible = true
 	_page.queue_redraw()
-
-
-func close() -> void:
-	visible = false
 
 
 ## The next season along, round to the other end.

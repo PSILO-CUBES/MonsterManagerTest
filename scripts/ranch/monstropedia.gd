@@ -1,5 +1,5 @@
 class_name Monstropedia
-extends CanvasLayer
+extends MenuScreen
 ## The Monstropedia: the evolution tree of one baby at a time (the baby on the left,
 ## a line to each monster it can become, and beside each a box with its name and how
 ## to get it), picked from a strip of babies below, or every tree on one page.
@@ -47,7 +47,6 @@ var data: Dictionary = EvolutionData.TREES
 var selected := 0
 var left_button := Button.new()
 var right_button := Button.new()
-var close_button := Button.new()
 ## The two pages: one baby at a time, or every tree.
 var single_tab := Button.new()
 var all_tab := Button.new()
@@ -56,7 +55,6 @@ var zoom_in_button := Button.new()
 ## Whether the page with every tree is showing.
 var all := false
 
-var _screen := Control.new()
 var _title := Label.new()
 ## Holds the pictures and boxes of the tree on screen, and draws its lines.
 var _tree := Control.new()
@@ -77,17 +75,7 @@ var _zoom_hint := Label.new()
 
 
 func _ready() -> void:
-	layer = 2
-	visible = false
-	_screen.theme = RanchTheme.create()
-	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_screen)
-
-	# Covers the ranch, so clicks stay in the menu.
-	var shade := ColorRect.new()
-	shade.color = Color(0.1, 0.09, 0.16, 0.82)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_screen.add_child(shade)
+	build(0.82)
 
 	_add_label(_title, 14.0, 36)
 	_tree.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -118,12 +106,7 @@ func _ready() -> void:
 	right_button.position = Vector2(left + total + 20.0, STRIP_Y)
 	left_button.pressed.connect(step.bind(-1))
 	right_button.pressed.connect(step.bind(1))
-	close_button.text = "Close (M)"
-	close_button.position = Vector2(1040.0, 630.0)
-	close_button.size = Vector2(200.0, 48.0)
-	close_button.focus_mode = Control.FOCUS_NONE
-	close_button.pressed.connect(close)
-	_screen.add_child(close_button)
+	add_close_button("Close (M)", Rect2(1040.0, 630.0, 200.0, 48.0))
 	for tab: Button in [single_tab, all_tab]:
 		tab.toggle_mode = true
 		tab.size = Vector2(190.0, 48.0)
@@ -165,10 +148,6 @@ func open() -> void:
 			break
 	visible = true
 	_show()
-
-
-func close() -> void:
-	visible = false
 
 
 ## Picks the baby whose tree to look at.
