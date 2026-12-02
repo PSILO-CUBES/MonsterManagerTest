@@ -1,0 +1,15 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ranch/critter.gd" id="1_critter"]
+[ext_resource type="PackedScene" path="res://scenes/creature_view.tscn" id="2_creature"]
+[ext_resource type="Script" path="res://scripts/ranch/egg_view.gd" id="3_egg"]
+
+[node name="Critter" type="Node2D"]
+script = ExtResource("1_critter")
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="Creature" parent="Body" instance=ExtResource("2_creature")]
+
+[node name="Egg" type="Node2D" parent="Body"]
+script = ExtResource("3_egg")

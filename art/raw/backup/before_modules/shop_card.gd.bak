@@ -1,0 +1,31 @@
+class_name ShopCard
+extends StationButton
+## Something for sale: a station drawn as it is in the build tray, or food or
+## medicine, with its price underneath.
+
+const SIZE := Vector2(154.0, 132.0)
+
+## "food" or "medicine" when it is not a station.
+var kind := ""
+var price := 0
+
+
+func _init(id: String, cost: int, supply := "") -> void:
+	super(id)
+	kind = supply
+	price = cost
+	custom_minimum_size = SIZE
+	disabled = Game.money < price
+
+
+func _draw() -> void:
+	# A little lower than in the tray, so two-line names clear the top rim.
+	draw_set_transform(Vector2(0.0, 5.0))
+	super()
+	var middle := size.x / 2.0
+	if kind != "":
+		RanchArt.text(self, RanchData.SUPPLY_NAMES[kind], Vector2(middle, 30.0), RanchArt.SMALL, RanchArt.INK)
+		var picture := RanchArt.icon("items/" + kind, 3)
+		draw_texture(picture, Vector2(40.0, 68.0) - picture.get_size() / 2.0)
+		RanchArt.text(self, "Have %d" % Game.stock[kind], Vector2(104.0, 74.0), RanchArt.SMALL, RanchArt.ACCENT)
+	RanchArt.text(self, "%d credits" % price, Vector2(middle, 116.0), RanchArt.SMALL, RanchArt.INK)

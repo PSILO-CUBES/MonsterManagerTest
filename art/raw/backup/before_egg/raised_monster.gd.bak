@@ -1,0 +1,451 @@
+class_name RaisedMonster
+extends RefCounted
+## One monster on your ranch, from egg onward: stats, condition and station.
+## Its stats use the same keys as combat: hand combat_stats() to
+## Monster.setup() for a fight.
+
+var species_id := ""
+var nickname := ""
+## Which sheet in SpriteData it looks like.
+var sprite := ""
+var tint := Color.WHITE
+var stats := {}
+## Its evolution stage, one of the keys of RanchData.POTENTIAL.
+var stage := "baby"
+## Its stats when it reached that stage. Potential is counted from these.
+var stage_stats := {}
+## What `lived` was when it reached that stage.
+var stage_since := 0.0
+## The baby sheet its line starts from, and how that baby is tinted: what it goes back
+## to when it is reincarnated. "" if it is in no evolution tree.
+var root := ""
+var baby_tint := Color.WHITE
+## Its individual values: points added to each stat, kept through reincarnations.
+var iv := {}
+## How far training has raised each stat this life, counted as repetitions (HP and MP
+## moves are scaled down to match), for the reincarnation bonus.
+var life_trained := {}
+## Battles fought this life.
+var battles := 0
+
+var hatched := false
+## Clicks an egg has had so far, out of RanchData.EGG_TAPS.
+var taps := 0
+## Seconds lived since hatching.
+var lived := 0.0
+
+## HP it has left; stats["hp"] is the most it can have.
+var hp := 0.0
+var fullness := 100.0
+var injured := false
+## Seconds until it leaves its next dropping.
+var dropping_in := 0.0
+
+## Where it is on the ranch.
+var position := Vector2.ZERO
+## "" while it is not inside a station.
+var station_id := ""
+var station_anchor := Vector2i.ZERO
+## Seconds into the current repetition, or into being healed.
+var station_timer := 0.0
+var heal_timer := 0.0
+
+
+static func create_egg(entry: Dictionary) -> RaisedMonster:
+	var monster := RaisedMonster.new()
+	monster.species_id = RanchData.EGG_SPECIES
+	monster.nickname = entry["name"]
+	monster.sprite = entry["sprite"]
+	monster.tint = entry["color"]
+	monster.root = EvolutionData.root_of(monster.sprite)
+	# A baby keeps its own tint; a grown one goes back to its baby species' tint.
+	if monster.root == monster.sprite:
+		monster.baby_tint = monster.tint
+	elif monster.root != "":
+		monster.baby_tint = MonsterData.MONSTERS[EvolutionData.TREES[monster.root]["species"]]["color"]
+	return monster
+
+
+## A monster that is already out of its egg, such as one caught in the wild.
+## `entry` has what create_egg() takes, plus "species" and "stage", and "iv" if its
+## individual values are already known.
+static func create_grown(entry: Dictionary) -> RaisedMonster:
+	var monster := create_egg(entry)
+	monster.species_id = entry["species"]
+	monster.iv = entry.get("iv", {}).duplicate()
+	monster.hatch()
+	monster.stage = entry["stage"]
+	return monster
+
+
+## How close an egg is to hatching, 0 to 1.
+func hatch_progress() -> float:
+	return 1.0 if hatched else float(taps) / RanchData.EGG_TAPS
+
+
+func hatch() -> void:
+	if hatched:
+		return
+	hatched = true
+	if iv.is_empty():
+		iv = roll_iv()
+	stats = _species_stats()
+	stage_stats = stats.duplicate()
+	hp = stats["hp"]
+	dropping_in = _next_dropping()
+	print("[Hatch] %s | stats %s" % [nickname, stats])
+
+
+## Individual values to be born with.
+static func roll_iv() -> Dictionary:
+	var rolled := {}
+	for stat: String in MonsterData.STAT_NAMES:
+		rolled[stat] = randi_range(0, RanchData.IV_START_MAX)
+	return rolled
+
+
+func display_name() -> String:
+	return nickname
+
+
+func color() -> Color:
+	return tint
+
+
+# --- Condition --------------------------------------------------------------
+
+## The share of its HP it has left, 0..1.
+func hp_ratio() -> float:
+	return hp / stats["hp"] if hatched else 1.0
+
+
+func is_low_hp() -> bool:
+	return hp_ratio() <= RanchData.LOW_HP
+
+
+func is_hungry() -> bool:
+	return fullness < RanchData.HUNGRY_FULLNESS
+
+
+## Chance (0..1) that the next repetition at this training station fails.
+func fail_chance(training_id: String) -> float:
+	var chance: float = RanchData.STATIONS[training_id]["risk"]
+	var percent_low := maxf(0.0, RanchData.LOW_HP - hp_ratio()) * 100.0
+	chance += percent_low * RanchData.FAIL_PER_LOW_PERCENT
+	if is_hungry():
+		chance += RanchData.HUNGRY_FAIL_BONUS
+	return minf(chance, 1.0)
+
+
+func restore_hp(amount: float) -> void:
+	hp = minf(stats["hp"], hp + amount)
+
+
+func pass_time(delta: float) -> void:
+	fullness = maxf(0.0, fullness - RanchData.HUNGER_PER_SECOND * delta)
+	lived += delta
+
+
+## Whole days it has spent at its stage, on the ranch's day clock.
+func days_in_stage() -> int:
+	return int((lived - stage_since) / RanchData.DAY_SECONDS)
+
+
+## Its species' stats with its individual values added.
+func _species_stats() -> Dictionary:
+	var result: Dictionary = MonsterData.MONSTERS[species_id]["stats"].duplicate()
+	for stat: String in result:
+		result[stat] = roundi(result[stat] * (1.0 + iv.get(stat, 0) * RanchData.IV_PERCENT))
+	return result
+
+
+## How far training has taken each stat from where it was at this stage, counted in
+## repetitions so that HP and MP compare with the others.
+func trained_gains() -> Dictionary:
+	var gains := {}
+	for stat: String in MonsterData.STAT_NAMES:
+		gains[stat] = float(stats[stat] - stage_stats[stat]) / RanchData.POTENTIAL_SCALE.get(stat, 1.0)
+	return gains
+
+
+# --- Evolving and reincarnating ----------------------------------------------
+
+## Grows it into its next form, or reincarnates it, once its days at this tier are
+## up. Returns what happened for the screen, or "" if nothing did.
+func grow_up() -> String:
+	if not hatched or root == "":
+		return ""
+	var days: int = RanchData.STAGE_DAYS.get(stage, -1)
+	if days < 0 or days_in_stage() < days:
+		return ""
+	if EvolutionData.grows(sprite):
+		return _evolve()
+	return _reincarnate()
+
+
+## The name of the form it has now.
+func _form_name() -> String:
+	if sprite == root:
+		return EvolutionData.TREES[root]["name"]
+	for branch: Dictionary in EvolutionData.TREES[root]["into"]:
+		if branch["sprite"] == sprite:
+			return branch["name"]
+	return nickname
+
+
+## Baby into one of the forms of its tree. What it has trained is kept.
+func _evolve() -> String:
+	var branch := EvolutionData.pick(root, self)
+	if branch.is_empty():
+		return ""
+	var share := hp_ratio()
+	var gained := {}
+	for stat: String in stats:
+		gained[stat] = stats[stat] - stage_stats[stat]
+	var was_named_so := nickname == _form_name()
+	sprite = branch["sprite"]
+	species_id = branch["sprite"]
+	tint = MonsterData.MONSTERS[species_id]["color"]
+	if was_named_so:
+		nickname = branch["name"]
+	stage = RanchData.STAGES[RanchData.STAGES.find(stage) + 1]
+	var fresh := _species_stats()
+	for stat: String in fresh:
+		stats[stat] = fresh[stat] + gained[stat]
+	stage_stats = stats.duplicate()
+	stage_since = lived
+	hp = stats["hp"] * share
+	leave_station()
+	print("[Evolve] %s became %s (%s) | %s" % [nickname, branch["name"], stage, stats])
+	return "Evolved into %s!" % branch["name"]
+
+
+## Back to a baby, with its individual values raised by what it trained this
+## life: the most trained stat gets IV_BONUS[0], the second IV_BONUS[1], the others
+## the last.
+func _reincarnate() -> String:
+	var order: Array = MonsterData.STAT_NAMES.duplicate()
+	order.sort_custom(func(a: String, b: String) -> bool:
+			var left: float = life_trained.get(a, 0.0)
+			var right: float = life_trained.get(b, 0.0)
+			return left > right if left != right else MonsterData.STAT_NAMES.find(a) < MonsterData.STAT_NAMES.find(b))
+	for i in order.size():
+		var stat: String = order[i]
+		var bonus: int = RanchData.IV_BONUS[mini(i, RanchData.IV_BONUS.size() - 1)]
+		# Nothing trained in a stat means it gets only the smallest bonus.
+		if life_trained.get(stat, 0.0) <= 0.0:
+			bonus = RanchData.IV_BONUS[-1]
+		iv[stat] = mini(RanchData.IV_MAX, iv[stat] + bonus)
+	var was_named_so := nickname == _form_name()
+	sprite = root
+	species_id = EvolutionData.TREES[root]["species"]
+	tint = baby_tint
+	if was_named_so:
+		nickname = EvolutionData.TREES[root]["name"]
+	stage = "baby"
+	stats = _species_stats()
+	stage_stats = stats.duplicate()
+	stage_since = lived
+	life_trained.clear()
+	battles = 0
+	hp = stats["hp"]
+	leave_station()
+	print("[Reincarnate] %s is a baby again | iv %s | %s" % [nickname, iv, stats])
+	return "Reincarnated!"
+
+
+## Counts down to the next dropping. True when it is time for one.
+func digest(delta: float) -> bool:
+	dropping_in -= delta
+	if dropping_in > 0.0:
+		return false
+	dropping_in = _next_dropping()
+	return true
+
+
+func _next_dropping() -> float:
+	return randf_range(RanchData.DROPPING_SECONDS.x, RanchData.DROPPING_SECONDS.y)
+
+
+# --- Growing up --------------------------------------------------------------
+
+## Its "stamina" or "bond" by now. Both rise on their own.
+func grown(trait_name: String) -> int:
+	var start: int = MonsterData.MONSTERS[species_id][trait_name]
+	var gained := int(lived / RanchData.SECONDS_PER_TRAIT_POINT)
+	return clampi(start + gained, start, maxi(start, RanchData.TRAIT_MAX))
+
+
+## Everything Monster.setup() needs to put this monster in a fight.
+func combat_stats() -> Dictionary:
+	var result := stats.duplicate()
+	result["stamina"] = grown("stamina")
+	result["bond"] = grown("bond")
+	return result
+
+
+## Why it cannot be on a battle team, or "" if it can.
+func battle_refusal() -> String:
+	if injured:
+		return "Too hurt to fight"
+	return ""
+
+
+## Being defeated is the only thing that hurts it. A hurt one cannot stay in
+## training.
+func lose_battle() -> void:
+	injured = true
+	print("[Battle] %s was defeated and is hurt" % nickname)
+	if in_station() and not RanchData.STATIONS[station_id].has("rest"):
+		leave_station()
+
+
+## Whether it would take this item ("food" or "medicine") right now.
+func wants(item: String) -> bool:
+	if not hatched:
+		return false
+	match item:
+		"food":
+			return fullness < RanchData.EATS_BELOW_FULLNESS
+		"medicine":
+			return injured
+	return false
+
+
+## Takes the medicine, or one bite of food.
+func use_item(item: String) -> bool:
+	if not wants(item):
+		return false
+	if item == "food":
+		fullness = minf(100.0, fullness + RanchData.FOOD_FULLNESS / RanchData.FOOD_BITES)
+	else:
+		injured = false
+	print("[Item] %s took %s | fullness %d injured %s" % [nickname, item, fullness, injured])
+	return true
+
+
+# --- Stations ---------------------------------------------------------------
+
+func in_station() -> bool:
+	return station_id != ""
+
+
+func enter_station(id: String, anchor: Vector2i, spot: Vector2) -> void:
+	station_id = id
+	station_anchor = anchor
+	station_timer = 0.0
+	heal_timer = 0.0
+	position = spot
+	print("[Station] %s enters %s | HP %d" % [nickname, RanchData.STATIONS[id]["name"], hp])
+
+
+func leave_station() -> void:
+	if not in_station():
+		return
+	print("[Station] %s leaves %s" % [nickname, RanchData.STATIONS[station_id]["name"]])
+	station_id = ""
+
+
+## How far along the current repetition (or healing) is, 0..1.
+func station_progress() -> float:
+	if not in_station():
+		return 0.0
+	var station: Dictionary = RanchData.STATIONS[station_id]
+	if station.has("heal"):
+		return heal_timer / station["heal"] if injured else hp_ratio()
+	if station.has("rest"):
+		return hp_ratio()
+	return station_timer / RanchData.REP_SECONDS
+
+
+## Advances the station the monster is in. Returns the things that happened,
+## as short strings for the screen. It may leave the station.
+func use_station(delta: float) -> Array[String]:
+	if not in_station():
+		return []
+	var station: Dictionary = RanchData.STATIONS[station_id]
+	if station.has("rest"):
+		_recover(station, delta)
+		return []
+
+	station_timer += delta
+	if station_timer < RanchData.REP_SECONDS:
+		return []
+	station_timer -= RanchData.REP_SECONDS
+	return train_rep(station_id)
+
+
+## What a stat becomes when a station changes it: no further than its potential
+## at this stage allows.
+func changed_stat(stat: String, change: int) -> int:
+	var now: int = stats[stat]
+	var limits := RanchData.stat_range(stat, stage_stats[stat], stage)
+	# One that already sits outside the limits is not pushed back inside them.
+	return clampi(now + change, mini(now, limits.x), maxi(now, limits.y))
+
+
+## Whether the station it is training in can no longer raise the stat it is for:
+## that stat sits at the most its potential allows.
+func training_capped() -> bool:
+	return in_station() and _capped_at(station_id)
+
+
+func _capped_at(id: String) -> bool:
+	var gains: Dictionary = RanchData.STATIONS[id].get("gains", {})
+	var raises := false
+	for stat: String in gains:
+		if gains[stat] > 0:
+			raises = true
+			if changed_stat(stat, gains[stat]) > stats[stat]:
+				return false
+	return raises
+
+
+## Finishes one repetition. Pass a roll (0..1) to decide the outcome in tests.
+func train_rep(training_id: String, roll := -1.0) -> Array[String]:
+	var station: Dictionary = RanchData.STATIONS[training_id]
+	if roll < 0.0:
+		roll = randf()
+	var chance := fail_chance(training_id)
+	var failed := roll < chance
+	var capped := _capped_at(training_id)
+	var happened: Array[String] = []
+	var cost: float = station["cost"]
+
+	if failed:
+		cost += RanchData.FAILED_REP_EXTRA_COST
+		happened.append("Failed!")
+	else:
+		for stat: String in station["gains"]:
+			var before: int = stats[stat]
+			stats[stat] = changed_stat(stat, station["gains"][stat])
+			if stats[stat] > before:
+				life_trained[stat] = life_trained.get(stat, 0.0) \
+						+ (stats[stat] - before) / RanchData.POTENTIAL_SCALE.get(stat, 1.0)
+			if stats[stat] != before:
+				happened.append("%+d %s" % [stats[stat] - before, MonsterData.STAT_LABELS[stat]])
+		if capped:
+			happened.append("At its limit!")
+
+	# The most it can have may just have dropped.
+	hp = clampf(hp - cost, 0.0, stats["hp"])
+	fullness = maxf(0.0, fullness - RanchData.HUNGER_PER_REP)
+	print("[Train] %s at %s: %s (fail chance %d%%) | HP %d fullness %d | %s" % [
+			nickname, station["name"], "FAIL" if failed else "ok", roundi(chance * 100.0),
+			hp, fullness, stats])
+
+	if hp_ratio() <= RanchData.QUIT_HP:
+		happened.append("Low HP!")
+		leave_station()
+	return happened
+
+
+func _recover(station: Dictionary, delta: float) -> void:
+	restore_hp(station["rest"] * delta)
+	var cures: bool = station.has("heal")
+	if cures and injured:
+		heal_timer += delta
+		if heal_timer >= station["heal"]:
+			injured = false
+	if hp >= stats["hp"] and not (cures and injured):
+		leave_station()

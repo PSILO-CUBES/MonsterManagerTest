@@ -1,0 +1,53 @@
+class_name EnemyBrain
+extends Brain
+## Enemy AI: pick a target, walk into range, telegraph an attack, then wait.
+
+var target: Monster
+
+var _retarget_left := 0.0
+var _cooldown := randf_range(0.6, 1.8)
+var _strafe := 1.0 if randf() < 0.5 else -1.0
+
+
+func think(me: Monster, delta: float) -> void:
+	me.move_intent = Vector2.ZERO
+	if me.state != Monster.State.FREE:
+		return
+	_retarget_left -= delta
+	_cooldown -= delta
+	if target == null or not is_instance_valid(target) or target.is_down() or _retarget_left <= 0.0:
+		_pick_target(me)
+	if target == null:
+		return
+
+	var to := target.position - me.position
+	var distance := to.length()
+	var direction := to.normalized()
+	var reach: float = me.basic_attack()["range"]
+
+	if me.tired:
+		me.move_intent = -direction * 0.4
+		return
+	if _cooldown <= 0.0 and distance <= reach * 0.85:
+		if me.try_attack(direction):
+			_cooldown = randf_range(0.5, 1.1) * me.recovery_scale
+			_strafe = -_strafe
+			print("[%s] winds up %s at %s" % [me.display_name, me.attack["id"], target.display_name])
+		return
+	if distance > reach * 0.7:
+		me.move_intent = direction
+	else:
+		me.move_intent = direction.orthogonal() * _strafe * 0.35
+
+
+## Usually the nearest monster, sometimes a random one.
+func _pick_target(me: Monster) -> void:
+	_retarget_left = randf_range(2.5, 4.5)
+	var living := arena.opponents_of(me).filter(func(m: Monster) -> bool: return not m.is_down())
+	if living.is_empty():
+		target = null
+		return
+	var choice: Monster = arena.nearest_opponent(me) if randf() < 0.7 else living.pick_random()
+	if choice != target:
+		target = choice
+		print("[%s] targets %s" % [me.display_name, target.display_name])

@@ -1,0 +1,89 @@
+class_name HuntData
+extends RefCounted
+## Where you can go to catch monsters, and the ropes you catch them with.
+## Distances are in world pixels; a screen shows 1920 x 1080 of them.
+
+## One entry = one place on the globe.
+##   at         where it is on the globe: degrees east, degrees north
+##   biome      a key of GlobeMenu.BIOMES: what the globe looks like around it
+## A place can be visited once it has its map:
+##   ground     the shape of the place, rows from data/hunt_maps.gd
+##   wild       who walks around there: a monster as in RaisedMonster.create_grown()
+##              and how many
+##   flowers    how many bits of decoration lie scattered about
+## The first one faces you when the game starts.
+const NODES := {
+	"plains": {
+		"name": "Plains",
+		"at": Vector2(0, 8),
+		"biome": "plains",
+		"ground": HuntMaps.PLAINS,
+		"wild": [
+			{"name": "Slimie", "sprite": "slimie", "color": Color("847e87"),
+					"species": "slimie", "stage": "baby", "temper": "easy", "count": 10},
+			{"name": "Tidlet", "sprite": "tidlet", "color": Color("44609a"),
+					"species": "tidlet", "stage": "baby", "temper": "easy", "count": 3},
+		],
+		"flowers": 140,
+	},
+	"forest": {"name": "Forest", "at": Vector2(75, 22), "biome": "forest"},
+	"desert": {"name": "Desert", "at": Vector2(140, -18), "biome": "desert"},
+	"volcano": {"name": "Volcano", "at": Vector2(-140, 18), "biome": "volcano"},
+	"swamp": {"name": "Swamp", "at": Vector2(-55, -52), "biome": "swamp"},
+	"snow": {"name": "Snow", "at": Vector2(25, 70), "biome": "snow"},
+}
+
+## How a roped monster fights to get to a cave or off the map. A wild entry names
+## one with "temper". How much HP it has comes from its species.
+##   speed       how fast it runs
+##   turn        how fast it can change direction, in radians a second
+##   weave       how far it swings from side to side as it runs, in radians, and
+##   weave_time  the seconds one swing there and back takes: regular, easy to read
+##   jink        the sharpest sudden turn it throws in, in radians, and
+##   jink_every  the seconds between those, shortest and longest; zero is never
+##   dash        how many times its speed it goes in a dash,
+##   dash_time   the seconds a dash lasts, and
+##   dash_every  the seconds between dashes, shortest and longest; zero is never
+const TEMPERS := {
+	"easy": {"speed": 140.0, "turn": 2.2, "weave": 0.35, "weave_time": 2.4,
+			"jink": 0.0, "jink_every": Vector2.ZERO,
+			"dash": 1.0, "dash_time": 0.0, "dash_every": Vector2.ZERO},
+}
+
+## What you throw. The strong one is bought.
+##   trail   how long a line you can draw; the oldest end drops off
+##   near    in the tug of war it wears the monster down while your hand is this
+##   far     far from it at least, and this far at most
+##   reach   further from the monster than this and the rope breaks
+##   speed   moving your hand faster than this breaks it
+##   drag    how fast the taut rope pulls the monster towards your hand, for each
+##           pixel further than "near"
+##   yank    how much of a sharp tug of your hand the monster is jerked along
+##   drain   HP taken off each second your hand is the right distance away
+const ROPES := {
+	"basic": {"trail": 960.0, "near": 180.0, "far": 300.0, "reach": 430.0, "speed": 3200.0,
+			"drag": 1.0, "yank": 0.6, "drain": 10.0},
+	"strong": {"trail": 960.0, "near": 180.0, "far": 300.0, "reach": 480.0, "speed": 3200.0,
+			"drag": 1.4, "yank": 0.9, "drain": 15.0},
+}
+
+## Better gear in the shop, yours for good once bought. "icon" is a picture in art/,
+## "" for a coil of rope.
+const GEAR := {
+	"strong_rope": {"name": "Strong Rope", "price": 300, "icon": "", "effect": ["+50%", "drain"]},
+	"strong_cage": {"name": "Strong Cage", "price": 300, "icon": "items/cage", "effect": ["Keeps", "its bait"]},
+	"tasty_bait": {"name": "Tasty Bait", "price": 200, "icon": "items/food", "effect": ["Longer", "reach"]},
+}
+
+## How far away a monster notices food and bait, plain and tasty.
+const FOOD_SIGHT := 360.0
+const TASTY_SIGHT := 640.0
+
+## How hard a monster is to pull about, by evolution stage: both the drag of the
+## rope and a yank move it this many times less.
+const HEFT := {"baby": 1.0, "rookie": 1.6, "challenger": 2.4, "master": 3.5, "legend": 3.5}
+## A hand pulling a taut rope faster than this yanks it.
+const YANK_SPEED := 700.0
+## The fastest a yank can ever send a monster, however good the rope; a heavier
+## one has a lower limit.
+const YANK_LIMIT := 600.0

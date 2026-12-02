@@ -1,0 +1,345 @@
+class_name RanchData
+extends RefCounted
+## Ranch tuning: layout, stations, monster condition and items.
+## Monster species and their stats stay in monster_data.gd.
+
+# --- Eggs ---
+
+## The species that comes out of the eggs (an id in MonsterData.MONSTERS).
+const EGG_SPECIES := "pip"
+## One egg per entry. "sprite" is a sheet in sprite_data.gd; "color" spots the egg
+## and marks the monster on station signs.
+const STARTERS: Array[Dictionary] = [
+	{"name": "Zygot", "sprite": "zygot", "color": Color("9badb7")},
+]
+## Clicks it takes to hatch an egg.
+const EGG_TAPS := 5
+## Monsters you can have at once, eggs among them. At this many you can catch no
+## more.
+const MONSTER_LIMIT := 6
+## Each trainer rank makes room for this many more.
+const RANK_ROOM := 1
+
+# --- Layout ---
+
+## The ranch is a strip of hexes, ROWS tall, that scrolls sideways.
+## Tile (column, row) uses axial coordinates; each row sits half a tile to the
+## right of the one above it.
+const COLUMNS := 10
+const ROWS := 2
+## The neutral platform in the middle. Nothing can be built on it.
+## Move these tiles if you change COLUMNS.
+const PLATFORM_HEXES: Array[Vector2i] = [
+	Vector2i(4, 0), Vector2i(5, 0), Vector2i(4, 1), Vector2i(5, 1),
+]
+## Centre-to-corner size of one tile, in pixels. With TILT below, a tile is
+## exactly 104 art pixels wide and tall, with clean 2:1 slanted edges.
+const HEX_RADIUS := 277.128
+## How much the ground is squashed top to bottom, to look seen from an angle.
+const TILT := 0.866025
+## Monsters in the same station keep at least this far apart if they can.
+const PERSONAL_SPACE := 120.0
+## Stations that can be on the ranch at the same time.
+const STATION_LIMIT := 5
+
+# --- Stations ---
+# One entry = one station.
+#   shape    the tiles it covers, as offsets from the tile it is anchored on:
+#            (1, 0) is the tile to the right, (0, 1) the one below-right and
+#            (-1, 1) the one below-left
+# Training stations also use:
+#   gains    stat changes per finished repetition: each raises one stat and
+#            lowers another
+#   cost     HP spent per repetition
+#   risk     chance (0..1) that a repetition fails while the monster has most of
+#            its HP
+# A level 2 station is a bigger version of a level 1 station, with double the
+# gains and cost. It also uses:
+#   theme    the level 1 station whose floor and furniture it shares
+# Healing stations also use:
+#   rest     HP recovered per second
+#   heal     seconds needed to cure an injury (leave out if it cannot)
+# The build tray lists them in this order, eight to a row.
+
+const STATIONS := {
+	"pool": {
+		"name": "Wading Pool",
+		"shape": [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
+		"gains": {"hp": 4, "mp": -1}, "cost": 6, "risk": 0.02,
+	},
+	"garden": {
+		"name": "Focus Garden",
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
+		"gains": {"mp": 1, "hp": -2}, "cost": 6, "risk": 0.02,
+	},
+	"post": {
+		"name": "Punching Post",
+		"shape": [Vector2i(0, 0)],
+		"gains": {"atk": 2, "int": -1}, "cost": 6, "risk": 0.02,
+	},
+	"log": {
+		"name": "Log Haul",
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)],
+		"gains": {"def": 2, "speed": -1}, "cost": 6, "risk": 0.02,
+	},
+	"spar": {
+		"name": "Sparring Ring",
+		"shape": [Vector2i(0, 0), Vector2i(1, 0)],
+		"gains": {"int": 2, "atk": -1}, "cost": 6, "risk": 0.02,
+	},
+	"track": {
+		"name": "Running Track",
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
+		"gains": {"speed": 2, "wis": -1}, "cost": 6, "risk": 0.02,
+	},
+	"shrine": {
+		"name": "Wind Shrine",
+		"shape": [Vector2i(1, 0), Vector2i(0, 1)],
+		"gains": {"wis": 2, "def": -1}, "cost": 6, "risk": 0.02,
+	},
+	"nest": {
+		"name": "Nest",
+		"shape": [Vector2i(0, 0)],
+		"rest": 9.0,
+	},
+	"pool2": {
+		"name": "Wading Pool II", "theme": "pool",
+		"shape": [Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)],
+		"gains": {"hp": 8, "mp": -2}, "cost": 12, "risk": 0.12,
+	},
+	"garden2": {
+		"name": "Focus Garden II", "theme": "garden",
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)],
+		"gains": {"mp": 2, "hp": -4}, "cost": 12, "risk": 0.12,
+	},
+	"post2": {
+		"name": "Punching Post II", "theme": "post",
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)],
+		"gains": {"atk": 4, "int": -2}, "cost": 12, "risk": 0.12,
+	},
+	"log2": {
+		"name": "Log Haul II", "theme": "log",
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1)],
+		"gains": {"def": 4, "speed": -2}, "cost": 12, "risk": 0.12,
+	},
+	"spar2": {
+		"name": "Sparring Ring II", "theme": "spar",
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
+		"gains": {"int": 4, "atk": -2}, "cost": 12, "risk": 0.12,
+	},
+	"track2": {
+		"name": "Running Track II", "theme": "track",
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)],
+		"gains": {"speed": 4, "wis": -2}, "cost": 12, "risk": 0.12,
+	},
+	"shrine2": {
+		"name": "Wind Shrine II", "theme": "shrine",
+		"shape": [Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1)],
+		"gains": {"wis": 4, "def": -2}, "cost": 12, "risk": 0.12,
+	},
+	"clinic": {
+		"name": "Clinic",
+		"shape": [Vector2i(0, 0), Vector2i(0, 1)],
+		"rest": 2.0, "heal": 8.0,
+	},
+}
+
+# --- Shop ---
+# Credits are the money (challenge battles pay them). What you own is kept in Game.
+
+## The stations you start with: one cage each for atk, hp and wis, and a clinic.
+const START_STATIONS: Array[String] = ["post", "pool", "shrine", "clinic"]
+## Food and medicine you start with, and what one costs.
+const START_STOCK := {"food": 5, "medicine": 2}
+const SUPPLY_PRICES := {"food": 10, "medicine": 30}
+const SUPPLY_NAMES := {"food": "Food", "medicine": "Medicine"}
+## What a station costs. A level 2 station is bought as an upgrade of its level 1
+## and takes its place (the old one is given up), so it needs the level 1 first.
+const STATION_PRICES := {
+	"pool": 150, "garden": 150, "post": 150, "log": 150, "spar": 150, "track": 150,
+	"shrine": 150, "nest": 200, "clinic": 200,
+	"pool2": 400, "garden2": 400, "post2": 400, "log2": 400, "spar2": 400,
+	"track2": 400, "shrine2": 400,
+}
+
+# --- Training ---
+
+## Seconds one training repetition takes.
+const REP_SECONDS := 3.0
+## The most a stat can reach.
+const STAT_MAX := 99
+const HP_MAX := 999
+## Stations cannot lower a stat below this. MP keeps enough for one special
+## (MonsterData.SPECIAL_COST).
+const STAT_MIN := 1
+## At this share of its HP or less, failures get likelier.
+const LOW_HP := 0.5
+## Extra failure chance for every percent of HP below LOW_HP.
+const FAIL_PER_LOW_PERCENT := 0.01
+## HP spent on top of the normal cost when a repetition fails.
+const FAILED_REP_EXTRA_COST := 6.0
+## A monster walks out of training at this share of its HP.
+const QUIT_HP := 0.3
+
+# --- Battles ---
+
+## The faces of the battle pyramid. The last one is on its base; adding entries
+## adds sides. "open" ones can be picked.
+const BATTLE_MODES := [
+	{"name": ["Free", "Battle"], "color": "5a9e2f", "open": true,
+			"about": "Free Battle: 1v1, 2v2 or 3v3 against wild monsters."},
+	{"name": ["Challenge", "Battle"], "color": "5b6ee1", "open": true, "challenges": true,
+			"about": "Challenge Battle: set fights on set days. Check the calendar (C)."},
+	{"name": ["League", "Battle"], "color": "ac3232", "open": false,
+			"about": "League Battle: not open yet."},
+	{"name": ["???"], "color": "76687e", "open": false, "about": "???"},
+]
+## The wild monsters of a Free Battle (ids in monster_data.gd), each with its
+## sheet in sprite_data.gd.
+const FREE_BATTLE_ENEMIES := {"gablino": "gablino", "shroomie": "shroomie"}
+## Their strength next to the numbers in monster_data.gd, by team size. Bigger
+## teams are weaker each, as they gang up.
+const FREE_BATTLE_STRENGTH := {1: 0.3, 2: 0.25, 3: 0.2}
+## The teams you can choose to fight, listed by how many monsters you bring (up
+## to three), easiest first. Each team is that many ids from FREE_BATTLE_ENEMIES.
+const FREE_BATTLE_TEAMS := {
+	1: [["shroomie"], ["gablino"]],
+	2: [["gablino", "shroomie"]],
+	3: [["gablino", "gablino", "shroomie"]],
+}
+
+# --- Potential ---
+
+## How far training can move a stat at each evolution stage, up and down,
+## counted from what the stat was when the monster reached that stage.
+const POTENTIAL := {
+	# A baby has the same limits as a rookie until its own are decided.
+	"baby": {"up": 10, "down": 6},
+	"rookie": {"up": 10, "down": 6},
+	"challenger": {"up": 20, "down": 10},
+	"master": {"up": 40, "down": 20},
+	"legend": {"up": 40, "down": 20},
+}
+## Stations move HP twice as far per repetition as most stats and MP half as
+## far, so their potential is scaled the same way.
+const POTENTIAL_SCALE := {"hp": 2.0, "mp": 0.5}
+
+# --- Days ---
+
+## How long one day on the ranch lasts. The day clock stands still in build mode,
+## in the battle menu and during battles.
+const DAY_SECONDS := 720.0
+## Four seasons of 8 days make a 32-day year.
+const SEASONS: Array[String] = ["Spring", "Summer", "Autumn", "Winter"]
+const DAYS_PER_SEASON := 8
+const DAYS_PER_YEAR := 32
+
+
+## Year, season (a name) and day of the season for a day counted from 1.
+static func date(day: int) -> Dictionary:
+	var index := day - 1
+	return {
+		"year": index / DAYS_PER_YEAR + 1,
+		"season": SEASONS[index % DAYS_PER_YEAR / DAYS_PER_SEASON],
+		"day": index % DAYS_PER_SEASON + 1,
+	}
+
+
+# --- Evolution and reincarnation ---
+
+## The tiers, youngest first. A monster's `stage` is one of these.
+const STAGES: Array[String] = ["baby", "rookie", "challenger", "master", "legend"]
+## Whole days spent at a tier before it grows into the next one, or, at the last
+## tier there is a form for, before it is reincarnated. Tiers not listed last
+## for good. Only babies and rookies exist so far, so rookies reincarnate.
+const STAGE_DAYS := {"baby": 3, "rookie": 10, "challenger": 12, "master": 15}
+## How many points of training one stat must lead by for a form to pick it.
+const CLEAR_LEAD := 2.0
+## Individual values: each point of one adds IV_PERCENT of the species' base stat, so
+## they matter as much for a baby as for a late monster. They start at a random 0 to
+## IV_START_MAX and the reincarnation bonus raises them up to IV_MAX.
+const IV_PERCENT := 0.02
+const IV_START_MAX := 5
+const IV_MAX := 15
+## The reincarnation bonus: the most trained stat gets the first, the second most
+## trained the second, every other one the last.
+const IV_BONUS := [3, 2, 1]
+
+# --- Growing up ---
+
+## Stamina and bond rise on their own: one point each per this many seconds on
+## the ranch, from the species values up to the most below. No station trains
+## them, and time stands still in build mode.
+const SECONDS_PER_TRAIT_POINT := 60.0
+const TRAIT_MAX := 15
+
+# --- Condition ---
+
+## HP recovered per second while just wandering around.
+const IDLE_HP_PER_SECOND := 1.0
+## Fullness goes from 100 (stuffed) to 0 (starving).
+const HUNGER_PER_SECOND := 0.6
+const HUNGER_PER_REP := 3.0
+const HUNGRY_FULLNESS := 30.0
+const HUNGRY_FAIL_BONUS := 0.2
+
+# --- Items ---
+
+## What a whole piece of food fills, shared out over its bites.
+const FOOD_FULLNESS := 50.0
+const FOOD_BITES := 3
+## Seconds one bite takes.
+const BITE_SECONDS := 1.0
+## A monster only eats when its fullness is below this, so one that fills up
+## partway leaves the rest.
+const EATS_BELOW_FULLNESS := 70.0
+## Food left this long after it was dropped or last bitten goes bad.
+const FOOD_SPOILS_AFTER := 40.0
+## Good food and medicine that can lie on the ground at once; the oldest
+## disappears first. Spoiled food stays until you sweep it up.
+const MAX_ITEMS := 6
+
+# --- Droppings ---
+
+## Each monster leaves a little heap of data every so often, this many seconds
+## apart at least and at most.
+const DROPPING_SECONDS := Vector2(45.0, 90.0)
+## No more appear while this many are waiting to be swept up.
+const MAX_DROPPINGS := 12
+
+
+## The most this stat can reach.
+static func stat_max(stat: String) -> int:
+	return HP_MAX if stat == "hp" else STAT_MAX
+
+
+## The least a station can lower this stat to.
+static func stat_min(stat: String) -> int:
+	return int(MonsterData.SPECIAL_COST) if stat == "mp" else STAT_MIN
+
+
+## The lowest and highest training can take a stat that was `start` when the
+## monster reached `stage`.
+static func stat_range(stat: String, start: int, stage: String) -> Vector2i:
+	var scale: float = POTENTIAL_SCALE.get(stat, 1.0)
+	var down := roundi(POTENTIAL[stage]["down"] * scale)
+	var up := roundi(POTENTIAL[stage]["up"] * scale)
+	return Vector2i(maxi(start - down, stat_min(stat)), mini(start + up, stat_max(stat)))
+
+
+## Whose floor and furniture a station (or other room style) uses.
+static func theme_of(style: String) -> String:
+	return STATIONS.get(style, {}).get("theme", style)
+
+
+## Short text for what a station does, e.g. "+2 SPEED -1 DEF".
+static func effect_text(station_id: String) -> String:
+	var station: Dictionary = STATIONS[station_id]
+	if station.has("heal"):
+		return "Heals injuries"
+	if station.has("rest"):
+		return "Heals HP"
+	var parts: Array[String] = []
+	for stat: String in station["gains"]:
+		parts.append("%+d %s" % [station["gains"][stat], MonsterData.STAT_LABELS[stat]])
+	return " ".join(parts)

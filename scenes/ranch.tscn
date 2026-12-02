@@ -1,0 +1,221 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/ranch/ranch.gd" id="1_ranch"]
+[ext_resource type="Script" path="res://scripts/ranch/ranch_map.gd" id="2_map"]
+[ext_resource type="Script" path="res://scripts/ranch/ranch_hud.gd" id="3_hud"]
+[ext_resource type="Script" path="res://scripts/ranch/ranch_overlay.gd" id="4_overlay"]
+[ext_resource type="Script" path="res://scripts/ranch/sky.gd" id="5_sky"]
+[ext_resource type="Script" path="res://scripts/ranch/monster_card.gd" id="6_card"]
+[ext_resource type="Script" path="res://scripts/ranch/battle_menu.gd" id="7_battle"]
+[ext_resource type="Script" path="res://scripts/ranch/day_clock.gd" id="8_clock"]
+
+[node name="Ranch" type="Node2D"]
+script = ExtResource("1_ranch")
+
+[node name="Sky" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="Clouds" type="Node2D" parent="Sky"]
+script = ExtResource("5_sky")
+
+[node name="Map" type="Node2D" parent="."]
+script = ExtResource("2_map")
+
+[node name="Overlay" type="Node2D" parent="."]
+script = ExtResource("4_overlay")
+
+[node name="World" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Scenery" type="Node2D" parent="World"]
+y_sort_enabled = true
+
+[node name="Items" type="Node2D" parent="World"]
+y_sort_enabled = true
+
+[node name="Critters" type="Node2D" parent="World"]
+y_sort_enabled = true
+
+[node name="Popups" type="Node2D" parent="."]
+z_index = 20
+
+[node name="Camera" type="Camera2D" parent="."]
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("3_hud")
+
+[node name="Message" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 30.0
+offset_right = 1264.0
+offset_bottom = 60.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.984, 0.949, 0.212, 1)
+theme_override_colors/font_shadow_color = Color(0.133, 0.125, 0.204, 1)
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 27
+horizontal_alignment = 1
+
+[node name="Clock" type="Control" parent="HUD"]
+offset_left = 15.0
+offset_top = 33.0
+offset_right = 285.0
+offset_bottom = 69.0
+mouse_filter = 2
+script = ExtResource("8_clock")
+
+[node name="Speed" type="Button" parent="HUD"]
+offset_left = 292.0
+offset_top = 33.0
+offset_right = 352.0
+offset_bottom = 69.0
+focus_mode = 0
+text = "x1"
+
+[node name="Card" type="Control" parent="HUD"]
+visible = false
+offset_left = 15.0
+offset_top = 72.0
+offset_right = 396.0
+offset_bottom = 405.0
+mouse_filter = 2
+script = ExtResource("6_card")
+
+[node name="Bar" type="PanelContainer" parent="HUD"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Rows" type="VBoxContainer" parent="HUD/Bar"]
+layout_mode = 2
+
+[node name="Header" type="Label" parent="HUD/Bar/Rows"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.984, 0.894, 0.769, 1)
+theme_override_colors/font_shadow_color = Color(0.133, 0.125, 0.204, 1)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+
+[node name="Tray" type="HFlowContainer" parent="HUD/Bar/Rows"]
+layout_mode = 2
+theme_override_constants/h_separation = 4
+alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="HUD/Bar/Rows"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="Food" type="Button" parent="HUD/Bar/Rows/Buttons"]
+custom_minimum_size = Vector2(88, 48)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "Food (1)"
+
+[node name="Medicine" type="Button" parent="HUD/Bar/Rows/Buttons"]
+custom_minimum_size = Vector2(88, 48)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "Medicine (2)"
+
+[node name="Broom" type="Button" parent="HUD/Bar/Rows/Buttons"]
+custom_minimum_size = Vector2(140, 48)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "Broom (3)"
+[node name="Play" type="Button" parent="HUD/Bar/Rows/Buttons"]
+custom_minimum_size = Vector2(130, 48)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "Play"
+
+[node name="Manage" type="Button" parent="HUD/Bar/Rows/Buttons"]
+custom_minimum_size = Vector2(175, 48)
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+text = "Manage"
+
+[node name="PlayMenu" type="PanelContainer" parent="HUD"]
+visible = false
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Items" type="VBoxContainer" parent="HUD/PlayMenu"]
+layout_mode = 2
+
+[node name="Battle" type="Button" parent="HUD/PlayMenu/Items"]
+custom_minimum_size = Vector2(240, 48)
+layout_mode = 2
+focus_mode = 0
+text = "Battle (F)"
+
+[node name="Hunt" type="Button" parent="HUD/PlayMenu/Items"]
+custom_minimum_size = Vector2(240, 48)
+layout_mode = 2
+focus_mode = 0
+text = "Hunt (H)"
+
+[node name="Monstropedia" type="Button" parent="HUD/PlayMenu/Items"]
+custom_minimum_size = Vector2(240, 48)
+layout_mode = 2
+focus_mode = 0
+text = "Monstropedia (M)"
+
+[node name="ManageMenu" type="PanelContainer" parent="HUD"]
+visible = false
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Items" type="VBoxContainer" parent="HUD/ManageMenu"]
+layout_mode = 2
+
+[node name="Build" type="Button" parent="HUD/ManageMenu/Items"]
+custom_minimum_size = Vector2(240, 48)
+layout_mode = 2
+focus_mode = 0
+text = "Build (B)"
+
+[node name="Calendar" type="Button" parent="HUD/ManageMenu/Items"]
+custom_minimum_size = Vector2(240, 48)
+layout_mode = 2
+focus_mode = 0
+text = "Calendar (C)"
+
+[node name="Shop" type="Button" parent="HUD/ManageMenu/Items"]
+custom_minimum_size = Vector2(240, 48)
+layout_mode = 2
+focus_mode = 0
+text = "Shop (P)"
+
+[node name="Modules" type="Button" parent="HUD/ManageMenu/Items"]
+custom_minimum_size = Vector2(240, 48)
+layout_mode = 2
+focus_mode = 0
+text = "Modules"
+
+[node name="Achievements" type="Button" parent="HUD/ManageMenu/Items"]
+custom_minimum_size = Vector2(240, 48)
+layout_mode = 2
+focus_mode = 0
+text = "Achievements"
+
+[node name="SkipDay" type="Button" parent="HUD/ManageMenu/Items"]
+custom_minimum_size = Vector2(240, 48)
+layout_mode = 2
+focus_mode = 0
+text = "Skip day"
+
+[node name="BattleMenu" type="CanvasLayer" parent="."]
+script = ExtResource("7_battle")

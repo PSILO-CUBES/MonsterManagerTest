@@ -1,0 +1,102 @@
+class_name ShopScreen
+extends CanvasLayer
+## The shop: food and medicine, stations and station upgrades, each bought with
+## credits. Opened from Manage or with P. Prices are in ranch_data.gd.
+
+const INK := Color("222034")
+
+var close_button := Button.new()
+
+var _screen := Control.new()
+var _title := Label.new()
+var _message := Label.new()
+var _rows := VBoxContainer.new()
+
+
+func _ready() -> void:
+	layer = 2
+	visible = false
+	_screen.theme = RanchTheme.create()
+	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_screen)
+	var shade := ColorRect.new()
+	shade.color = Color(0.1, 0.09, 0.16, 0.9)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_screen.add_child(shade)
+	_title.position = Vector2(140.0, 30.0)
+	_title.size = Vector2(1000.0, 40.0)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_screen.add_child(_title)
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(240.0, 90.0)
+	scroll.size = Vector2(800.0, 520.0)
+	_screen.add_child(scroll)
+	_rows.custom_minimum_size.x = 780.0
+	scroll.add_child(_rows)
+	_message.position = Vector2(140.0, 612.0)
+	_message.size = Vector2(1000.0, 30.0)
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_screen.add_child(_message)
+	close_button.text = "Close (P)"
+	close_button.position = Vector2(540.0, 650.0)
+	close_button.size = Vector2(200.0, 48.0)
+	close_button.focus_mode = Control.FOCUS_NONE
+	close_button.pressed.connect(close)
+	_screen.add_child(close_button)
+	Game.layout_changed.connect(_fill)
+
+
+func open() -> void:
+	_message.text = ""
+	visible = true
+	_fill()
+
+
+func close() -> void:
+	visible = false
+
+
+func _fill() -> void:
+	if not visible:
+		return
+	_title.text = "Shop        Credits: %d" % Game.money
+	for row in _rows.get_children():
+		_rows.remove_child(row)
+		row.queue_free()
+	_heading("Supplies")
+	for kind: String in RanchData.SUPPLY_PRICES:
+		var price: int = RanchData.SUPPLY_PRICES[kind]
+		_row("%s   (you have %d)" % [RanchData.SUPPLY_NAMES[kind], Game.stock[kind]], price,
+				func() -> void: Game.buy_supply(kind))
+	_heading("Stations and upgrades")
+	var any := false
+	for station_id: String in RanchData.STATIONS:
+		if not Game.for_sale(station_id):
+			continue
+		any = true
+		var station: Dictionary = RanchData.STATIONS[station_id]
+		var label: String = station["name"] + "   " + RanchData.effect_text(station_id)
+		if Game.upgrade_of(station_id) != "":
+			label = "Upgrade: " + label + "   (bigger, replaces the " + RanchData.STATIONS[Game.upgrade_of(station_id)]["name"] + ")"
+		_row(label, RanchData.STATION_PRICES[station_id], func() -> void: Game.buy_station(station_id))
+	if not any:
+		_heading("Nothing left to buy here.")
+
+
+func _heading(text: String) -> void:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_color_override("font_color", RanchArt.GOLD)
+	_rows.add_child(label)
+
+
+## One thing for sale: a button that buys it when you can pay.
+func _row(text: String, price: int, buy: Callable) -> void:
+	var button := Button.new()
+	button.text = "%s     %d credits" % [text, price]
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size.y = 44.0
+	button.disabled = Game.money < price
+	button.pressed.connect(buy)
+	_rows.add_child(button)

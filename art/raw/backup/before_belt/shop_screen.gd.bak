@@ -1,0 +1,128 @@
+class_name ShopScreen
+extends CanvasLayer
+## The shop: a bar of categories down the left side, and the cards of the open
+## one beside it, each buying with credits. Opened from Manage or with P. Prices
+## are in ranch_data.gd.
+
+const CATEGORIES: Array[String] = ["Supplies", "Stations", "Hunting", "Modules"]
+const BAR_WIDTH := 240.0
+const PAPER := Color("fff1d6")
+const INK := Color("222034")
+
+var close_button := Button.new()
+var tabs: Array[Button] = []
+## Which category is open, a position in CATEGORIES.
+var category := 0
+
+var _screen := Control.new()
+var _page := Control.new()
+var _cards := HFlowContainer.new()
+
+
+func _ready() -> void:
+	layer = 2
+	visible = false
+	_screen.theme = RanchTheme.create()
+	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_screen)
+	var shade := ColorRect.new()
+	shade.color = Color(0.1, 0.09, 0.16, 0.9)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_screen.add_child(shade)
+
+	var bar := Panel.new()
+	bar.add_theme_stylebox_override("panel",
+			RanchTheme.box(RanchArt.WOOD_DARK, Color("45283c"), RanchArt.WOOD, 1))
+	bar.position = Vector2.ZERO
+	bar.size = Vector2(BAR_WIDTH, 720.0)
+	_screen.add_child(bar)
+	_page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.draw.connect(_draw_page)
+	_screen.add_child(_page)
+
+	var group := ButtonGroup.new()
+	for i in CATEGORIES.size():
+		var tab := Button.new()
+		tab.text = CATEGORIES[i]
+		tab.toggle_mode = true
+		tab.button_group = group
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.position = Vector2(18.0, 110.0 + i * 76.0)
+		tab.size = Vector2(BAR_WIDTH - 36.0, 62.0)
+		tab.pressed.connect(show_category.bind(i))
+		_screen.add_child(tab)
+		tabs.append(tab)
+
+	_cards.position = Vector2(BAR_WIDTH + 30.0, 40.0)
+	_cards.size = Vector2(1280.0 - BAR_WIDTH - 60.0, 640.0)
+	_cards.add_theme_constant_override("h_separation", 16)
+	_cards.add_theme_constant_override("v_separation", 16)
+	_screen.add_child(_cards)
+
+	close_button.text = "Close (P)"
+	close_button.position = Vector2(18.0, 644.0)
+	close_button.size = Vector2(BAR_WIDTH - 36.0, 52.0)
+	close_button.focus_mode = Control.FOCUS_NONE
+	close_button.pressed.connect(close)
+	_screen.add_child(close_button)
+	Game.layout_changed.connect(_fill)
+
+
+func open() -> void:
+	visible = true
+	tabs[category].set_pressed_no_signal(true)
+	_fill()
+
+
+func close() -> void:
+	visible = false
+
+
+func show_category(index: int) -> void:
+	category = index
+	_fill()
+
+
+func _fill() -> void:
+	if not visible:
+		return
+	for card in _cards.get_children():
+		_cards.remove_child(card)
+		card.queue_free()
+	if CATEGORIES[category] == "Supplies":
+		for kind: String in RanchData.SUPPLY_PRICES:
+			var card := ShopCard.new("", RanchData.SUPPLY_PRICES[kind], kind)
+			card.pressed.connect(func() -> void: Game.buy_supply(kind))
+			_cards.add_child(card)
+	elif CATEGORIES[category] == "Modules":
+		for id: String in ModuleData.MODULES:
+			if Game.modules.has(id):
+				continue
+			var card := ShopCard.new("", ModuleData.MODULES[id]["price"], "", id)
+			card.pressed.connect(func() -> void: Game.buy_module(id))
+			_cards.add_child(card)
+	elif CATEGORIES[category] == "Hunting":
+		for id: String in HuntData.GEAR:
+			if Game.gear.has(id):
+				continue
+			var card := ShopCard.new("", HuntData.GEAR[id]["price"], "", "", id)
+			card.pressed.connect(func() -> void: Game.buy_gear(id))
+			_cards.add_child(card)
+	else:
+		for station_id: String in RanchData.STATIONS:
+			if not Game.for_sale(station_id):
+				continue
+			var card := ShopCard.new(station_id, RanchData.STATION_PRICES[station_id])
+			card.pressed.connect(func() -> void: Game.buy_station(station_id))
+			_cards.add_child(card)
+	_page.queue_redraw()
+
+
+func _draw_page() -> void:
+	RanchArt.text(_page, "Shop", Vector2(BAR_WIDTH / 2.0, 50.0), RanchArt.BIG, PAPER, INK)
+	RanchArt.text(_page, "Credits %d" % Game.money, Vector2(BAR_WIDTH / 2.0, 82.0),
+			RanchArt.SMALL, RanchArt.GOLD, INK)
+	if _cards.get_child_count() == 0:
+		RanchArt.text(_page, "Sold out", Vector2(BAR_WIDTH + (1280.0 - BAR_WIDTH) / 2.0, 120.0),
+				RanchArt.BIG, PAPER, INK)

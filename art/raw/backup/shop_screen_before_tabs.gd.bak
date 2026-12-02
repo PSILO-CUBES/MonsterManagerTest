@@ -1,0 +1,88 @@
+class_name ShopScreen
+extends CanvasLayer
+## The shop: food and medicine, stations and station upgrades, each a card that
+## buys it with credits. Opened from Manage or with P. Prices are in ranch_data.gd.
+
+const PAPER := Color("fff1d6")
+const INK := Color("222034")
+
+var close_button := Button.new()
+
+var _screen := Control.new()
+var _page := Control.new()
+var _supplies := HBoxContainer.new()
+var _stations := HFlowContainer.new()
+
+
+func _ready() -> void:
+	layer = 2
+	visible = false
+	_screen.theme = RanchTheme.create()
+	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_screen)
+	var shade := ColorRect.new()
+	shade.color = Color(0.1, 0.09, 0.16, 0.9)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_screen.add_child(shade)
+	_page.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.draw.connect(_draw_page)
+	_screen.add_child(_page)
+
+	_supplies.position = Vector2(140.0, 150.0)
+	_supplies.size = Vector2(1000.0, ShopCard.SIZE.y)
+	_supplies.alignment = BoxContainer.ALIGNMENT_CENTER
+	_supplies.add_theme_constant_override("separation", 12)
+	_screen.add_child(_supplies)
+	# Six cards to a row.
+	_stations.position = Vector2(140.0, 340.0)
+	_stations.size = Vector2(1000.0, 280.0)
+	_stations.alignment = FlowContainer.ALIGNMENT_CENTER
+	_stations.add_theme_constant_override("h_separation", 12)
+	_stations.add_theme_constant_override("v_separation", 12)
+	_screen.add_child(_stations)
+
+	close_button.text = "Close (P)"
+	close_button.position = Vector2(540.0, 648.0)
+	close_button.size = Vector2(200.0, 48.0)
+	close_button.focus_mode = Control.FOCUS_NONE
+	close_button.pressed.connect(close)
+	_screen.add_child(close_button)
+	Game.layout_changed.connect(_fill)
+
+
+func open() -> void:
+	visible = true
+	_fill()
+
+
+func close() -> void:
+	visible = false
+
+
+func _fill() -> void:
+	if not visible:
+		return
+	for box: Container in [_supplies, _stations]:
+		for card in box.get_children():
+			box.remove_child(card)
+			card.queue_free()
+	for kind: String in RanchData.SUPPLY_PRICES:
+		var card := ShopCard.new("", RanchData.SUPPLY_PRICES[kind], kind)
+		card.pressed.connect(func() -> void: Game.buy_supply(kind))
+		_supplies.add_child(card)
+	for station_id: String in RanchData.STATIONS:
+		if not Game.for_sale(station_id):
+			continue
+		var card := ShopCard.new(station_id, RanchData.STATION_PRICES[station_id])
+		card.pressed.connect(func() -> void: Game.buy_station(station_id))
+		_stations.add_child(card)
+	_page.queue_redraw()
+
+
+func _draw_page() -> void:
+	RanchArt.text(_page, "Shop", Vector2(640.0, 56.0), RanchArt.BIG, PAPER, INK)
+	RanchArt.text(_page, "Credits %d" % Game.money, Vector2(640.0, 92.0), RanchArt.SMALL, PAPER, INK)
+	RanchArt.text(_page, "Supplies", Vector2(640.0, 136.0), RanchArt.SMALL, RanchArt.GOLD, INK)
+	RanchArt.text(_page, "Stations  (II is a bigger upgrade that replaces the small one)",
+			Vector2(640.0, 322.0), RanchArt.SMALL, RanchArt.GOLD, INK)
