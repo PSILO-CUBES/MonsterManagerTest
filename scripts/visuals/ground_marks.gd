@@ -25,6 +25,10 @@ func _draw() -> void:
 	var shadow := RanchArt.texture("props/shadow")
 	var span := shadow.get_size() * ART_PIXEL
 	draw_texture_rect(shadow, Rect2(feet - span / 2.0, span), false)
+	if monster.is_leaping():
+		# Where it will come down.
+		var spot := feet + monster.landing - monster.position
+		draw_texture_rect(shadow, Rect2(spot - span / 2.0, span), false)
 	if monster.is_down():
 		return
 	draw_set_transform(feet, 0.0, Vector2(1.0, FLAT))

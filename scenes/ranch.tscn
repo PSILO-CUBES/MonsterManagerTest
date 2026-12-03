@@ -76,9 +76,9 @@ text = "x1"
 [node name="Card" type="Control" parent="HUD"]
 visible = false
 offset_left = 15.0
-offset_top = 72.0
+offset_top = 111.0
 offset_right = 396.0
-offset_bottom = 405.0
+offset_bottom = 444.0
 mouse_filter = 2
 script = ExtResource("6_card")
 

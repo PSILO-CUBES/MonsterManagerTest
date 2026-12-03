@@ -7,8 +7,11 @@ extends RefCounted
 ## something vague to aim towards, and "needs", the exact conditions in words.
 ## The rules themselves are the keys beside them, tried in order:
 ##   "top"      the stat it trained most (clearly ahead of the rest) is one of these
+##   "iv"       with "top": that stat's individual value is at least this, or no luck:
+##              it gets the branch for when no other fits
 ##   "min"      stats it has at least this much of, with "battles" fought
-## A branch with neither is what it grows into when no other fits.
+## A branch with neither is what it grows into when no other fits. A tree without one
+## takes the best "top" branch even without a clear lead (the first of equals).
 ## Branches may merge: more than one baby can grow into the same monster, each with its
 ## own hint and conditions. Give it the same "sprite" and "name" in each.
 ## What the player has found out is kept in Game.evolution_seen, evolution_hinted
@@ -30,17 +33,99 @@ const TREES := {
 	"tidlet": {"name": "Tidlet", "species": "tidlet", "into": [
 		{"sprite": "sealeon", "name": "Sealeon", "hint": "Drawn to deep, still water",
 				"needs": "Top stat: WIS/MP", "top": ["wis", "mp"]},
+		{"sprite": "shellter", "name": "Shellter", "hint": "Takes cover and takes aim",
+				"needs": "Top stat: INT/DEF", "top": ["int", "def"]},
+		{"sprite": "teddy", "name": "Teddy", "hint": "Races the current",
+				"needs": "Top stat: SPEED/ATK", "top": ["speed", "atk"]},
 		{"sprite": "jadkin", "name": "Jadkin", "hint": "Finds its feet on dry land",
+				"needs": "Top stat: HP", "top": ["hp"]},
+		{"sprite": "skopt", "name": "Skopt", "hint": "Something else answered",
 				"needs": "None of the others"},
 	]},
 	"slimie": {"name": "Slimie", "species": "slimie", "into": [
 		{"sprite": "gablino", "name": "Gablino", "hint": "Likes a good scrap",
-				"needs": "ATK >= 9, DEF >= 9, Battles >= 3", "min": {"atk": 9, "def": 9}, "battles": 3},
+				"needs": "ATK >= 7, DEF >= 7, Battles >= 3", "min": {"atk": 7, "def": 7}, "battles": 3},
 		{"sprite": "shroomie", "name": "Shroomie", "hint": "Soaks up the quiet",
-				"needs": "WIS >= 11, Battles >= 2", "min": {"wis": 11}, "battles": 2},
+				"needs": "WIS >= 9, Battles >= 2", "min": {"wis": 9}, "battles": 2},
 		{"sprite": "brainy", "name": "Brainy", "hint": "Always thinking",
-				"needs": "INT >= 13, Battles >= 1", "min": {"int": 13}, "battles": 1},
+				"needs": "INT >= 10, Battles >= 1", "min": {"int": 10}, "battles": 1},
 		{"sprite": "chubby", "name": "Chubby", "hint": "Left alone for too long",
+				"needs": "None of the others"},
+	]},
+	"puff": {"name": "Puff", "species": "puff", "into": [
+		{"sprite": "embereen", "name": "Embereen", "hint": "One spark is all it takes",
+				"needs": "Top stat: ATK/SPEED", "top": ["atk", "speed"]},
+		{"sprite": "brainy", "name": "Brainy", "hint": "A cloud full of thoughts",
+				"needs": "Top stat: INT/MP", "top": ["int", "mp"]},
+		{"sprite": "shroomie", "name": "Shroomie", "hint": "Settles somewhere damp and quiet",
+				"needs": "Top stat: WIS", "top": ["wis"]},
+		{"sprite": "helmer", "name": "Helmer", "hint": "Wraps itself in something solid",
+				"needs": "Top stat: HP/DEF", "top": ["hp", "def"]},
+		{"sprite": "sob", "name": "Sob", "hint": "A cloud with nothing left but rain",
+				"needs": "None of the others"},
+	]},
+	"glow": {"name": "Glow", "species": "glow", "into": [
+		{"sprite": "maaph", "name": "Maaph", "hint": "Hums with stored-up power",
+				"needs": "Top stat: INT/MP", "top": ["int", "mp"]},
+		{"sprite": "steeli", "name": "Steeli", "hint": "Hardens under pressure",
+				"needs": "Top stat: DEF/HP", "top": ["def", "hp"]},
+		{"sprite": "loko", "name": "Loko", "hint": "Never sits still, always swinging",
+				"needs": "Top stat: ATK/SPEED", "top": ["atk", "speed"]},
+		{"sprite": "meggstic", "name": "Meggstic", "hint": "Its light turns inward",
+				"needs": "Top stat: WIS", "top": ["wis"]},
+	]},
+	"lizard": {"name": "Lizard", "species": "lizard", "into": [
+		{"sprite": "croc", "name": "Croc", "hint": "All bite",
+				"needs": "Top stat: ATK", "top": ["atk"]},
+		{"sprite": "loko", "name": "Loko", "hint": "Can't keep its feet still",
+				"needs": "Top stat: SPEED", "top": ["speed"]},
+		{"sprite": "keewee", "name": "Keewee", "hint": "Eats well and stands its ground",
+				"needs": "Top stat: HP/DEF", "top": ["hp", "def"]},
+		{"sprite": "jadkin", "name": "Jadkin", "hint": "Takes its time growing up",
+				"needs": "Top stat: INT/WIS/MP", "top": ["int", "wis", "mp"]},
+		{"sprite": "gablino", "name": "Gablino", "hint": "Fell in with a bad crowd",
+				"needs": "None of the others"},
+	]},
+	"redhorn": {"name": "Redhorn", "species": "redhorn", "into": [
+		{"sprite": "maaph", "name": "Maaph", "hint": "Something hums in its horn",
+				"needs": "Top stat: INT/MP", "top": ["int", "mp"]},
+		{"sprite": "croc", "name": "Croc", "hint": "Charges first, bites second",
+				"needs": "Top stat: ATK/SPEED", "top": ["atk", "speed"]},
+		{"sprite": "helmer", "name": "Helmer", "hint": "Its horn grows into armour",
+				"needs": "Top stat: HP/DEF", "top": ["hp", "def"]},
+		{"sprite": "luna", "name": "Luna", "hint": "Calms down under the moon",
+				"needs": "Top stat: WIS, its IV >= 6", "top": ["wis"], "iv": 6},
+		{"sprite": "skopt", "name": "Skopt", "hint": "Left alone, it coiled up",
+				"needs": "None of the others"},
+	]},
+	"pibble": {"name": "Pibble", "species": "pibble", "into": [
+		{"sprite": "steeli", "name": "Steeli", "hint": "Packs itself tighter",
+				"needs": "Top stat: HP", "top": ["hp"]},
+		{"sprite": "shellter", "name": "Shellter", "hint": "Builds itself a wall",
+				"needs": "Top stat: DEF/INT", "top": ["def", "int"]},
+		{"sprite": "shroomie", "name": "Shroomie", "hint": "Gathers moss",
+				"needs": "Top stat: WIS/MP", "top": ["wis", "mp"]},
+		{"sprite": "gablino", "name": "Gablino", "hint": "Left at the side of the road",
+				"needs": "None of the others"},
+	]},
+	"fluff": {"name": "Fluff", "species": "fluff", "into": [
+		{"sprite": "teddy", "name": "Teddy", "hint": "Small, soft and quick to swing",
+				"needs": "Top stat: SPEED/ATK", "top": ["speed", "atk"]},
+		{"sprite": "luna", "name": "Luna", "hint": "Sleeps by day, glows by night",
+				"needs": "Top stat: WIS/MP/INT, its IV >= 5", "top": ["wis", "mp", "int"], "iv": 5},
+		{"sprite": "lopper", "name": "Lopper", "hint": "Keeps a level head",
+				"needs": "Top stat: HP/DEF", "top": ["hp", "def"]},
+		{"sprite": "sob", "name": "Sob", "hint": "Nobody came to play",
+				"needs": "None of the others"},
+	]},
+	"egg": {"name": "Egg", "species": "egg", "into": [
+		{"sprite": "croc", "name": "Croc", "hint": "Something in there bites",
+				"needs": "Top stat: ATK/SPEED", "top": ["atk", "speed"]},
+		{"sprite": "helmer", "name": "Helmer", "hint": "Never quite leaves its shell",
+				"needs": "Top stat: HP/DEF", "top": ["hp", "def"]},
+		{"sprite": "meggstic", "name": "Meggstic", "hint": "Something in there is dreaming",
+				"needs": "Top stat: WIS", "top": ["wis"]},
+		{"sprite": "gablino", "name": "Gablino", "hint": "Left to hatch alone",
 				"needs": "None of the others"},
 	]},
 }
@@ -69,6 +154,11 @@ static func grows(sprite: String) -> bool:
 	return TREES.has(sprite)
 
 
+## The stage a sheet is at: only babies and rookies exist so far.
+static func stage_of(sprite: String) -> String:
+	return "baby" if grows(sprite) else "rookie"
+
+
 ## The branch of a baby's tree that this monster grows into now.
 static func pick(root: String, monster: RaisedMonster) -> Dictionary:
 	var branches: Array = TREES[root]["into"]
@@ -76,6 +166,7 @@ static func pick(root: String, monster: RaisedMonster) -> Dictionary:
 	var best_branch: Dictionary = {}
 	var best_value := -INF
 	var best_rest := 0.0
+	var best_stat := ""
 	var gains := monster.trained_gains()
 	for branch: Dictionary in branches:
 		if branch.has("min"):
@@ -86,17 +177,23 @@ static func pick(root: String, monster: RaisedMonster) -> Dictionary:
 				return branch
 		elif branch.has("top"):
 			var value := -INF
+			var top_stat := ""
 			for stat: String in branch["top"]:
-				value = maxf(value, gains[stat])
+				if gains[stat] > value:
+					value = gains[stat]
+					top_stat = stat
 			if value > best_value:
 				best_value = value
 				best_branch = branch
+				best_stat = top_stat
 				best_rest = -INF
 				for stat: String in gains:
 					if not branch["top"].has(stat):
 						best_rest = maxf(best_rest, gains[stat])
 		else:
 			fallback = branch
-	if not best_branch.is_empty() and best_value - best_rest >= RanchData.CLEAR_LEAD:
+	if not fallback.is_empty() and best_branch.has("iv") and monster.iv.get(best_stat, 0) < best_branch["iv"]:
+		return fallback
+	if fallback.is_empty() or (not best_branch.is_empty() and best_value - best_rest >= RanchData.CLEAR_LEAD):
 		return best_branch
 	return fallback

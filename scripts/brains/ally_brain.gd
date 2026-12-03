@@ -6,6 +6,8 @@ extends Brain
 
 const FALL_BACK_DISTANCE := 280.0
 const DANGER_PAD := 18.0
+## A teammate with less than this share of its HP is hurt enough for a bubble field.
+const HURT := 0.6
 
 var order := Arena.ORDER_ATTACK  # the order currently being obeyed
 var target: Monster
@@ -13,7 +15,7 @@ var target: Monster
 var _order_wait := 0.0
 var _target_wait := 0.0
 var _attack_wait := 0.0
-var _aware := {}  # enemy -> seconds since this ally started noticing its attack
+var _aware := {}  # enemy, or id of a shot -> seconds since this ally started noticing it
 var _waiting := false
 var _threat_pending := false
 
@@ -46,19 +48,39 @@ func think(me: Monster, delta: float) -> void:
 	var distance := to.length()
 	var direction := to.normalized()
 
-	var use_special: bool = me.special_ready() and distance <= me.special_attack()["range"] * 0.8
+	var special_to := to
+	if me.special_attack().has("mines"):
+		special_to = _field_spot(me, to)
+	var use_special: bool = me.special_ready() and special_to.length() <= AttackShape.reach(me.special_attack()) * 0.8
 	if use_special or distance <= me.basic_attack()["range"] * 0.95:
 		_attack_wait += delta
 		_waiting = true
 		if _attack_wait >= delay * 0.6:
 			# Allies keep one stamina point back so they can still dodge.
-			var acted := me.try_special(direction) if use_special \
+			var acted := me.try_special(special_to) if use_special \
 					else (me.stamina >= 2.0 and me.try_attack(direction))
 			if acted:
 				_attack_wait = 0.0
+				return
+		if me.is_ranged() and distance < me.basic_attack()["range"] * KEEP_AWAY:
+			me.move_intent = retreat(me, target.position)
 	else:
 		_attack_wait = 0.0
 		me.move_intent = direction
+
+
+## Where to put a bubble field, from itself: on the most hurt teammate in reach (or
+## itself), otherwise on the enemy.
+func _field_spot(me: Monster, to_enemy: Vector2) -> Vector2:
+	var reach := AttackShape.reach(me.special_attack()) * 0.8
+	var worst := HURT
+	var spot := to_enemy
+	for friend in (arena.team if me.team == Monster.PLAYER_TEAM else arena.enemies):
+		var share := friend.hp / friend.max_hp
+		if not friend.is_down() and share < worst and me.position.distance_to(friend.position) <= reach:
+			worst = share
+			spot = friend.position - me.position
+	return spot
 
 
 func _obey_order(me: Monster, delay: float, delta: float) -> void:
@@ -94,9 +116,11 @@ func _follow_target(me: Monster, delay: float, delta: float) -> void:
 func _avoid_danger(me: Monster, delay: float, delta: float) -> bool:
 	var threat: Monster = null
 	_threat_pending = false
+	if _avoid_shots(me, delay, delta):
+		return true
 	for enemy in arena.opponents_of(me):
 		var dangerous: bool = (not enemy.is_down() and enemy.state == Monster.State.WINDUP
-				and AttackShape.contains(enemy.attack, enemy.position, enemy.aim, me.position, DANGER_PAD))
+				and AttackShape.contains(enemy.attack, enemy.strike_point(), enemy.aim, me.position, DANGER_PAD))
 		if not dangerous:
 			# Forget attacks that ended; keep awareness while the windup lasts.
 			if enemy.state != Monster.State.WINDUP:
@@ -110,18 +134,37 @@ func _avoid_danger(me: Monster, delay: float, delta: float) -> bool:
 			_threat_pending = true
 	if threat == null:
 		return false
-	var away := AttackShape.escape_direction(threat.attack, threat.position, threat.aim, me.position)
+	var away := AttackShape.escape_direction(threat.attack, threat.strike_point(), threat.aim, me.position)
 	me.move_intent = away
-	if threat.state_time < 0.3:
+	# A shot still has to fly here, so walking may do.
+	if threat.state_time < 0.3 and not threat.attack.has("shot"):
 		me.try_dodge(away)
 	return true
+
+
+## Steps out of the way of projectiles in the air. One it saw being wound up is not
+## a surprise any more.
+func _avoid_shots(me: Monster, delay: float, delta: float) -> bool:
+	for shot in arena.shots:
+		if shot.attacker.team == me.team \
+				or not AttackShape.contains(shot.path(), shot.position, shot.direction, me.position, DANGER_PAD):
+			continue
+		var id := shot.get_instance_id()
+		_aware[id] = _aware.get(id, _aware.get(shot.attacker, 0.0)) + delta
+		if _aware[id] < delay:
+			_waiting = true
+			_threat_pending = true
+			continue
+		var away := AttackShape.escape_direction(shot.path(), shot.position, shot.direction, me.position)
+		me.move_intent = away
+		if shot.position.distance_to(me.position) / shot.attack["speed"] < 0.2:
+			me.try_dodge(away)
+		return true
+	return false
 
 
 func _back_away(me: Monster) -> void:
 	var nearest := arena.nearest_opponent(me)
 	if nearest == null or me.position.distance_to(nearest.position) >= FALL_BACK_DISTANCE:
 		return
-	var away := (me.position - nearest.position).normalized()
-	# Slide towards the middle so it does not get pinned against a wall.
-	var to_center := (arena.ARENA_CENTER - me.position) / 400.0
-	me.move_intent = (away + to_center).normalized()
+	me.move_intent = retreat(me, nearest.position)

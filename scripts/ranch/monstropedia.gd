@@ -1,8 +1,9 @@
 class_name Monstropedia
 extends MenuScreen
-## The Monstropedia: the evolution tree of one baby at a time (the baby on the left,
-## a line to each monster it can become, and beside each a box with its name and how
-## to get it), picked from a strip of babies below, or every tree on one page.
+## The Monstropedia: one monster at a time (on the left, a line to each monster it
+## can become, or for a rookie to each baby it grows from, and beside each a box with
+## its name and how to get there), picked from a strip below that is swung by dragging
+## it, or every tree on one page.
 ## What you have not found out yet is a black shape and "???". The trees are in
 ## evolution_data.gd, what you know in Game.evolution_seen, evolution_hinted,
 ## evolution_known and evolution_routes.
@@ -18,29 +19,42 @@ const SHRINK := 1.3
 const LINE := Color("222034")
 const LINE_WIDTH := 12.0
 const BOX := Color("2b2b2b")
-## One baby in the strip below the tree, and the room between them and above.
-const PICK := Vector2(110.0, 86.0)
-const PICK_GAP := 14.0
+## One monster in the strip below the tree, the room between them, and the extra
+## room between the babies and the rookies.
+const PICK := Vector2(80.0, 86.0)
+const PICK_GAP := 10.0
+const STAGE_GAP := 28.0
 const STRIP_Y := 604.0
 ## The middle of the strip: between the page tabs and the close button.
 const STRIP_X := 735.0
+## The room there between the arrows. The rest of the strip is dragged into it.
+const STRIP_WIDTH := 440.0
+## A press moving this far swings the strip and picks nothing.
+const SWING_START := 8.0
+## How fast a swung strip slows down: the share of its speed lost each second, as
+## the rate of an exponential.
+const SWING_DRAG := 4.0
 ## The page with every tree.
 const GRAPH := Color("66779a")
 const GRID := Color("7587aa")
 const ARROW := Color("e8b64a")
 const ARROW_UNSEEN := Color("2f3750")
-## Half the width of a monster on it, before it shrinks to fit.
-const NODE_HALF := 50.0
-const GRAPH_STEP := 300.0
-const ARROW_WIDTH := 6.0
-## How far apart the arrows of two monsters turn, so that each can be followed.
-const LANE := 20.0
-const GRAPH_MARGIN := 110.0
+## An arrow of the monster pointed at that nobody has found, and how faint the
+## rest becomes meanwhile.
+const ARROW_TRACED := Color("fff1d6")
+const FADED := 0.2
+## Where the babies stand on it, up from the bottom, and the last evolutions, down
+## from the top.
+const GRAPH_BOTTOM := 80.0
+const GRAPH_TOP := 110.0
+const GRAPH_SIDE := 30.0
+const ARROW_WIDTH := 4.0
 ## How far the page with every tree can be zoomed in; at the first it all fits.
 const ZOOMS: Array[float] = [1.0, 1.25, 1.5, 2.0, 2.5, 3.0]
 const GRID_STEP := 32.0
 
-## The babies in the strip, by sheet, and which one is on screen.
+## The monsters in the strip, by sheet (the babies, then the rookies), and which one
+## is on screen.
 var ids: Array[String] = []
 ## The trees: what each monster can become (evolution_data.gd). Replaced in tests.
 var data: Dictionary = EvolutionData.TREES
@@ -58,8 +72,16 @@ var all := false
 var _title := Label.new()
 ## Holds the pictures and boxes of the tree on screen, and draws its lines.
 var _tree := Control.new()
-## The row of babies to pick from, one button each.
+## The row of monsters to pick from, one button each, and the window it slides in.
 var _strip := Control.new()
+var _window := Control.new()
+## Whether the strip is held, whether that has moved it, how far, and how fast it is
+## sliding.
+var _holding := false
+var _swung := false
+var _held_for := 0.0
+var _speed := 0.0
+var _moved_at := 0
 var _picks: Array[Button] = []
 ## The all trees page: where each monster stands, the arrows between them, and
 ## their names and the size they are drawn at.
@@ -67,6 +89,14 @@ var _nodes := {}
 var _arrows: Array[Array] = []
 var _names := {}
 var _graph_shrink := 1.0
+## The order of each row, worked out once for the trees it was worked out from.
+var _rows: Array[Array] = []
+var _rows_of := 0
+## What is drawn on that page, each monster's picture and name, and the one the
+## mouse is on ("" for none).
+var _page: Control
+var _parts := {}
+var _traced := ""
 ## Which of ZOOMS it is at, how far it has been dragged, and whether it is being.
 var _zoom_index := 0
 var _pan := Vector2.ZERO
@@ -82,28 +112,46 @@ func _ready() -> void:
 	_tree.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tree.draw.connect(_draw_tree)
 	_screen.add_child(_tree)
+	var left := STRIP_X - STRIP_WIDTH / 2.0
+	_window.position = Vector2(left, STRIP_Y)
+	_window.size = Vector2(STRIP_WIDTH, PICK.y)
+	_window.clip_contents = true
+	_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_screen.add_child(_window)
 	_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_screen.add_child(_strip)
+	_window.add_child(_strip)
 
-	ids.assign(_babies())
-	var total := ids.size() * (PICK.x + PICK_GAP) - PICK_GAP
-	var left := STRIP_X - total / 2.0
+	var babies := _babies()
+	ids.assign(babies + _rookies())
+	var x := 0.0
 	for i in ids.size():
+		if i == babies.size():
+			var divider := ColorRect.new()
+			divider.color = RanchArt.GOLD
+			divider.position = Vector2(x + (STAGE_GAP - PICK_GAP) / 2.0 - 2.0, 8.0)
+			divider.size = Vector2(4.0, PICK.y - 16.0)
+			divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_strip.add_child(divider)
+			x += STAGE_GAP
 		var pick := Button.new()
-		pick.position = Vector2(left + i * (PICK.x + PICK_GAP), STRIP_Y)
+		pick.position = Vector2(x, 0.0)
 		pick.size = PICK
 		pick.focus_mode = Control.FOCUS_NONE
-		pick.pressed.connect(select.bind(i))
+		pick.pressed.connect(func() -> void:
+			if not _swung:
+				select(i))
 		pick.add_child(_picture(ids[i], Vector2(PICK.x / 2.0, PICK.y - 10.0), Color.WHITE, 0.8))
-		_screen.add_child(pick)
+		_strip.add_child(pick)
 		_picks.append(pick)
+		x += PICK.x + PICK_GAP
+	_strip.size = Vector2(x - PICK_GAP, PICK.y)
 	for arrow: Button in [left_button, right_button]:
 		arrow.text = "<" if arrow == left_button else ">"
 		arrow.size = Vector2(60.0, PICK.y)
 		arrow.focus_mode = Control.FOCUS_NONE
 		_screen.add_child(arrow)
-	left_button.position = Vector2(left - 80.0, STRIP_Y)
-	right_button.position = Vector2(left + total + 20.0, STRIP_Y)
+	left_button.position = Vector2(left - 70.0, STRIP_Y)
+	right_button.position = Vector2(left + STRIP_WIDTH + 10.0, STRIP_Y)
 	left_button.pressed.connect(step.bind(-1))
 	right_button.pressed.connect(step.bind(1))
 	add_close_button("Close (M)", Rect2(1040.0, 630.0, 200.0, 48.0))
@@ -127,7 +175,7 @@ func _ready() -> void:
 		_screen.add_child(button)
 	zoom_out_button.pressed.connect(zoom.bind(-1, AREA.get_center()))
 	zoom_in_button.pressed.connect(zoom.bind(1, AREA.get_center()))
-	_zoom_hint.text = "Scroll to zoom, drag to move"
+	_zoom_hint.text = "Point to trace, scroll to zoom"
 	_zoom_hint.position = Vector2(610.0, 630.0)
 	_zoom_hint.size = Vector2(410.0, 48.0)
 	_zoom_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -142,21 +190,51 @@ func open() -> void:
 	_zoom_index = 0
 	_pan = Vector2.ZERO
 	_dragging = false
+	_traced = ""
 	for i in ids.size():
 		if Game.monsters.any(func(m: RaisedMonster) -> bool: return m.sprite == ids[i]):
 			selected = i
 			break
 	visible = true
+	_holding = false
+	_swung = false
 	_show()
+	_centre_strip()
 
 
-## Picks the baby whose tree to look at.
+## Picks the monster to look at.
 func select(index: int) -> void:
 	selected = index
 	_show()
+	# Slides to it only if it is not all in the window already.
+	var at: float = _strip.position.x + _picks[index].position.x
+	if at < 0.0 or at + PICK.x > STRIP_WIDTH:
+		_centre_strip()
 
 
-## The next baby along, round to the other end.
+## Slides the strip so that the monster on screen is in the middle, or as near as
+## its ends allow.
+func _centre_strip() -> void:
+	_speed = 0.0
+	_slide_strip(STRIP_WIDTH / 2.0 - _picks[selected].position.x - PICK.x / 2.0)
+
+
+func _slide_strip(to: float) -> void:
+	_strip.position.x = clampf(to, minf(0.0, STRIP_WIDTH - _strip.size.x), 0.0)
+
+
+## A swung strip slides on and slows down.
+func _process(delta: float) -> void:
+	if _holding or _speed == 0.0:
+		return
+	var before := _strip.position.x
+	_slide_strip(before + _speed * delta)
+	_speed *= exp(-SWING_DRAG * delta)
+	if absf(_speed) < 20.0 or _strip.position.x == before:
+		_speed = 0.0
+
+
+## The next monster along, round to the other end.
 func step(by: int) -> void:
 	select(posmod(selected + by, ids.size()))
 
@@ -165,6 +243,7 @@ func step(by: int) -> void:
 func show_all(on: bool) -> void:
 	all = on
 	_dragging = false
+	_traced = ""
 	_show()
 
 
@@ -190,8 +269,8 @@ func _show() -> void:
 		old.queue_free()
 	single_tab.set_pressed_no_signal(not all)
 	all_tab.set_pressed_no_signal(all)
-	for button: Button in _picks + [left_button, right_button]:
-		button.visible = not all
+	for control: Control in [_window, left_button, right_button]:
+		control.visible = not all
 	for control: Control in [zoom_out_button, zoom_in_button, _zoom_hint]:
 		control.visible = all
 	zoom_out_button.disabled = _zoom_index == 0
@@ -220,14 +299,28 @@ func _show() -> void:
 	_tree.queue_redraw()
 
 
-## The tree on screen.
+## The tree on screen. A rookie has none of its own yet: its is turned round, with a
+## branch for each baby that grows into it.
 func tree() -> Dictionary:
-	return data[ids[selected]]
+	var sprite := ids[selected]
+	if data.has(sprite):
+		return data[sprite]
+	var into := []
+	var title := ""
+	for baby: String in data:
+		for branch: Dictionary in data[baby]["into"]:
+			if branch["sprite"] == sprite:
+				title = branch["name"]
+				var back := branch.duplicate()
+				back.merge({"sprite": baby, "name": data[baby]["name"], "from": baby, "to": sprite}, true)
+				into.append(back)
+	return {"name": title, "into": into}
 
 
-## Every monster once, in columns by how many evolutions it takes to get there, with
-## an arrow for each way of becoming another. A monster that more than one can
-## become stands once, with an arrow from each. Ones you have not found are shapes.
+## Every monster once, in rows by how many evolutions it takes to get there, the
+## babies at the bottom, with an arrow up for each way of becoming another. A monster
+## that more than one can become stands once, with an arrow from each. Ones you have
+## not found are shapes. Pointing at one picks out where it comes from and can go.
 func _show_all_trees() -> void:
 	_layout_graph()
 	# Laid out again at each zoom, not stretched, so that the writing stays sharp.
@@ -242,27 +335,80 @@ func _show_all_trees() -> void:
 	frame.clip_contents = true
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tree.add_child(frame)
-	var page := Control.new()
-	page.position = -frame.position
-	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	page.draw.connect(_draw_graph.bind(page))
-	frame.add_child(page)
+	_page = Control.new()
+	_page.position = -frame.position
+	_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.draw.connect(_draw_graph.bind(_page))
+	frame.add_child(_page)
+	_parts.clear()
+	# Neighbours in a row have their names at two heights, so that they do not meet.
+	var places := {}
+	for row in _rows.size():
+		for i in _rows[row].size():
+			places[_rows[row][i]] = Vector2i(i % 2, row)
 	for sprite: String in _nodes:
 		var middle: Vector2 = _nodes[sprite]
-		page.add_child(_picture(sprite, middle + Vector2(0.0, 40.0 * _graph_shrink),
-				Color.WHITE if found(sprite) else Color.BLACK, _graph_shrink))
+		var picture := _picture(sprite, middle + Vector2(0.0, 40.0 * _graph_shrink),
+				Color.WHITE if found(sprite) else Color.BLACK, _graph_shrink)
+		_page.add_child(picture)
+		_parts[sprite] = [picture]
 		if found(sprite):
 			var name_label := Label.new()
 			name_label.text = _names[sprite]
-			name_label.position = Vector2(middle.x - 80.0, middle.y + 46.0 * _graph_shrink)
+			# Under the babies and over the rest.
+			var y: float = 44.0 * _graph_shrink
+			if places[sprite].y > 0:
+				y = -66.0 * _graph_shrink - 24.0 - 22.0 * places[sprite].x
+			name_label.position = middle + Vector2(-80.0, y)
 			name_label.size.x = 160.0
 			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			# The last ones stand close above each other: their names go beside them.
-			if not data.has(sprite):
-				name_label.position = middle + Vector2(NODE_HALF * _graph_shrink + 12.0, -10.0)
-				name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			name_label.add_theme_color_override("font_color", Color("fff1d6"))
-			page.add_child(name_label)
+			name_label.add_theme_color_override("font_outline_color", RanchArt.INK)
+			name_label.add_theme_constant_override("outline_size", 6)
+			_page.add_child(name_label)
+			_parts[sprite].append(name_label)
+	trace(_traced)
+
+
+## Picks out one monster of the page with every tree, with all it comes from and all
+## it can become, and fades the rest. "" shows everything again.
+func trace(sprite: String) -> void:
+	_traced = sprite if _nodes.has(sprite) else ""
+	var kept := {_traced: true}
+	for arrow: Array in _traced_arrows():
+		kept[arrow[0]] = true
+		kept[arrow[1]] = true
+	for other: String in _parts:
+		for part: CanvasItem in _parts[other]:
+			part.modulate.a = 1.0 if _traced == "" or kept.has(other) else FADED
+	_page.queue_redraw()
+
+
+## The arrows that lead to the monster pointed at, and on from it.
+func _traced_arrows() -> Array:
+	var traced := []
+	# Down towards the babies, then up towards the last evolutions.
+	for end in [1, 0]:
+		var reached := [_traced]
+		var next := 0
+		while next < reached.size():
+			for arrow in _arrows:
+				if arrow[end] == reached[next]:
+					traced.append(arrow)
+					reached.append(arrow[1 - end])
+			next += 1
+	return traced
+
+
+## The monster of that page at a point of the screen, "" if there is none.
+func _monster_at(point: Vector2) -> String:
+	if not AREA.has_point(point):
+		return ""
+	for sprite: String in _nodes:
+		if Rect2(_nodes[sprite] + Vector2(-45.0, -60.0) * _graph_shrink,
+				Vector2(90.0, 110.0) * _graph_shrink).has_point(point):
+			return sprite
+	return ""
 
 
 ## Works out where each monster stands (_nodes) and the arrows between them.
@@ -284,7 +430,26 @@ func _layout_graph() -> void:
 				order.append(sprite)
 			parents[sprite] = parents.get(sprite, []) + [baby]
 			_arrows.append([baby, sprite])
-	# How many evolutions in: the longest way from any baby.
+	if _rows_of != data.hash():
+		_rows_of = data.hash()
+		_rows = _order_rows(order, parents)
+	var most := 1
+	for row in _rows:
+		most = maxi(most, row.size())
+	var width := AREA.size.x - 2.0 * GRAPH_SIDE
+	_graph_shrink = clampf(width / most / 100.0, 0.4, 0.8)
+	var rise := (AREA.size.y - GRAPH_TOP - GRAPH_BOTTOM) / maxi(1, _rows.size() - 1)
+	for row in _rows.size():
+		for i in _rows[row].size():
+			_nodes[_rows[row][i]] = Vector2(
+					AREA.position.x + GRAPH_SIDE + width * (i + 0.5) / _rows[row].size(),
+					AREA.end.y - GRAPH_BOTTOM - rise * row)
+
+
+## The monsters in rows by how many evolutions in they are (the longest way from any
+## baby), each row ordered so that as few arrows cross, and run as short, as can be
+## found by moving one monster at a time.
+func _order_rows(order: Array[String], parents: Dictionary) -> Array[Array]:
 	var depth := {}
 	for sprite in order:
 		depth[sprite] = 0
@@ -292,37 +457,54 @@ func _layout_graph() -> void:
 		for child: String in parents:
 			for parent: String in parents[child]:
 				depth[child] = maxi(depth[child], depth[parent] + 1)
-	var columns := 1
+	var rows: Array[Array] = [[]]
 	for sprite in order:
-		columns = maxi(columns, depth[sprite] + 1)
-	var rows := {}
-	var most := 1
-	for column in columns:
-		var here := order.filter(func(s: String) -> bool: return depth[s] == column)
-		# Level with where its parents stand, to keep the arrows from crossing.
-		if column > 0:
-			var aim := func(s: String) -> float:
-				var total := 0.0
-				for parent: String in parents[s]:
-					total += rows[parent]
-				return total / parents[s].size()
-			here.sort_custom(func(a: String, b: String) -> bool:
-				return aim.call(a) < aim.call(b) or (aim.call(a) == aim.call(b)
-						and order.find(a) < order.find(b)))
-		for i in here.size():
-			rows[here[i]] = (i + 0.5) / here.size()
-		most = maxi(most, here.size())
-	_graph_shrink = clampf((AREA.size.y - 60.0) / most / 130.0, 0.5, 1.0)
-	var step := minf(GRAPH_STEP, (AREA.size.x - 2.0 * GRAPH_MARGIN) / maxi(1, columns - 1))
-	for sprite in order:
-		_nodes[sprite] = Vector2(
-				AREA.get_center().x + (depth[sprite] - (columns - 1) / 2.0) * step,
-				AREA.position.y + 30.0 + (AREA.size.y - 60.0) * rows[sprite])
+		while rows.size() <= depth[sprite]:
+			rows.append([])
+		rows[depth[sprite]].append(sprite)
+	var best := _tangle(rows)
+	var better := true
+	while better:
+		better = false
+		for row in rows:
+			for from in row.size():
+				for to in row.size():
+					var before: Array = row.duplicate()
+					row.insert(to, row.pop_at(from))
+					var score := _tangle(rows)
+					if score < best - 0.001:
+						best = score
+						better = true
+					else:
+						row.assign(before)
+	return rows
+
+
+## How hard to follow the arrows are with the rows in this order: mostly how many
+## pairs cross, then how far they run sideways.
+func _tangle(rows: Array[Array]) -> float:
+	var across := {}
+	var height := {}
+	for row in rows.size():
+		for i in rows[row].size():
+			across[rows[row][i]] = (i + 0.5) / rows[row].size()
+			height[rows[row][i]] = row
+	var score := 0.0
+	for i in _arrows.size():
+		var a: Array = _arrows[i]
+		var run: float = across[a[1]] - across[a[0]]
+		score += run * run
+		for j in range(i + 1, _arrows.size()):
+			var b: Array = _arrows[j]
+			if height[a[0]] == height[b[0]] and height[a[1]] == height[b[1]] \
+					and (across[a[0]] - across[b[0]]) * (across[a[1]] - across[b[1]]) < 0.0:
+				score += 1.0
+	return score
 
 
 ## Whether you have, or have found out about, a monster.
 func found(sprite: String) -> bool:
-	return Game.evolution_seen.has(sprite) \
+	return Game.reveal_evolutions or Game.evolution_seen.has(sprite) \
 			or Game.monsters.any(func(m: RaisedMonster) -> bool: return m.sprite == sprite)
 
 
@@ -333,21 +515,22 @@ func seen(branch: Dictionary) -> bool:
 
 ## You get the vague hints of the tree on screen once you have a monster of it to watch.
 func hinted(branch: Dictionary) -> bool:
-	var root := ids[selected]
-	return Game.evolution_hinted.has(branch["sprite"]) or Game.monsters.any(
+	var root: String = branch.get("from", ids[selected])
+	return Game.reveal_evolutions or Game.evolution_hinted.has(branch.get("to", branch["sprite"])) or Game.monsters.any(
 			func(m: RaisedMonster) -> bool: return m.hatched and m.root == root)
 
 
 ## The exact way there is yours once you have been that monster, by that way.
 func known(branch: Dictionary) -> bool:
-	return Game.evolution_known.has(branch["sprite"]) \
-			or route_found(ids[selected], branch["sprite"])
+	var to: String = branch.get("to", branch["sprite"])
+	return Game.reveal_evolutions or Game.evolution_known.has(to) \
+			or route_found(branch.get("from", ids[selected]), to)
 
 
 ## Whether one monster growing into another has been found out. Having the second is
 ## enough when there is only one way to it; where branches merge it has to have happened.
 func route_found(from: String, to: String) -> bool:
-	if Game.evolution_routes.has(EvolutionData.route_key(from, to)):
+	if Game.reveal_evolutions or Game.evolution_routes.has(EvolutionData.route_key(from, to)):
 		return true
 	var ways := 0
 	for entry: Dictionary in data.values():
@@ -402,9 +585,12 @@ func _picture(sprite: String, feet: Vector2, tint: Color, shrink := SHRINK) -> S
 	return picture
 
 
-## The wheel and dragging, on the page with every tree.
+## The wheel and dragging: of the strip, or of the page with every tree.
 func _input(event: InputEvent) -> void:
-	if not visible or not all:
+	if not visible:
+		return
+	if not all:
+		_swing(event)
 		return
 	if event is InputEventMouseButton:
 		var inside := AREA.has_point(event.position)
@@ -415,7 +601,11 @@ func _input(event: InputEvent) -> void:
 				zoom(1, event.position)
 			MOUSE_BUTTON_WHEEL_DOWN when event.pressed and inside:
 				zoom(-1, event.position)
-	elif event is InputEventMouseMotion and _dragging:
+	elif event is InputEventMouseMotion and not _dragging:
+		var pointed := _monster_at(event.position)
+		if pointed != _traced:
+			trace(pointed)
+	elif event is InputEventMouseMotion:
 		if event.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_MIDDLE):
 			_move_graph(_pan + event.relative)
 		else:
@@ -423,7 +613,44 @@ func _input(event: InputEvent) -> void:
 			_dragging = false
 
 
-## Left and right pick the baby too.
+## Dragging the strip swings it, and the wheel over it moves it along. This only
+## watches: the buttons still get the events, and ignore a press that swung.
+func _swing(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var inside: bool = _window.get_global_rect().has_point(event.position)
+		match event.button_index:
+			MOUSE_BUTTON_LEFT:
+				if event.pressed:
+					_holding = inside
+					_swung = false
+					_held_for = 0.0
+					if inside:
+						_speed = 0.0
+						_moved_at = Time.get_ticks_msec()
+				else:
+					_holding = false
+					# Held still before letting go: it stays put.
+					if Time.get_ticks_msec() - _moved_at > 100:
+						_speed = 0.0
+			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN when event.pressed and inside:
+				_speed = 0.0
+				var way := 1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0
+				_slide_strip(_strip.position.x + way * (PICK.x + PICK_GAP))
+	elif event is InputEventMouseMotion and _holding:
+		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_holding = false
+			return
+		_held_for += event.relative.x
+		_swung = _swung or absf(_held_for) >= SWING_START
+		if not _swung:
+			return
+		var now := Time.get_ticks_msec()
+		_speed = event.relative.x / maxf(0.008, (now - _moved_at) / 1000.0)
+		_moved_at = now
+		_slide_strip(_strip.position.x + event.relative.x)
+
+
+## Left and right pick the monster too.
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or all:
 		return
@@ -457,29 +684,27 @@ func _draw_graph(page: Control) -> void:
 	while y < AREA.end.y:
 		page.draw_line(Vector2(AREA.position.x, y), Vector2(AREA.end.x, y), GRID, 2.0)
 		y += square
-	var half := NODE_HALF * _graph_shrink
-	# Arrows nobody has found first, then the found ones over them, so that where
-	# they share a line the gold stays whole.
-	for found_pass in [false, true]:
+	var traced := _traced_arrows()
+	# The faded first and the traced last, with the found ones over the others, so
+	# that where they meet the brighter stays whole.
+	for layer in 4:
 		for arrow in _arrows:
-			if route_found(arrow[0], arrow[1]) != found_pass:
+			var picked: bool = _traced == "" or arrow in traced
+			var is_found := route_found(arrow[0], arrow[1])
+			if layer != (2 if picked else 0) + (1 if is_found else 0):
 				continue
-			var from: Vector2 = _nodes[arrow[0]]
-			var to: Vector2 = _nodes[arrow[1]]
-			var color := ARROW if found_pass else ARROW_UNSEEN
-			var start := Vector2(from.x + half, from.y)
-			var end := Vector2(to.x - half - 16.0, to.y)
-			var lane := data.keys().find(arrow[0]) - (data.size() - 1) / 2.0
-			var turn := clampf((start.x + end.x) / 2.0 + lane * LANE * ZOOMS[_zoom_index], start.x + 8.0, end.x - 8.0)
-			var points := PackedVector2Array([start, Vector2(turn, start.y),
-					Vector2(turn, end.y), end + Vector2(2.0, 0.0)])
-			page.draw_polyline(points, color, ARROW_WIDTH)
-			# Square corners, so that the lines join without a notch.
-			for corner in [points[1], points[2]]:
-				page.draw_rect(Rect2(corner - Vector2.ONE * ARROW_WIDTH / 2.0,
-						Vector2.ONE * ARROW_WIDTH), color)
-			page.draw_colored_polygon(PackedVector2Array([end + Vector2(0.0, -11.0),
-					end + Vector2(18.0, 0.0), end + Vector2(0.0, 11.0)]), color)
+			var color := ARROW if is_found else ARROW_UNSEEN
+			if not picked:
+				color.a = FADED
+			elif _traced != "" and not is_found:
+				color = ARROW_TRACED
+			var start: Vector2 = _nodes[arrow[0]] - Vector2(0.0, (10.0 if data.has(arrow[0]) else 40.0) * _graph_shrink)
+			var end: Vector2 = _nodes[arrow[1]] + Vector2(0.0, 46.0 * _graph_shrink)
+			var along := start.direction_to(end)
+			var side := along.orthogonal() * 8.0
+			var neck := end - along * 13.0
+			page.draw_line(start, neck, color, ARROW_WIDTH)
+			page.draw_colored_polygon(PackedVector2Array([neck + side, end, neck - side]), color)
 
 
 func _add_label(label: Label, top: float, print_size: int) -> void:
@@ -495,7 +720,17 @@ func _add_label(label: Label, top: float, print_size: int) -> void:
 	_screen.add_child(label)
 
 
-## The monsters that nothing evolves into: the ones the strip lists.
+## The monsters that babies grow into, as the trees list them.
+func _rookies() -> Array:
+	var found_here := {}
+	for entry: Dictionary in data.values():
+		for branch: Dictionary in entry["into"]:
+			if not data.has(branch["sprite"]):
+				found_here[branch["sprite"]] = true
+	return found_here.keys()
+
+
+## The monsters that nothing evolves into: the ones the strip lists first.
 func _babies() -> Array:
 	var evolved := {}
 	for entry: Dictionary in data.values():

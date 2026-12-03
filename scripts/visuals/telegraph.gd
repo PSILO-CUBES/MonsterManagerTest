@@ -14,13 +14,15 @@ func _physics_process(_delta: float) -> void:
 
 func _draw() -> void:
 	var winding := monster.state == Monster.State.WINDUP
-	var striking: bool = monster.state == Monster.State.STRIKE and not monster.attack.get("lunge", false)
+	var striking: bool = monster.state == Monster.State.STRIKE and not monster.attack.get("lunge", false) \
+			and not monster.attack.has("shot")
 	if not winding and not striking:
 		return
 	var enemy := monster.team == Monster.ENEMY_TEAM
 	var color := ENEMY_COLOR if enemy else ALLY_COLOR
 	var strength := 1.0 if enemy else 0.5
 
+	draw_set_transform(monster.strike_point() - monster.position)
 	var full := AttackShape.outline(monster.attack, monster.aim, 1.0)
 	draw_colored_polygon(full, Color(color, (0.6 if striking else 0.24) * strength))
 	if winding and monster.state_progress() > 0.08:

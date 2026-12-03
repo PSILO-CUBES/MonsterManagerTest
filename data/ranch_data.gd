@@ -16,11 +16,12 @@ const STARTERS: Array[Dictionary] = [
 ## this many are enough on their own.
 const EGG_SECONDS := 120.0
 const EGG_TAPS := 5
-## Monsters you can have at once, eggs among them. At this many you can catch no
-## more.
-const MONSTER_LIMIT := 6
-## Each trainer rank makes room for this many more.
-const RANK_ROOM := 1
+## How much your monsters can weigh together, eggs among them. You can only catch one
+## that still fits. Evolving is never stopped by it: that can take you over, and then
+## you catch nothing until there is room again.
+const ROOM := 32
+## What a monster weighs, by evolution stage. An egg is a baby.
+const WEIGHTS := {"baby": 6, "rookie": 7, "challenger": 8, "master": 10, "legend": 12}
 
 # --- Layout ---
 
@@ -66,91 +67,94 @@ const STATION_LIMIT := 5
 const STATIONS := {
 	"pool": {
 		"name": "Wading Pool",
-		"shape": [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
-		"gains": {"hp": 4, "mp": -1}, "cost": 6, "risk": 0.02,
+		"shape": [Vector2i(0, 0)],
+		"gains": {"hp": 6, "mp": -1}, "cost": 2, "risk": 0.02,
 	},
 	"garden": {
 		"name": "Focus Garden",
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
-		"gains": {"mp": 1, "hp": -2}, "cost": 6, "risk": 0.02,
+		"gains": {"mp": 2, "hp": -3}, "cost": 2, "risk": 0.02,
 	},
 	"post": {
 		"name": "Punching Post",
 		"shape": [Vector2i(0, 0)],
-		"gains": {"atk": 2, "int": -1}, "cost": 6, "risk": 0.02,
+		"gains": {"atk": 2, "int": -1}, "cost": 2, "risk": 0.02,
 	},
 	"log": {
 		"name": "Log Haul",
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)],
-		"gains": {"def": 2, "speed": -1}, "cost": 6, "risk": 0.02,
+		"gains": {"def": 2, "speed": -1}, "cost": 2, "risk": 0.02,
 	},
 	"spar": {
 		"name": "Sparring Ring",
 		"shape": [Vector2i(0, 0), Vector2i(1, 0)],
-		"gains": {"int": 2, "atk": -1}, "cost": 6, "risk": 0.02,
+		"gains": {"int": 2, "atk": -1}, "cost": 2, "risk": 0.02,
 	},
 	"track": {
 		"name": "Running Track",
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
-		"gains": {"speed": 2, "wis": -1}, "cost": 6, "risk": 0.02,
+		"gains": {"speed": 2, "wis": -1}, "cost": 2, "risk": 0.02,
 	},
 	"shrine": {
 		"name": "Wind Shrine",
-		"shape": [Vector2i(1, 0), Vector2i(0, 1)],
-		"gains": {"wis": 2, "def": -1}, "cost": 6, "risk": 0.02,
+		"shape": [Vector2i(0, 0)],
+		"gains": {"wis": 2, "def": -1}, "cost": 2, "risk": 0.02,
 	},
 	"nest": {
 		"name": "Nest",
 		"shape": [Vector2i(0, 0)],
-		"rest": 9.0,
+		"rest": 3.0,
 	},
 	"pool2": {
 		"name": "Wading Pool II", "theme": "pool",
 		"shape": [Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)],
-		"gains": {"hp": 8, "mp": -2}, "cost": 12, "risk": 0.12,
+		"gains": {"hp": 12, "mp": -2}, "cost": 4, "risk": 0.12,
 	},
 	"garden2": {
 		"name": "Focus Garden II", "theme": "garden",
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)],
-		"gains": {"mp": 2, "hp": -4}, "cost": 12, "risk": 0.12,
+		"gains": {"mp": 4, "hp": -6}, "cost": 4, "risk": 0.12,
 	},
 	"post2": {
 		"name": "Punching Post II", "theme": "post",
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)],
-		"gains": {"atk": 4, "int": -2}, "cost": 12, "risk": 0.12,
+		"gains": {"atk": 4, "int": -2}, "cost": 4, "risk": 0.12,
 	},
 	"log2": {
 		"name": "Log Haul II", "theme": "log",
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1)],
-		"gains": {"def": 4, "speed": -2}, "cost": 12, "risk": 0.12,
+		"gains": {"def": 4, "speed": -2}, "cost": 4, "risk": 0.12,
 	},
 	"spar2": {
 		"name": "Sparring Ring II", "theme": "spar",
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
-		"gains": {"int": 4, "atk": -2}, "cost": 12, "risk": 0.12,
+		"gains": {"int": 4, "atk": -2}, "cost": 4, "risk": 0.12,
 	},
 	"track2": {
 		"name": "Running Track II", "theme": "track",
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)],
-		"gains": {"speed": 4, "wis": -2}, "cost": 12, "risk": 0.12,
+		"gains": {"speed": 4, "wis": -2}, "cost": 4, "risk": 0.12,
 	},
 	"shrine2": {
 		"name": "Wind Shrine II", "theme": "shrine",
 		"shape": [Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1)],
-		"gains": {"wis": 4, "def": -2}, "cost": 12, "risk": 0.12,
+		"gains": {"wis": 4, "def": -2}, "cost": 4, "risk": 0.12,
 	},
 	"clinic": {
 		"name": "Clinic",
-		"shape": [Vector2i(0, 0), Vector2i(0, 1)],
-		"rest": 2.0, "heal": 8.0,
+		"shape": [Vector2i(0, 0)],
+		"rest": 1.0, "heal": 8.0,
 	},
 }
 
 # --- Shop ---
 # Credits are the money (challenge battles pay them). What you own is kept in Game.
 
-## The stations you start with: one cage each for atk, hp and wis, and a clinic.
-const START_STATIONS: Array[String] = ["post", "pool", "shrine", "clinic"]
+## The stations you start with: one cage each for atk, hp and wis, and a clinic. They
+## already stand on these tiles, around the platform.
+const START_STATIONS: Dictionary[String, Vector2i] = {
+	"post": Vector2i(2, 1), "pool": Vector2i(5, 0), "shrine": Vector2i(2, 0), "clinic": Vector2i(5, 1),
+}
 ## Food and medicine you start with, and what one costs.
 const START_STOCK := {"food": 5, "medicine": 2}
 const SUPPLY_PRICES := {"food": 10, "medicine": 30}
@@ -169,8 +173,8 @@ const STATION_PRICES := {
 ## Seconds one training repetition takes.
 const REP_SECONDS := 3.0
 ## The most a stat can reach.
-const STAT_MAX := 99
-const HP_MAX := 999
+const STAT_MAX := 120
+const HP_MAX := 400
 ## Stations cannot lower a stat below this. MP keeps enough for one special
 ## (MonsterData.SPECIAL_COST).
 const STAT_MIN := 1
@@ -179,7 +183,7 @@ const LOW_HP := 0.5
 ## Extra failure chance for every percent of HP below LOW_HP.
 const FAIL_PER_LOW_PERCENT := 0.01
 ## HP spent on top of the normal cost when a repetition fails.
-const FAILED_REP_EXTRA_COST := 6.0
+const FAILED_REP_EXTRA_COST := 2.0
 ## A monster walks out of training at this share of its HP.
 const QUIT_HP := 0.3
 
@@ -198,16 +202,16 @@ const BATTLE_MODES := [
 ]
 ## The wild monsters of a Free Battle (ids in monster_data.gd), each with its
 ## sheet in sprite_data.gd.
-const FREE_BATTLE_ENEMIES := {"gablino": "gablino", "shroomie": "shroomie"}
-## Their strength next to the numbers in monster_data.gd, by team size. Bigger
-## teams are weaker each, as they gang up.
-const FREE_BATTLE_STRENGTH := {1: 0.3, 2: 0.25, 3: 0.2}
+const FREE_BATTLE_ENEMIES := {
+	"pip": "zygot", "tidlet": "tidlet", "slimie": "slimie",
+	"gablino": "gablino", "shroomie": "shroomie",
+}
 ## The teams you can choose to fight, listed by how many monsters you bring (up
-## to three), easiest first. Each team is that many ids from FREE_BATTLE_ENEMIES.
+## to three), babies first, with the stats their species has untrained. Each team is that many ids from FREE_BATTLE_ENEMIES.
 const FREE_BATTLE_TEAMS := {
-	1: [["shroomie"], ["gablino"]],
-	2: [["gablino", "shroomie"]],
-	3: [["gablino", "gablino", "shroomie"]],
+	1: [["pip"], ["tidlet"], ["slimie"], ["shroomie"], ["gablino"]],
+	2: [["pip", "tidlet"], ["slimie", "slimie"], ["gablino", "shroomie"]],
+	3: [["pip", "tidlet", "slimie"], ["gablino", "gablino", "shroomie"]],
 }
 
 # --- Potential ---
@@ -215,16 +219,14 @@ const FREE_BATTLE_TEAMS := {
 ## How far training can move a stat at each evolution stage, up and down,
 ## counted from what the stat was when the monster reached that stage.
 const POTENTIAL := {
-	# A baby has the same limits as a rookie until its own are decided.
-	"baby": {"up": 10, "down": 6},
-	"rookie": {"up": 10, "down": 6},
-	"challenger": {"up": 20, "down": 10},
-	"master": {"up": 40, "down": 20},
-	"legend": {"up": 40, "down": 20},
+	"baby": {"up": 6, "down": 4},
+	"rookie": {"up": 8, "down": 5},
+	"challenger": {"up": 10, "down": 6},
+	"master": {"up": 17, "down": 9},
+	"legend": {"up": 24, "down": 12},
 }
-## Stations move HP twice as far per repetition as most stats and MP half as
-## far, so their potential is scaled the same way.
-const POTENTIAL_SCALE := {"hp": 2.0, "mp": 0.5}
+## HP counts in threes: three HP for every point of another stat, in training and IVs.
+const POTENTIAL_SCALE := {"hp": 3.0}
 
 # --- Days ---
 
@@ -257,10 +259,12 @@ const STAGES: Array[String] = ["baby", "rookie", "challenger", "master", "legend
 const STAGE_DAYS := {"baby": 3, "rookie": 10, "challenger": 12, "master": 15}
 ## How many points of training one stat must lead by for a form to pick it.
 const CLEAR_LEAD := 2.0
-## Individual values: each point of one adds IV_PERCENT of the species' base stat, so
-## they matter as much for a baby as for a late monster. They start at a random 0 to
-## IV_START_MAX and the reincarnation bonus raises them up to IV_MAX.
-const IV_PERCENT := 0.02
+## Individual values: what a perfect one (IV_MAX) adds to a stat at each stage, less in
+## proportion. The bonus of a stage takes the place of the one before. They start at a
+## random 0 to IV_START_MAX and the reincarnation bonus raises them up to IV_MAX.
+## With the best base stat (5, 10, 18, 32, 38), all training so far and perfect IVs, a
+## stat reaches 15, 30, 50, 85 and 120.
+const IV_PERFECT := {"baby": 4, "rookie": 6, "challenger": 8, "master": 12, "legend": 17}
 const IV_START_MAX := 5
 const IV_MAX := 15
 ## The reincarnation bonus: the most trained stat gets the first, the second most
@@ -278,7 +282,7 @@ const TRAIT_MAX := 15
 # --- Condition ---
 
 ## HP recovered per second while just wandering around.
-const IDLE_HP_PER_SECOND := 1.0
+const IDLE_HP_PER_SECOND := 0.3
 ## Fullness goes from 100 (stuffed) to 0 (starving).
 const HUNGER_PER_SECOND := 0.6
 const HUNGER_PER_REP := 3.0
@@ -327,6 +331,25 @@ static func stat_range(stat: String, start: int, stage: String) -> Vector2i:
 	var down := roundi(POTENTIAL[stage]["down"] * scale)
 	var up := roundi(POTENTIAL[stage]["up"] * scale)
 	return Vector2i(maxi(start - down, stat_min(stat)), mini(start + up, stat_max(stat)))
+
+
+## What an individual value adds to a stat at a stage.
+static func iv_bonus(stat: String, value: int, stage: String) -> int:
+	return int(IV_PERFECT[stage] * POTENTIAL_SCALE.get(stat, 1.0) * value / IV_MAX + 0.001)
+
+
+## The stats of a species that has had this share, 0 to 1, of all the training it could
+## have had by this stage, and of perfect individual values.
+static func trained_stats(species: String, stage: String, share: float) -> Dictionary:
+	var points := float(IV_PERFECT[stage])
+	for each: String in STAGES:
+		points += POTENTIAL[each]["up"]
+		if each == stage:
+			break
+	var result: Dictionary = MonsterData.MONSTERS[species]["stats"].duplicate()
+	for stat: String in result:
+		result[stat] += roundi(points * share * POTENTIAL_SCALE.get(stat, 1.0))
+	return result
 
 
 ## Whose floor and furniture a station (or other room style) uses.

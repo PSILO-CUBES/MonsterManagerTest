@@ -1,0 +1,61 @@
+using System; using System.Drawing; using System.Drawing.Drawing2D; using System.Collections.Generic;
+public class Pose { public double dx=0,dy=1,sx=1,sy=1,rot=0,shear=0; public double[] sw={0,0,0}; public double[] len={1,1,1}; public int dim=0; public string eye="open"; public bool rings=false; }
+public class Anim {
+ static float[] P={0,13,.5f,11,2,9,4,7.3f,6,6.3f,9,5.9f,12,5.9f,15,5.4f,18,4.4f,21,3.3f,24,3,27,3.6f,29.5f,5.3f,30.8f,7.5f,30.8f,9.5f,30,11.5f,28,13.3f,25.5f,14.4f,23.7f,15.6f,22.8f,17.3f,23,19,24.3f,20.4f,26.3f,22,27.8f,24.5f,28.1f,26.5f,27.5f,27.9f,25.5f,27.9f,23,26.6f,21,24.4f,19.5f,22.4f,18.3f,21.8f,17.6f,22.3f,17.5f,24,17.4f,26.5f,16.5f,28.4f,15,29,13.6f,28.3f,12.7f,26.4f,12.7f,24,12.6f,22.7f,11.7f,22.2f,10.6f,22.8f,9.5f,24.5f,7.5f,27,5,29,3.3f,29.3f,2.2f,28.3f,2.3f,26.4f,3.8f,24.2f,6,22.2f,7.2f,20.3f,7.3f,18.7f,6.2f,18,3.5f,17.9f,1.5f,16.9f,.3f,15};
+ static string[] T={"fff6b8","fbe88c","f5c468","e09a5c","b87070","8a5890","66459c","4a3478"};
+ static Color H(string s){return ColorTranslator.FromHtml("#"+s);}
+ static GraphicsPath gp; static Bitmap b;
+ static bool Inv(Pose p,double u,double v,out double X,out double Y){
+  double x=u-p.dx-15,y=v-p.dy-29; x-=p.shear*(-y)/26; x/=p.sx; y/=p.sy; y+=29;
+  double a=-p.rot*Math.PI/180,cy=15; double rx=x*Math.Cos(a)-(y-cy)*Math.Sin(a),ry=x*Math.Sin(a)+(y-cy)*Math.Cos(a)+cy;
+  // the turn is for the head: it fades out towards the legs
+  double f=Math.Max(0,Math.Min(1,(22-y)/6)); x=rx*f+x*(1-f)+15; y=ry*f+y*(1-f); X=x;Y=y;
+  if(y<=21)return gp.IsVisible((float)x,(float)y);
+  for(int k=0;k<3;k++){double yy=21+(y-21)/p.len[k],t=(yy-21)/8,xx=x-p.sw[k]*t; bool mine=k==0?xx<12:k==1?xx>=12&&xx<18:xx>=18; if(mine&&gp.IsVisible((float)xx,(float)yy)){X=xx;Y=yy;return true;}}
+  return false;}
+ static Color[,] Draw(Pose p){
+  var m=new bool[34,34];var c=new Color[32,32];var sX=new double[32,32];var sY=new double[32,32];var o=new Color[32,32];
+  for(int x=0;x<32;x++)for(int y=0;y<32;y++){int n=0,r=0,g=0,bl=0;double tx=0,ty=0;for(int i=0;i<8;i++)for(int j=0;j<8;j++){double X,Y;if(!Inv(p,x+(i+.5)/8,y+(j+.5)/8,out X,out Y))continue;
+    // skin only: the eyes are drawn on top
+    foreach(var e in new[]{new double[]{8,10.5,2.9},new double[]{19.5,8.9,3.1}}){double d=Math.Sqrt((X-e[0])*(X-e[0])+(Y-e[1])*(Y-e[1]));if(d<e[2]){double s=e[2]/Math.Max(d,.2);X=e[0]+(X-e[0])*s;Y=e[1]+(Y-e[1])*s;}}
+    int px=(int)(20+X*3.4),py=(int)(6+Y*3.4);px=Math.Max(0,Math.Min(141,px));py=Math.Max(0,Math.Min(136,py));var q=b.GetPixel(px,py);n++;r+=q.R;g+=q.G;bl+=q.B;tx+=X;ty+=Y;}
+   m[x+1,y+1]=n>=32;if(n>0){c[x,y]=Color.FromArgb(r/n,g/n,bl/n);sX[x,y]=tx/n;sY[x,y]=ty/n;}}
+  for(int x=0;x<32;x++)for(int y=0;y<32;y++){if(!m[x+1,y+1])continue;int best=1;double bd=1e9;for(int t=1;t<7;t++){var q=H(T[t]);double d=Math.Pow(q.R-c[x,y].R,2)+Math.Pow(q.G-c[x,y].G,2)+Math.Pow(q.B-c[x,y].B,2);if(d<bd){bd=d;best=t;}}
+   bool up=m[x+1,y],dn=m[x+1,y+2],lf=m[x,y+1],rt=m[x+2,y+1];double X=sX[x,y],Y=sY[x,y];
+   int z=Math.Max(0,Math.Min(7,best+p.dim));string h=T[z];
+   string cream=p.dim>1?"e09a5c":p.dim==1?"fbe88c":"fffbe0",pink=p.dim>1?"8a5890":p.dim==1?"c98ad8":"e6a8e0";
+   if(!up&&Y<14&&X<26)h=cream;else if(!lf&&Y<18&&X<8)h=cream;else if(!rt&&X>21&&Y<21)h=pink;else if(!up&&X>=26&&Y<14)h=p.dim>0?pink:"f6d0ea";
+   else if(!dn&&X>22&&Y<17)h=p.dim>1?"66459c":"c98ad8";else if(!dn&&Y>=25)h=cream;else if(!dn&&Y<19)h=T[2+Math.Max(0,p.dim)];
+   else if(!dn||!lf||!rt||!up){if(Y>=23)h=T[1+Math.Max(0,p.dim)];else if(best>4)h=T[4+Math.Max(0,p.dim)];}
+   o[x,y]=H(h);}
+  for(int pass=0;pass<3;pass++)for(int x=1;x<31;x++)for(int y=1;y<31;y++){if(o[x,y].A==0)continue;var nb=new[]{o[x-1,y],o[x+1,y],o[x,y-1],o[x,y+1]};bool edge=false;int same=0;foreach(var q in nb){if(q.A==0)edge=true;if(q==o[x,y])same++;}if(edge||same>0)continue;Color bc=o[x,y];int bn=0;foreach(var q in nb){int n=0;foreach(var z in nb)if(z==q)n++;if(n>bn){bn=n;bc=q;}}o[x,y]=bc;}
+  // eyes: where the middle of each ended up
+  for(int k=0;k<2;k++){double ex=k==0?8.5:19.5,ey=k==0?10.5:8.5,bd=1e9;int bx=0,by=0;for(int x=0;x<32;x++)for(int y=0;y<32;y++){double X,Y;Inv(p,x+.5,y+.5,out X,out Y);double d=(X-ex)*(X-ex)+(Y-ey)*(Y-ey);if(d<bd-1e-9){bd=d;bx=x;by=y;}}
+   string[] e;
+   switch(p.eye){case "happy":e=new[]{".....",".kkk.","k...k",".....","....."};break;case "sleep":e=new[]{".....",".....","k...k",".kkk.","....."};break;
+    case "x":e=new[]{".....",".k.k.","..k..",".k.k.","....."};break;
+    case "angry":e=k==0?new[]{"kk...","kkkk.","kwwkk","kkkkv",".kvv."}:new[]{"...kk",".kkkk","kkwwk","kkkkv",".kvv."};break;
+    case "glow":e=new[]{".ccc.","cwwwc","cwwwc","cwwwc",".ccc."};break;default:e=new[]{".kkk.","kwwkk","kwkkk","kkkkv",".kvv."};break;}
+   for(int j=0;j<5;j++)for(int i=0;i<5;i++){int x=bx-2+i,y=by-2+j;if(e[j][i]=='.'||x<0||y<0||x>31||y>31)continue;char q=e[j][i];o[x,y]=H(q=='k'?"0c0812":q=='w'?"ffffff":q=='c'?"f5a040":"3a2c5c");}}
+  if(p.rings){ for(int a=0;a<720;a++){double t=a*Math.PI/360;foreach(double r in new[]{1.0,0.6}){int x=(int)Math.Floor(16+15.4*r*Math.Cos(t)),y=(int)Math.Floor(29.3+2.4*r*Math.Sin(t));if(y<=31&&x>=0&&x<32&&(o[x,y].A==0))o[x,y]=H(r==1?"f5c468":"fffbe0");}}
+   foreach(var q in new[]{new[]{2,4},new[]{29,15},new[]{6,1},new[]{1,19},new[]{30,22},new[]{12,2}})if(o[q[0],q[1]].A==0)o[q[0],q[1]]=H("fff6b8"); }
+  return o;}
+ public static void Run(string img,string outDir){
+  b=new Bitmap(img);gp=new GraphicsPath();var pts=new PointF[P.Length/2];for(int i=0;i<pts.Length;i++)pts[i]=new PointF(P[2*i],P[2*i+1]);gp.AddPolygon(pts);
+  var F=new[]{
+   new Pose(),
+   new Pose{sw=new[]{2.0,-2,1.5},len=new[]{.85,1,1},rot=2,dy=1},
+   new Pose{sy=.95,sw=new[]{1.0,0,-1},dy=1},
+   new Pose{sw=new[]{-.5,2,-2.5},len=new[]{1,1,.85},rot=-2,dy=1},
+   new Pose{dy=-1,rot=-4,sw=new[]{-1.5,0,1.5},sx=.96,eye="happy"},
+   new Pose{sy=.85,dy=4.6,len=new[]{.45,.45,.45},sw=new[]{-1.5,0,1.5},dim=1,eye="sleep"},
+   new Pose{sx=.88,sy=.92,shear=4,dx=-.5,rot=5,sw=new[]{-2.0,-2,-1},eye="angry"},
+   new Pose{sx=.84,sy=.86,dx=1,dy=-2,sw=new[]{-1.0,0,1},dim=-1,eye="glow",rings=true},
+   new Pose{sy=.62,dy=3.2,len=new[]{.6,.5,.6},sw=new[]{-1.5,0,1.5},dim=2,eye="x",rot=6}};
+  var s=new Bitmap(192,192);
+  for(int n=0;n<9;n++){var o=Draw(F[n]);for(int x=0;x<64;x++)for(int y=0;y<64;y++)if(o[x/2,y/2].A>0)s.SetPixel((n%3)*64+x,(n/3)*64+y,o[x/2,y/2]);}
+  s.Save(outDir+"/glow_sheet.png");
+  var v=new Bitmap(1200,1200);var g=Graphics.FromImage(v);g.Clear(Color.FromArgb(106,150,80));g.InterpolationMode=InterpolationMode.NearestNeighbor;g.PixelOffsetMode=PixelOffsetMode.Half;
+  for(int n=0;n<9;n++)g.DrawImage(s,new Rectangle((n%3)*400+8,(n/3)*400+8,384,384),(n%3)*64,(n/3)*64,64,64,GraphicsUnit.Pixel);
+  v.Save(outDir+"/preview_glow_sheet.png");
+ }}

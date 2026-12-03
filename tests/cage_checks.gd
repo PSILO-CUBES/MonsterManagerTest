@@ -15,7 +15,8 @@ func _run() -> void:
 	await scene_changed
 	var ranch = current_scene
 	await _frames(20)
-	await _key(KEY_B)
+	if ranch.build_mode:
+		await _key(KEY_B)
 	await _visit(ranch)
 	var t = hunt.terrain
 	var feet := Vector2(0, 27)

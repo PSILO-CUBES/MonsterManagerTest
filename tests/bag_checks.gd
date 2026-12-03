@@ -221,7 +221,8 @@ func _run() -> void:
 	await scene_changed
 	var ranch = current_scene
 	await _frames(20)
-	await _key(KEY_B)
+	if ranch.build_mode:
+		await _key(KEY_B)
 	await _visit(ranch)
 	var middle := Vector2(2900, 1650)
 	var bag: Vector2 = hunt.bag_button.position + hunt.bag_button.size / 2.0
@@ -329,7 +330,7 @@ func _run() -> void:
 	_check(free.state == KNOCKED and free.hp == 0.0 and free.entry["name"] == "Slimie", "lying knocked out")
 	var off: Vector2 = free.position - hunt.camera.position
 	_check(off.length() < 300.0, "in the middle of your view (%.0f, %.0f)" % [off.x, off.y])
-	_check(hunt._count.text == "Monsters %d/6" % game.monsters.size(), "and the count goes down (%s)" % hunt._count.text)
+	_check(hunt._count.text == "Room %d/32" % game.room_used(), "and the count goes down (%s)" % hunt._count.text)
 	if shots != "":
 		await _frames(5)
 		await _shot("5_released")

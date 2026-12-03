@@ -1,8 +1,8 @@
 class_name FighterButton
 extends Button
 ## One of your monsters in the battle menu: how it looks and what it fights
-## with. It stays pressed while it is on your team. A baby or a hurt one cannot be
-## picked.
+## with. It stays pressed while it is on your team. A hurt one cannot be picked;
+## babies can.
 
 const MonsterShade := preload("res://scripts/visuals/monster_shade.gd")
 

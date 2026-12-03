@@ -2,7 +2,7 @@ extends Node2D
 ## The look of a raised monster, animated from its sheet in sprite_data.gd.
 
 ## Frames per second of each pose.
-const FPS := {"idle": 2.0, "walk": 6.0, "train": 4.0, "tired": 1.0, "hurt": 1.0, "happy": 5.0}
+const FPS := {"idle": 2.0, "walk": 6.0, "train": 4.0, "tired": 1.0, "hurt": 1.0, "happy": 5.0, "cast": 4.0}
 ## Where the feet stand, below the monster's position.
 const GROUND := 27.0
 const Embers := preload("res://scripts/ranch/embers.gd")
@@ -81,7 +81,7 @@ func show_sprite(sprite: String, dye := Color.TRANSPARENT) -> void:
 
 ## `new_pose` is one of the keys of FPS.
 func set_pose(new_pose: String, facing_left: bool) -> void:
-	pose = new_pose
+	pose = "train" if new_pose == "cast" and not _sheet.has("cast") else new_pose
 	_facing_left = facing_left
 	_update()
 

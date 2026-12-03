@@ -29,6 +29,8 @@ func _draw() -> void:
 	var left := (size.x - team.size() * SLOT) / 2.0
 	var shadow := RanchArt.texture("props/shadow")
 	var span := shadow.get_size() * RanchArt.PX
+	RanchArt.text(self, EvolutionData.stage_of(RanchData.FREE_BATTLE_ENEMIES[team[0]]).capitalize(),
+			Vector2(size.x / 2.0, 30.0), RanchArt.SMALL, RanchArt.ACCENT)
 	for i in team.size():
 		var feet := Vector2(left + SLOT * (i + 0.5), 135.0)
 		draw_texture_rect(shadow, Rect2(feet - span / 2.0, span), false)

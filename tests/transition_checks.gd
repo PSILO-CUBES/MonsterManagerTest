@@ -97,7 +97,8 @@ func _run() -> void:
 	_check(globe_script._map != null and painter._cache.keys().any(func(k) -> bool: return k.begins_with("island")), "with the ground and globe painted")
 	await _frames(20)
 	await _shot("2_ranch")
-	ranch.toggle_build()
+	if ranch.build_mode:
+		ranch.toggle_build()
 	var data = load("res://data/ranch_data.gd")
 	var Raised = load("res://scripts/ranch/raised_monster.gd")
 	var team: Array[RaisedMonster] = []

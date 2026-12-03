@@ -1,0 +1,18 @@
+Add-Type -AssemblyName System.Drawing
+Add-Type -TypeDefinition ([IO.File]::ReadAllText("$PSScriptRoot\trio.cs")) -ReferencedAssemblies System.Drawing,System.Core
+$p='C:\Users\lSpir\Documents\Godot\BetaGames\MonsterManagerTest'
+[Trio]::Run((Split-Path $PSScriptRoot)+'\images',"$p\art_preview")
+# all three side by side, animated
+Add-Type -AssemblyName PresentationCore,WindowsBase
+$sheets='violet','star','yellow' | % { New-Object Drawing.Bitmap "$p\art_preview\${_}_sheet.png" }
+$enc=New-Object Windows.Media.Imaging.GifBitmapEncoder
+foreach($n in 0,1,2,3,0,1,2,3,0,0,4,4,0,4,4,0,0,6,6,0,0,7,7,7,7,0,0,5,5,5,5,0,8,8,8,8){
+ $f2=New-Object Drawing.Bitmap 780,260;$g3=[Drawing.Graphics]::FromImage($f2);$g3.Clear([Drawing.Color]::FromArgb(106,150,80));$g3.InterpolationMode='NearestNeighbor';$g3.PixelOffsetMode='Half'
+ for($k=0;$k -lt 3;$k++){$g3.DrawImage($sheets[$k],(New-Object Drawing.Rectangle ($k*260+2),2,256,256),($n%3)*64,[math]::Floor($n/3)*64,64,64,'Pixel')}
+ $ms=New-Object IO.MemoryStream;$f2.Save($ms,'Png');$ms.Position=0;$enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($ms,'None','OnLoad')) }
+$ms=New-Object IO.MemoryStream;$enc.Save($ms);$list=New-Object Collections.Generic.List[byte];$list.AddRange([byte[]]$ms.ToArray())
+for($i=0;$i -lt $list.Count-8;$i++){ if($list[$i] -eq 0x21 -and $list[$i+1] -eq 0xF9 -and $list[$i+2] -eq 4 -and $list[$i+7] -eq 0){$list[$i+4]=20;$list[$i+5]=0} }
+$at=13; if($list[10] -band 0x80){$at+=3*[math]::Pow(2,($list[10] -band 7)+1)}
+$loop=[byte[]](0x21,0xFF,0x0B)+[Text.Encoding]::ASCII.GetBytes('NETSCAPE2.0')+[byte[]](3,1,0,0,0)
+$list.InsertRange([int]$at,[byte[]]$loop);[IO.File]::WriteAllBytes("$p\art_preview\trio_anim.gif",$list.ToArray())
+"gif $($list.Count)"

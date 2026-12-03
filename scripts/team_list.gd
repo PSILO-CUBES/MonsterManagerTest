@@ -83,7 +83,7 @@ func _draw_card(monster: Monster, number: int, corner: Vector2) -> void:
 
 ## "HP 30/40" with a bar under it.
 func _draw_meter(middle: Vector2, label: String, value: float, most: float, color: Color) -> void:
-	RanchArt.text(self, "%s %.0f/%.0f" % [label, value, most], middle, RanchArt.SMALL, RanchArt.INK)
+	RanchArt.text(self, "%s %.0f/%.0f" % [label, ceilf(value) if label == "HP" else value, most], middle, RanchArt.SMALL, RanchArt.INK)
 	var bar := Rect2(middle + Vector2(-BAR_WIDTH / 2.0, 4.0), Vector2(BAR_WIDTH, 9.0))
 	draw_rect(bar, RanchArt.INK)
 	var inside := bar.grow(-2.0)

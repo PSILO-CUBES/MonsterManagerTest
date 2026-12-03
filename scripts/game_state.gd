@@ -20,6 +20,8 @@ var evolution_known := {}
 ## The evolutions that have happened on your ranch, by EvolutionData.route_key: a
 ## monster that several babies grow into has a way there from each to find.
 var evolution_routes := {}
+## Debug menu: the Monstropedia shows everything, without touching what you have found.
+var reveal_evolutions := false
 ## Stations on the ranch: station id -> anchor tile. The rest are in storage.
 var stations := {}
 ## Which controls you fight with: WASD, otherwise MOBA. Change it with
@@ -30,7 +32,7 @@ var ranch_seconds := 0.0
 ## How many times faster the ranch clock runs, 1 to 4.
 var time_speed := 1
 ## What challenge battles pay and give: credits, the medals won (by challenge id), and
-## your trainer rank, which makes room for more monsters.
+## your trainer rank.
 var money := 0
 var medals := {}
 var rank := 0
@@ -89,14 +91,14 @@ func day_time_left() -> float:
 	return RanchData.DAY_SECONDS - fmod(ranch_seconds, RanchData.DAY_SECONDS)
 
 
-## Fresh start: eggs on the central platform, every station in storage.
+## Fresh start: eggs on the central platform, the first stations around it.
 func new_ranch() -> void:
 	ranch_seconds = 0.0
 	time_speed = 1
 	money = 0
 	medals.clear()
 	rank = 0
-	owned.assign(RanchData.START_STATIONS)
+	owned.assign(RanchData.START_STATIONS.keys())
 	stock = RanchData.START_STOCK.duplicate()
 	modules.clear()
 	gear.assign(HuntData.START_BELT.values())
@@ -104,7 +106,7 @@ func new_ranch() -> void:
 	sleep_bait = 0
 	sockets.resize(ModuleData.SOCKETS)
 	sockets.fill("")
-	stations.clear()
+	stations.assign(RanchData.START_STATIONS)
 	monsters.clear()
 	evolution_seen.clear()
 	evolution_hinted.clear()
@@ -121,14 +123,18 @@ func new_ranch() -> void:
 	layout_changed.emit()
 
 
-## How many monsters you can have at once, eggs among them.
-func monster_limit() -> int:
-	return RanchData.MONSTER_LIMIT + rank * RanchData.RANK_ROOM
+## What all your monsters weigh together. More than RanchData.ROOM after evolving
+## past it.
+func room_used() -> int:
+	var used := 0
+	for monster in monsters:
+		used += RanchData.WEIGHTS[monster.stage]
+	return used
 
 
-## Whether you can take in another monster.
-func has_room() -> bool:
-	return monsters.size() < monster_limit()
+## Whether you can take in another monster of this stage.
+func has_room(stage := "baby") -> bool:
+	return room_used() + RanchData.WEIGHTS[stage] <= RanchData.ROOM
 
 
 # --- Stations ---
@@ -515,7 +521,7 @@ func win_challenge(challenge: Dictionary) -> String:
 	var got := "%d credits" % challenge["money"]
 	if challenge.get("title", false):
 		rank += 1
-		return "%s. Rank up! Your ranch has room for %d monsters" % [got, monster_limit()]
+		return "%s. Rank up!" % got
 	if challenge.has("medal") and not medals.has(challenge["id"]):
 		medals[challenge["id"]] = true
 		got += " and the %s" % challenge["medal"]

@@ -12,6 +12,8 @@ enum State { FREE, WINDUP, STRIKE, RECOVER, DODGE, STAGGER, DOWN }
 const PLAYER_TEAM := 0
 const ENEMY_TEAM := 1
 const RADIUS := 20.0
+## How high a leap goes, in pixels.
+const LEAP_HEIGHT := 70.0
 const LAYER_WALLS := 1
 const LAYER_MONSTERS := 2
 
@@ -48,6 +50,7 @@ var state_time := 0.0    # seconds left in this state
 var state_length := 0.0
 var attack := {}         # the attack being performed
 var aim := Vector2.RIGHT
+var landing := Vector2.ZERO  # where a leap comes down, or a throw
 var facing := Vector2.RIGHT
 var move_intent := Vector2.ZERO
 var brain: Brain
@@ -60,6 +63,9 @@ var overhead := 0.0
 var _facing_left := false
 var _dodge_direction := Vector2.ZERO
 var _dodge_cooldown := 0.0
+var _attack_cooldown := 0.0
+var _special_cooldown := 0.0
+var _drag_to := Vector2.INF  # where it is being dragged, INF when it is not
 var _regen_wait := 0.0
 var _invulnerable := 0.0
 var _flash := 0.0
@@ -154,6 +160,15 @@ func basic_attack() -> Dictionary:
 	return MonsterData.ATTACKS[data["attack"]]
 
 
+func attack_ready() -> bool:
+	return state == State.FREE and not tired and _attack_cooldown <= 0.0
+
+
+## Whether its basic attack is a projectile.
+func is_ranged() -> bool:
+	return basic_attack().has("shot")
+
+
 func special_attack() -> Dictionary:
 	if data["special"] == "":
 		return {}
@@ -161,7 +176,26 @@ func special_attack() -> Dictionary:
 
 
 func special_ready() -> bool:
-	return mp >= MonsterData.SPECIAL_COST and data["special"] != ""
+	return special_problem() == ""
+
+
+## Why the special cannot be used now, "" if it can.
+func special_problem() -> String:
+	if data["special"] == "":
+		return "no ability"
+	if _special_cooldown > 0.0:
+		return "%d s" % ceili(_special_cooldown)
+	return "" if mp >= MonsterData.SPECIAL_COST else "not charged"
+
+
+func is_leaping() -> bool:
+	return state == State.WINDUP and attack.has("leap")
+
+
+## Where the attack being performed hits from.
+func strike_point() -> Vector2:
+	var throwing: bool = attack.has("throw") and state in [State.WINDUP, State.STRIKE]
+	return landing if is_leaping() or throwing else position
 
 
 func can_dodge() -> bool:
@@ -171,18 +205,21 @@ func can_dodge() -> bool:
 # --- Actions -----------------------------------------------------------------
 
 func try_attack(direction: Vector2) -> bool:
-	if state != State.FREE or tired:
+	if not attack_ready():
 		return false
 	_start_attack(data["attack"], false, direction)
+	_attack_cooldown = attack.get("cooldown", 0.0)
 	_spend_stamina()
 	return true
 
 
+## A leap or a throw goes as far as `direction` is long.
 func try_special(direction: Vector2) -> bool:
 	if state != State.FREE or not special_ready():
 		return false
 	mp -= MonsterData.SPECIAL_COST
 	_start_attack(data["special"], true, direction)
+	_special_cooldown = attack.get("cooldown", 0.0)
 	print("[%s] SPECIAL: %s" % [display_name, data["special"]])
 	return true
 
@@ -208,8 +245,8 @@ func gain_mp(amount: float) -> void:
 		print("[%s] special is ready" % display_name)
 
 
-## Returns true if the hit landed.
-func receive_hit(damage: float, from_special: bool) -> bool:
+## Returns true if the hit landed. `stagger` replaces the usual stagger time.
+func receive_hit(damage: float, from_special: bool, stagger := 0.0) -> bool:
 	if is_down() or is_invulnerable():
 		return false
 	hp = maxf(0.0, hp - damage)
@@ -219,11 +256,27 @@ func receive_hit(damage: float, from_special: bool) -> bool:
 		_go_down()
 	elif team == PLAYER_TEAM:
 		_invulnerable = MonsterData.HURT_INVULNERABLE
-		_enter(State.STAGGER, MonsterData.STAGGER_TIME)
-	elif from_special:
+		if not is_leaping():
+			_enter(State.STAGGER, stagger if stagger > 0.0 else MonsterData.STAGGER_TIME)
+	elif from_special and not is_leaping():
 		# Enemies shrug off basic hits but a special interrupts them.
-		_enter(State.STAGGER, MonsterData.STAGGER_TIME * 3.0)
+		_enter(State.STAGGER, stagger if stagger > 0.0 else MonsterData.STAGGER_TIME * 3.0)
 	return true
+
+
+## Pulls it to `point` for as long as it is staggered.
+func drag(point: Vector2) -> void:
+	if state == State.STAGGER:
+		_drag_to = point
+
+
+func is_dragged() -> bool:
+	return _drag_to != Vector2.INF
+
+
+func heal(amount: float) -> void:
+	if not is_down():
+		hp = minf(max_hp, hp + amount)
 
 
 ## Stops all actions, used when the battle ends.
@@ -242,13 +295,25 @@ func _start_attack(attack_id: String, is_special: bool, direction: Vector2) -> v
 	attack["special"] = is_special
 	aim = direction.normalized() if direction != Vector2.ZERO else facing
 	facing = aim
+	if attack.has("leap") or attack.has("throw"):
+		landing = _landing_for(direction.limit_length(AttackShape.reach(attack)))
 	_enter(State.WINDUP, attack["windup"])
+
+
+## Where a leap or a throw of `jump` comes down: short of the wall if it would go past it.
+func _landing_for(jump: Vector2) -> Vector2:
+	for step in 20:
+		var spot := position + jump * (1.0 - step / 20.0)
+		if ArenaFloor.depth(spot - ArenaFloor.CENTER) >= RADIUS:
+			return spot
+	return position
 
 
 func _enter(new_state: State, duration: float) -> void:
 	state = new_state
 	state_time = duration
 	state_length = duration
+	_drag_to = Vector2.INF
 
 
 func _advance_state() -> void:
@@ -272,6 +337,8 @@ func _spend_stamina() -> void:
 
 func _update_timers(delta: float) -> void:
 	_dodge_cooldown = maxf(0.0, _dodge_cooldown - delta)
+	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
+	_special_cooldown = maxf(0.0, _special_cooldown - delta)
 	_invulnerable = maxf(0.0, _invulnerable - delta)
 	_flash = maxf(0.0, _flash - delta)
 
@@ -307,6 +374,15 @@ func _physics_process(delta: float) -> void:
 		State.DODGE:
 			velocity = _dodge_direction * MonsterData.DODGE_SPEED
 			collision_mask = LAYER_WALLS  # dodge through other monsters
+		State.WINDUP:
+			if is_leaping():
+				# Evenly, so that it arrives as the windup ends.
+				velocity = (landing - position) / maxf(state_time, delta)
+				collision_mask = LAYER_WALLS
+		State.STAGGER:
+			if is_dragged():
+				velocity = (_drag_to - position) / maxf(state_time, delta)
+				collision_mask = LAYER_WALLS
 		State.STRIKE:
 			if attack.get("lunge", false):
 				velocity = aim * (attack["range"] / attack["strike"])
@@ -330,6 +406,7 @@ func _update_visual() -> void:
 		tint.a = 0.4
 	visual.modulate = tint
 	visual.scale = Vector2.ONE * (1.2 if state == State.WINDUP else 1.0)
+	visual.position.y = -sin(state_progress() * PI) * LEAP_HEIGHT if is_leaping() else 0.0
 	_pose_art()
 
 
@@ -344,7 +421,7 @@ func _pose_art() -> void:
 	if state == State.DOWN or state == State.STAGGER:
 		pose = "hurt"
 	elif state == State.WINDUP or state == State.STRIKE:
-		pose = "train"
+		pose = "cast" if attack["special"] else "train"
 	elif velocity != Vector2.ZERO:
 		pose = "walk"
 	elif tired:
@@ -363,6 +440,7 @@ func _go_down() -> void:
 	# A sprite fades less, so its beaten drawing can still be made out.
 	visual.modulate = Color(0.4, 0.4, 0.4, 0.3) if art == null else Color(0.6, 0.6, 0.6, 0.7)
 	visual.scale = Vector2.ONE
+	visual.position.y = 0.0
 	name_label.modulate.a = 0.4
 	_pose_art()
 	print("[%s] is down" % display_name)

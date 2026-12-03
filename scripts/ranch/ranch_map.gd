@@ -36,6 +36,13 @@ var lifted_station := "":
 			lifted_station = value
 			_fade_lifted()
 
+## The one station whose name plate shows, "" for none.
+var plate_station := "":
+	set(value):
+		if value != plate_station:
+			plate_station = value
+			_show_plate()
+
 var _island := Node2D.new()
 var _plots := Node2D.new()
 var _rooms := Node2D.new()
@@ -120,6 +127,12 @@ func _rebuild_plates() -> void:
 			draw_plate(plate, station_id, cells))
 		_standing.add_child(plate)
 		_plates[station_id] = plate
+	_show_plate()
+
+
+func _show_plate() -> void:
+	for station_id: String in _plates:
+		_plates[station_id].visible = station_id == plate_station
 
 
 func _rebuild_scenery() -> void:

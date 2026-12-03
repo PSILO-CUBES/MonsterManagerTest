@@ -48,7 +48,7 @@ func _run() -> void:
 	for stat: String in MonsterData.STAT_NAMES:
 		in_range = in_range and z.iv[stat] >= 0 and z.iv[stat] <= RanchData.IV_START_MAX
 	_check(in_range, "starting IVs are 0 to %d" % RanchData.IV_START_MAX)
-	_check(z.stats["atk"] == roundi(5 * (1.0 + z.iv["atk"] * 0.02)) and z.stats["hp"] == roundi(70 * (1.0 + z.iv["hp"] * 0.02)), "each IV point adds 2% of the base")
+	_check(z.stats["atk"] == 5 + z.iv["atk"] * 4 / 15 and z.stats["hp"] == 23 + z.iv["hp"] * 12 / 15, "a perfect IV adds 4 to a baby, 12 HP")
 	_check(z.root == "zygot" and z.stage == "baby", "a Zygot is a baby in the Zygot line")
 
 	# Not before its days are up.
@@ -61,7 +61,7 @@ func _run() -> void:
 	}
 	for stat: String in cases:
 		var m := _baby()
-		m.stats[stat] += 6 * (2 if stat == "hp" else 1)
+		m.stats[stat] += 6 * (3 if stat == "hp" else 1)
 		_days(m, 3.0)
 		var said := m.grow_up()
 		_check(m.sprite == cases[stat] and m.species_id == cases[stat] and m.stage == "rookie",
@@ -78,7 +78,7 @@ func _run() -> void:
 	close.grow_up()
 	_check(close.sprite == "lopper", "a lead under %d becomes Lopper" % int(RanchData.CLEAR_LEAD))
 	_check(even.nickname == "Lopper", "its name follows the form")
-	_check(even.stats["hp"] >= 130 and even.stats["speed"] >= 6, "it has Lopper's stats")
+	_check(even.stats["hp"] >= 43 and even.stats["speed"] >= 6, "it has Lopper's stats")
 	_check(true, "seen is marked by the ranch")
 	_check(even.stage_since == even.lived and even.stage_stats["atk"] == even.stats["atk"], "the new tier counts potential from here")
 
@@ -87,7 +87,7 @@ func _run() -> void:
 	keep.stats["atk"] += 5
 	_days(keep, 3.0)
 	keep.grow_up()
-	var base_atk: int = roundi(14 * (1.0 + keep.iv["atk"] * 0.02))
+	var base_atk: int = 10 + keep.iv["atk"] * 6 / 15
 	_check(keep.sprite == "embereen" and keep.stats["atk"] == base_atk + 5, "what was trained is kept (%d)" % keep.stats["atk"])
 
 	# Slimie: needs battles, so a baby falls back to Chubby.
@@ -153,7 +153,7 @@ func _run() -> void:
 			others = false
 	_check(others, "the rest get +1")
 	_check(old.life_trained.is_empty() and old.battles == 0, "the life's record starts over")
-	_check(old.stats["atk"] == roundi(5 * (1.0 + old.iv["atk"] * 0.02)) and old.stats["hp"] == roundi(70 * (1.0 + old.iv["hp"] * 0.02)), "baby stats again, with the new IVs")
+	_check(old.stats["atk"] == 5 + old.iv["atk"] * 4 / 15 and old.stats["hp"] == 23 + old.iv["hp"] * 12 / 15, "baby stats again, with the new IVs")
 
 	# Capped.
 	var cap := _baby()

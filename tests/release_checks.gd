@@ -15,7 +15,8 @@ func _run() -> void:
 	await scene_changed
 	var ranch = current_scene
 	await _frames(20)
-	await _key(KEY_B)
+	if ranch.build_mode:
+		await _key(KEY_B)
 	var spawns: Array = load("res://scripts/ranch/debug_menu.gd").SPAWNS
 	ranch.spawn_monster(spawns[1])
 	ranch.spawn_monster(spawns[4])

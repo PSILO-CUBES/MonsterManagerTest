@@ -621,7 +621,7 @@ func start_battle(fighters: Array[RaisedMonster], wild: Array, challenge := {}) 
 	battle.wild = wild
 	_challenge = challenge
 	if not challenge.is_empty():
-		battle.wild_strength = ChallengeData.strength_of(challenge, Game.rank)
+		battle.wild_training = ChallengeData.training_of(challenge, Game.rank)
 	battle.return_requested.connect(func(won: bool) -> void:
 		Transition.change(_finish_battle.bind(won)))
 	get_tree().root.add_child(battle)
@@ -795,6 +795,7 @@ func _update_overlay() -> void:
 	overlay.ghost_point = point
 	overlay.ghost_cells = []
 	overlay.highlight_cells = []
+	var plate_station := ""
 
 	if held_station != "":
 		var anchor: Variant = null if over_bar else Game.snap_anchor(held_station, point, _grab)
@@ -807,6 +808,8 @@ func _update_overlay() -> void:
 		if station_id != "":
 			overlay.highlight_cells = Game.station_cells(station_id)
 			overlay.highlight_ok = Game.refusal(held.monster, station_id) == ""
+			plate_station = station_id
+	map.plate_station = plate_station
 	overlay.refresh()
 
 

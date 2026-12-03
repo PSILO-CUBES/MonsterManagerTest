@@ -52,7 +52,7 @@ const RIMS := {
 const PROPS := {
 	"post": [[["post", -120, -18], ["weight", 111, 102]]],
 	"track": [[["cone", -129, -54], ["cone", -129, 102]], [["cone", 9, -102]], [["flag", 129, 27]]],
-	"pool": [[["float", -102, -45]], [["lilypad", 111, 93], ["reeds", -138, 36]], [["reeds", 129, -9], ["lilypad", -75, 111]]],
+	"pool": [[["float", -102, -45], ["lilypad", 96, 84]], [["lilypad", 111, 93], ["reeds", -138, 36]], [["reeds", 129, -9], ["lilypad", -75, 111]]],
 	"log": [[["logs", -93, -45]], [["stump", 111, 84]], [["logs", 84, -54]]],
 	"garden": [[["lantern", -120, -36]], [["bush", 102, -45]], [["flowers", -111, 84]], [["flowers", 111, 93]]],
 	"spar": [[["ringpost", -96, -66], ["bell", -129, 45], ["weight", 102, 102]], [["ringpost", 96, -66], ["weight", 93, 102]]],

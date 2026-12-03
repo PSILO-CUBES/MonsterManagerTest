@@ -28,7 +28,7 @@ func think(me: Monster, delta: float) -> void:
 	if me.tired:
 		me.move_intent = -direction * 0.4
 		return
-	if _cooldown <= 0.0 and distance <= reach * 0.85:
+	if _cooldown <= 0.0 and me.attack_ready() and distance <= reach * 0.85:
 		if me.try_attack(direction):
 			_cooldown = randf_range(0.5, 1.1) * me.recovery_scale
 			_strafe = -_strafe
@@ -36,6 +36,8 @@ func think(me: Monster, delta: float) -> void:
 		return
 	if distance > reach * 0.7:
 		me.move_intent = direction
+	elif me.is_ranged() and distance < reach * KEEP_AWAY:
+		me.move_intent = retreat(me, target.position)
 	else:
 		me.move_intent = direction.orthogonal() * _strafe * 0.35
 

@@ -11,7 +11,7 @@ func _run() -> void:
 	await process_frame
 	game = root.get_node("Game")
 	game.new_ranch()
-	_check(game.money == 0 and game.rank == 0 and game.monster_limit() == 6, "a new ranch: no bits, rank 0, room for 6")
+	_check(game.money == 0 and game.rank == 0 and game.room_used() == 6, "a new ranch: no bits, rank 0, one egg's weight")
 
 	# Which fights are held when.
 	var d6 := ChallengeData.on(6)
@@ -34,9 +34,9 @@ func _run() -> void:
 	game.win_challenge(ChallengeData.CHALLENGES[2])
 	game.win_challenge(ChallengeData.CHALLENGES[3])
 	_check(game.medals.size() == 3 and game.challenge_refusal(title) == "", "3 medals open it")
-	_check(is_equal_approx(ChallengeData.strength_of(title, 0), 0.6) and is_equal_approx(ChallengeData.strength_of(title, 1), 0.9), "it gets stronger with rank")
+	_check(is_equal_approx(ChallengeData.training_of(title, 0), 0.4) and is_equal_approx(ChallengeData.training_of(title, 1), 0.7), "it gets stronger with rank")
 	said = game.win_challenge(title)
-	_check(game.rank == 1 and game.monster_limit() == 7 and "Rank up" in said, "winning it raises rank and room: " + said)
+	_check(game.rank == 1 and "Rank up" in said, "winning it raises rank: " + said)
 	_check(game.challenge_refusal(title) != "", "the next rank needs 5 medals")
 	game.rank = ChallengeData.TITLE_MEDALS.size()
 	_check(game.challenge_refusal(title) == "You are the top rank", "nothing past the top rank")
@@ -48,7 +48,8 @@ func _run() -> void:
 	await scene_changed
 	var ranch = current_scene
 	await _frames(20)
-	await _key(KEY_B)
+	if ranch.build_mode:
+		await _key(KEY_B)
 	var spawns: Array = load("res://scripts/ranch/debug_menu.gd").SPAWNS
 	ranch.spawn_monster(spawns[1])
 	var cal = ranch.calendar
@@ -93,7 +94,7 @@ func _run() -> void:
 	ranch.start_battle(picked, meadow["team"], meadow)
 	for i in 40:
 		await process_frame
-	_check(ranch.battle != null and is_equal_approx(ranch.battle.wild_strength, 0.3), "the battle starts at the challenge's strength")
+	_check(ranch.battle != null and is_equal_approx(ranch.battle.wild_training, 0.0), "the battle starts with the challenge training")
 	ranch._finish_battle(true)
 	_check(game.money == 100 and game.medals.has("meadow"), "winning pays: bits %d" % game.money)
 	_check(ranch.battle == null and ranch._challenge.is_empty(), "the ranch is back to normal")

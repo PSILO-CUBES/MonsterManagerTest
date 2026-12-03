@@ -19,6 +19,7 @@ const MESSAGE_SECONDS := 3.0
 const CARD_MARGIN := 15.0
 ## The panel changes sides once the cursor comes this close to it.
 const CARD_CLEARANCE := 60.0
+const RoomSign := preload("res://scripts/ranch/room_sign.gd")
 
 ## Where the mouse is across the screen; set by the ranch.
 var cursor_x := 0.0
@@ -73,6 +74,11 @@ func _ready() -> void:
 	skip_day_button.pressed.connect(func() -> void: skip_day_pressed.emit())
 	speed_button.pressed.connect(_cycle_speed)
 	speed_button.text = "x%d" % Game.time_speed
+	var room_sign := RoomSign.new()
+	room_sign.position = Vector2(clock.position.x, clock.position.y + clock.size.y + 3.0)
+	room_sign.size = Vector2(135.0, clock.size.y)
+	add_child(room_sign)
+	move_child(room_sign, speed_button.get_index())
 	food_button.icon = RanchArt.icon("items/food", 2)
 	medicine_button.icon = RanchArt.icon("items/medicine", 2)
 	broom_button.icon = RanchArt.icon("items/broom", 2)

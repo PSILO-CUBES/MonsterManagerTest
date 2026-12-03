@@ -24,7 +24,7 @@ func think(me: Monster, delta: float) -> void:
 					or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
 			if action == "special" and not me.special_ready():
 				print("[Player] special not ready (MP %.0f/%.0f)" % [me.mp, me.max_mp])
-				arena.popup(me.position, "not charged", Color.GRAY)
+				arena.popup(me.position, me.special_problem(), Color.GRAY)
 			elif action != "special" and me.tired:
 				arena.popup(me.position, "tired!", Color.GRAY)
 
@@ -44,12 +44,12 @@ func think(me: Monster, delta: float) -> void:
 		_buffered = ""
 
 
-## Mouse buttons aim at the cursor. Keys aim where you face, snapping to an
-## enemy that is close by.
+## From the monster to what it aims at. Mouse buttons aim at the cursor. Keys aim
+## where you face, snapping to an enemy that is close by.
 func _aim(me: Monster, attack: Dictionary) -> Vector2:
 	if _buffered_with_mouse:
-		return (arena.cursor() - me.position).normalized()
+		return arena.cursor() - me.position
 	var nearest := arena.nearest_opponent(me)
-	if nearest != null and me.position.distance_to(nearest.position) <= attack["range"] + AIM_ASSIST_EXTRA:
-		return (nearest.position - me.position).normalized()
-	return me.facing
+	if nearest != null and me.position.distance_to(nearest.position) <= AttackShape.reach(attack) + AIM_ASSIST_EXTRA:
+		return nearest.position - me.position
+	return me.facing * AttackShape.reach(attack)

@@ -36,6 +36,42 @@ const SPAWNS: Array[Dictionary] = [
 			"species": "tidlet", "stage": "baby"},
 	{"name": "Jadkin", "sprite": "jadkin", "color": Color("67efd3"),
 			"species": "jadkin", "stage": "rookie"},
+	{"name": "Shellter", "sprite": "shellter", "color": Color("aa173f"),
+			"species": "shellter", "stage": "rookie"},
+	{"name": "Puff", "sprite": "puff", "color": Color("4884b6"),
+			"species": "puff", "stage": "baby"},
+	{"name": "Glow", "sprite": "glow", "color": Color("fbe88c"),
+			"species": "glow", "stage": "baby"},
+	{"name": "Maaph", "sprite": "maaph", "color": Color("a31cf0"),
+			"species": "maaph", "stage": "rookie"},
+	{"name": "Steeli", "sprite": "steeli", "color": Color("545456"),
+			"species": "steeli", "stage": "rookie"},
+	{"name": "Loko", "sprite": "loko", "color": Color("e2be00"),
+			"species": "loko", "stage": "rookie"},
+	{"name": "Lizard", "sprite": "lizard", "color": Color("4b692f"),
+			"species": "lizard", "stage": "baby"},
+	{"name": "Croc", "sprite": "croc", "color": Color("e5ef86"),
+			"species": "croc", "stage": "rookie"},
+	{"name": "Redhorn", "sprite": "redhorn", "color": Color("a23131"),
+			"species": "redhorn", "stage": "baby"},
+	{"name": "Pibble", "sprite": "pibble", "color": Color("8a6f30"),
+			"species": "pibble", "stage": "baby"},
+	{"name": "Fluff", "sprite": "fluff", "color": Color("f3f0f2"),
+			"species": "fluff", "stage": "baby"},
+	{"name": "Egg", "sprite": "egg", "color": Color("aeba8d"),
+			"species": "egg", "stage": "baby"},
+	{"name": "Helmer", "sprite": "helmer", "color": Color("8c2219"),
+			"species": "helmer", "stage": "rookie"},
+	{"name": "Teddy", "sprite": "teddy", "color": Color("00a2c6"),
+			"species": "teddy", "stage": "rookie"},
+	{"name": "Luna", "sprite": "luna", "color": Color("a864b6"),
+			"species": "luna", "stage": "rookie"},
+	{"name": "Meggstic", "sprite": "meggstic", "color": Color("48448e"),
+			"species": "meggstic", "stage": "rookie"},
+	{"name": "Sob", "sprite": "sob", "color": Color("1e1e1e"),
+			"species": "sob", "stage": "rookie"},
+	{"name": "Skopt", "sprite": "skopt", "color": Color("730044"),
+			"species": "skopt", "stage": "rookie"},
 ]
 
 var buttons := GridContainer.new()
@@ -90,12 +126,21 @@ func _ready() -> void:
 	reset.pressed.connect(func() -> void:
 		Game.reset_collection()
 		island_chosen.emit(Game.island_theme))
+	var reveal := _skin_button(rows)
+	reveal.toggle_mode = true
+	reveal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	reveal.text = "Reveal evolutions: off"
+	reveal.toggled.connect(func(on: bool) -> void:
+		Game.reveal_evolutions = on
+		reveal.text = "Reveal evolutions: " + ("on" if on else "off"))
 	visibility_changed.connect(func() -> void:
+		reveal.set_pressed_no_signal(Game.reveal_evolutions)
+		reveal.text = "Reveal evolutions: " + ("on" if Game.reveal_evolutions else "off")
 		island.text = "Island: " + ThemeData.SKINS[Game.island_theme]
 		arena.text = "Arena: " + ThemeData.SKINS[Game.arena_theme])
 
 
-func _skin_button(row: HBoxContainer) -> Button:
+func _skin_button(row: BoxContainer) -> Button:
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(250.0, 48.0)
 	button.focus_mode = Control.FOCUS_NONE

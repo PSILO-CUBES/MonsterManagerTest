@@ -13,6 +13,8 @@ signal return_requested(player_won: bool)
 
 const MONSTER_SCENE := preload("res://scenes/monster.tscn")
 const ClickSparks := preload("res://scripts/visuals/click_sparks.gd")
+const FieldBubble := preload("res://scripts/field_bubble.gd")
+const Shot := preload("res://scripts/shot.gd")
 const ControlsGhost := preload("res://scripts/visuals/controls_ghost.gd")
 ## What a battle is fought on, in the look of any theme. It is drawn round the floor
 ## in arena_floor.gd and does not change how a battle goes.
@@ -41,6 +43,7 @@ static var enemy_count := 3
 
 var team: Array[Monster] = []
 var enemies: Array[Monster] = []
+var shots: Array[Shot] = []  # the projectiles in the air
 var controlled: Monster
 var focus_target: Monster  # the enemy you last hit; allies follow it
 var ally_order := ORDER_ATTACK
@@ -50,8 +53,8 @@ var battle_over := false
 var challengers: Array[RaisedMonster] = []
 ## The team they fight: ids from RanchData.FREE_BATTLE_ENEMIES.
 var wild: Array = []
-## How strong the wild team is, if it is not the usual for its size (challenge battles).
-var wild_strength := 0.0
+## How much of its training the wild team has had, 0 to 1 (challenge battles).
+var wild_training := 0.0
 ## A key of ThemeData.THEMES. Set it before the arena is added.
 var theme_id := "sky_garden"
 
@@ -126,10 +129,10 @@ func _start_free_battle() -> void:
 		fighter.show_art(challenger.sprite, challenger.color())
 		team.append(fighter)
 	for i in wild.size():
-		var enemy := _spawn_monster(wild[i], Monster.ENEMY_TEAM, ENEMY_SPAWNS[i],
-				wild_strength if wild_strength > 0.0 else RanchData.FREE_BATTLE_STRENGTH[wild.size()])
-		enemy.facing = Vector2.LEFT
 		var looks: String = RanchData.FREE_BATTLE_ENEMIES[wild[i]]
+		var enemy := _spawn_monster(wild[i], Monster.ENEMY_TEAM, ENEMY_SPAWNS[i], 1.0,
+				RanchData.trained_stats(wild[i], EvolutionData.stage_of(looks), wild_training))
+		enemy.facing = Vector2.LEFT
 		enemy.show_art(looks, SpriteData.roll_color(looks, Color.TRANSPARENT))
 		enemy.brain = EnemyBrain.new(self)
 		enemies.append(enemy)
@@ -285,31 +288,79 @@ func popup(at: Vector2, text: String, color: Color) -> void:
 func _on_struck(attacker: Monster, attack: Dictionary, direction: Vector2) -> void:
 	if battle_over:
 		return
+	if attack.has("shot"):
+		var shot := Shot.new()
+		shot.arena = self
+		shot.attacker = attacker
+		shot.attack = attack
+		shot.direction = direction
+		shot.position = attacker.position
+		shots.append(shot)
+		units.add_child(shot)
+		return
+	if attack.has("mines"):
+		_lay_bubbles(attacker, attack)
+		return
 	var first_hit: Monster = null
 	for target in opponents_of(attacker):
 		if target.is_down():
 			continue
-		# Generous for your attacks, forgiving for enemy attacks.
-		var pad := Monster.RADIUS if target.team == Monster.ENEMY_TEAM else Monster.RADIUS * 0.4
-		if not AttackShape.contains(attack, attacker.position, direction, target.position, pad):
+		if not AttackShape.contains(attack, attacker.position, direction, target.position, hit_pad(target)):
 			continue
-		# A special attack hits with int against wis, others with atk against def.
-		var by_int: bool = attack.get("uses_int", false)
-		var strength: float = attacker.stats["int" if by_int else "atk"]
-		var defence: float = target.stats["wis" if by_int else "def"]
-		var damage := MonsterData.damage_for(strength, attack["damage"], defence)
-		var at := target.position
-		if target.receive_hit(damage, attack["special"]):
-			popup(at, str(int(damage)), Color.YELLOW if attacker.team == Monster.PLAYER_TEAM else Color.TOMATO)
-			if first_hit == null:
-				first_hit = target
-		elif target.state == Monster.State.DODGE:
-			popup(at, "dodged", Color.SKY_BLUE)
+		if land_hit(attacker, attack, target) and first_hit == null:
+			first_hit = target
+	if first_hit != null:
+		reward_hit(attacker, attack, first_hit)
 
-	if first_hit == null or attacker.team != Monster.PLAYER_TEAM:
+
+## Spreads a bubble field evenly round where it was thrown.
+func _lay_bubbles(caster: Monster, attack: Dictionary) -> void:
+	var count: int = attack["mines"]
+	for i in count:
+		var bubble := FieldBubble.new()
+		bubble.arena = self
+		bubble.caster = caster
+		bubble.attack = attack.duplicate()
+		# So that a field does not stagger an enemy over and over.
+		bubble.attack["special"] = false
+		var at := Vector2.from_angle(i * 2.4) * float(attack["range"]) * sqrt((i + 0.5) / count)
+		# Nearer the middle when it would be outside the floor.
+		for step in 10:
+			if ArenaFloor.depth(caster.landing + at - ArenaFloor.CENTER) >= Monster.RADIUS:
+				break
+			at *= 0.8
+		bubble.position = caster.landing + at
+		units.add_child(bubble)
+
+
+## How much a target's body widens an attack: generous for your attacks, forgiving
+## for enemy attacks.
+func hit_pad(target: Monster) -> float:
+	return Monster.RADIUS if target.team == Monster.ENEMY_TEAM else Monster.RADIUS * 0.4
+
+
+## Deals the damage. Returns false if the target could not be hit.
+func land_hit(attacker: Monster, attack: Dictionary, target: Monster) -> bool:
+	# A special attack hits with int against wis, others with atk against def.
+	var by_int: bool = attack.get("uses_int", false)
+	var strength: float = attacker.stats["int" if by_int else "atk"]
+	var defence: float = target.stats["wis" if by_int else "def"]
+	var damage := MonsterData.damage_for(strength, attack["damage"], defence)
+	var at := target.position
+	if target.receive_hit(damage, attack["special"], attack.get("stagger", 0.0)):
+		popup(at, MonsterData.shown(damage), Color.YELLOW if attacker.team == Monster.PLAYER_TEAM else Color.TOMATO)
+		return true
+	if target.state == Monster.State.DODGE:
+		popup(at, "dodged", Color.SKY_BLUE)
+	return false
+
+
+## MP for a basic hit of yours, and the allies follow who you hit.
+func reward_hit(attacker: Monster, attack: Dictionary, first_hit: Monster) -> void:
+	if attacker.team != Monster.PLAYER_TEAM:
 		return
 	if not attack["special"]:
-		attacker.gain_mp(MonsterData.MP_PER_HIT)
+		attacker.gain_mp(attack.get("mp", MonsterData.MP_PER_HIT))
 	if attacker == controlled and not first_hit.is_down() and focus_target != first_hit:
 		focus_target = first_hit
 		print("[Arena] allies are asked to focus %s" % focus_target.display_name)

@@ -20,7 +20,7 @@ var stage_since := 0.0
 ## to when it is reincarnated. "" if it is in no evolution tree.
 var root := ""
 var baby_tint := Color.WHITE
-## Its individual values: points added to each stat, kept through reincarnations.
+## Its individual values, 0 to RanchData.IV_MAX for each stat (see iv_bonus() there), kept through reincarnations.
 var iv := {}
 ## How far training has raised each stat this life, counted as repetitions (HP and MP
 ## moves are scaled down to match), for the reincarnation bonus.
@@ -76,8 +76,9 @@ static func create_grown(entry: Dictionary) -> RaisedMonster:
 	var monster := create_egg(entry)
 	monster.species_id = entry["species"]
 	monster.iv = entry.get("iv", {}).duplicate()
-	monster.hatch()
+	# Before it hatches, as its individual values count for more at later stages.
 	monster.stage = entry["stage"]
+	monster.hatch()
 	return monster
 
 
@@ -159,7 +160,7 @@ func days_in_stage() -> int:
 func _species_stats() -> Dictionary:
 	var result: Dictionary = MonsterData.MONSTERS[species_id]["stats"].duplicate()
 	for stat: String in result:
-		result[stat] = roundi(result[stat] * (1.0 + iv.get(stat, 0) * RanchData.IV_PERCENT))
+		result[stat] += RanchData.iv_bonus(stat, iv.get(stat, 0), stage)
 	return result
 
 
@@ -203,9 +204,11 @@ func _evolve() -> String:
 	if branch.is_empty():
 		return ""
 	var share := hp_ratio()
+	# All it has trained in its life, not only at this stage.
 	var gained := {}
+	var untrained := _species_stats()
 	for stat: String in stats:
-		gained[stat] = stats[stat] - stage_stats[stat]
+		gained[stat] = stats[stat] - untrained[stat]
 	var was_named_so := nickname == _form_name()
 	sprite = branch["sprite"]
 	species_id = branch["sprite"]

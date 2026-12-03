@@ -75,11 +75,11 @@ const TEMPERS := {
 ##   twist   its colours, as Lasso.TWIST
 const ROPES := {
 	"basic": {"trail": 960.0, "near": 180.0, "far": 300.0, "reach": 430.0, "speed": 3200.0,
-			"drag": 1.0, "yank": 0.6, "drain": 10.0, "twist": ["eec39a", "eec39a", "d9a066", "8f563b"]},
+			"drag": 1.0, "yank": 0.6, "drain": 3.3, "twist": ["eec39a", "eec39a", "d9a066", "8f563b"]},
 	"tough": {"trail": 960.0, "near": 180.0, "far": 300.0, "reach": 560.0, "speed": 4500.0,
-			"drag": 1.2, "yank": 0.8, "drain": 12.0, "twist": ["cbdbfc", "cbdbfc", "9badb7", "595652"]},
+			"drag": 1.2, "yank": 0.8, "drain": 4.0, "twist": ["cbdbfc", "cbdbfc", "9badb7", "595652"]},
 	"draining": {"trail": 960.0, "near": 180.0, "far": 300.0, "reach": 460.0, "speed": 3500.0,
-			"drag": 1.2, "yank": 0.8, "drain": 18.0, "twist": ["d77bba", "d77bba", "9a4f96", "45283c"]},
+			"drag": 1.2, "yank": 0.8, "drain": 6.0, "twist": ["d77bba", "d77bba", "9a4f96", "45283c"]},
 }
 
 ## What can hang on your tool belt, one of each kind at a time. What has no price

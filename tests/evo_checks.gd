@@ -15,13 +15,14 @@ func _run() -> void:
 	await scene_changed
 	var ranch = current_scene
 	await _frames(20)
-	await _key(KEY_B)
+	if ranch.build_mode:
+		await _key(KEY_B)
 	await _shot("0_ranch")
 	var menu = ranch.monstropedia
 	_check(not menu.visible, "closed to begin with")
 	await _key(KEY_M)
 	_check(menu.visible and not ranch.hud.visible, "M opens it, over the ranch")
-	_check(menu.ids == ["zygot", "tidlet", "slimie"] and menu.selected == 0, "opens on the baby you have")
+	_check(menu.ids.slice(0, 10) == ["zygot", "tidlet", "slimie", "puff", "glow", "lizard", "redhorn", "pibble", "fluff", "egg"] and menu.ids.size() == 30 and menu.selected == 0, "opens on the baby you have")
 	_check(menu.tree()["into"].size() == 4, "four evolutions")
 	await _shot("1_hidden")
 	await _key(KEY_M)
@@ -48,16 +49,86 @@ func _run() -> void:
 	_check(menu.selected == 2 and menu.tree()["into"].size() == 4, "the arrow shows Slimie four")
 	await _shot("3_slimie")
 	await _click(menu.right_button.get_global_rect().get_center())
-	_check(menu.selected == 0, "and round again")
-	await _click(menu._picks[2].get_global_rect().get_center())
-	_check(menu.selected == 2, "clicking a baby in the strip picks it")
+	_check(menu.selected == 3 and menu.tree()["into"].size() == 5, "Puff has five")
+	await _shot("3_puff")
+	await _click(menu.right_button.get_global_rect().get_center())
+	_check(menu.selected == 4 and menu.tree()["into"].size() == 4, "Glow has four")
+	await _shot("3_glow")
+	await _click(menu.right_button.get_global_rect().get_center())
+	_check(menu.selected == 5 and menu.tree()["into"].size() == 5, "Lizard has five")
+	await _shot("3_lizard")
+	await _click(menu.right_button.get_global_rect().get_center())
+	_check(menu.selected == 6 and menu.tree()["into"].size() == 5, "Redhorn has five")
+	await _shot("3_redhorn")
+	await _click(menu.right_button.get_global_rect().get_center())
+	_check(menu.selected == 7 and menu.tree()["into"].size() == 4, "Pibble has four")
+	await _shot("3_pibble")
+	await _click(menu.right_button.get_global_rect().get_center())
+	_check(menu.selected == 8 and menu.tree()["into"].size() == 4, "Fluff has four")
+	await _shot("3_fluff")
+	await _click(menu.right_button.get_global_rect().get_center())
+	_check(menu.selected == 9 and menu.tree()["into"].size() == 4, "Egg has four")
+	await _shot("3_egg")
+	await _click(menu.right_button.get_global_rect().get_center())
+	_check(menu.selected == 10 and menu.tree()["name"] == "Embereen" and menu.tree()["into"].size() == 2, "then the rookies, each with the babies it grows from")
+	await _shot("3_rookie")
+	menu.select(0)
+	await _click(menu._picks[3].get_global_rect().get_center())
+	_check(menu.selected == 3, "clicking a baby in the strip picks it")
 	await _hold(KEY_D, 3)
-	_check(menu.selected == 0, "D moves along it, round to the start")
+	_check(menu.selected == 4, "D moves along it")
+	menu.select(29)
+	await _hold(KEY_D, 3)
+	_check(menu.selected == 0, "and round to the start")
 	await _hold(KEY_A, 3)
-	_check(menu.selected == 2, "A moves back")
+	_check(menu.selected == 29, "A moves back")
+	menu.select(0)
+	var from: Vector2 = root.get_final_transform() * menu._window.get_global_rect().get_center()
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = from
+	Input.parse_input_event(press)
+	await process_frame
+	for i in 5:
+		var drag := InputEventMouseMotion.new()
+		drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+		drag.position = from + Vector2(-40.0 * (i + 1), 0.0)
+		drag.relative = Vector2(-40.0, 0.0)
+		Input.parse_input_event(drag)
+		await process_frame
+	var let_go := press.duplicate()
+	let_go.pressed = false
+	let_go.position = from + Vector2(-200.0, 0.0)
+	Input.parse_input_event(let_go)
+	await process_frame
+	var released_at: float = menu._strip.position.x
+	await _frames(20)
+	_check(released_at < -150.0 and menu._strip.position.x < released_at, "dragging swings the strip, and it slides on")
+	_check(menu.selected == 0, "without picking anything")
+	await _shot("3_swung")
 	await _click(menu.all_tab.get_global_rect().get_center())
 	_check(menu.all and not menu.left_button.visible and menu.all_tab.button_pressed, "the All trees tab shows every tree")
 	await _shot("4_all")
+	var motion := InputEventMouseMotion.new()
+	motion.position = root.get_final_transform() * menu._nodes["zygot"]
+	Input.parse_input_event(motion)
+	for i in 3:
+		await process_frame
+	_check(menu._traced == "zygot", "the mouse over a monster traces it")
+	_check(menu._traced_arrows().size() == 4, "pointing at a baby traces its arrows")
+	await _shot("4_trace_baby")
+	menu.trace("keewee")
+	_check(menu._traced_arrows().size() == 2, "and at a shared evolution, both ways to it")
+	await _shot("4_trace_shared")
+	menu.trace("")
+	var seen_before: Dictionary = game.evolution_seen.duplicate()
+	for sprite: String in menu._nodes:
+		game.evolution_seen[sprite] = true
+	menu.show_all(true)
+	await _shot("4_all_found")
+	game.evolution_seen.assign(seen_before)
+	menu.show_all(true)
 	menu.data = {"zygot": {"name": "Zygot", "into": [{"sprite": "embereen", "name": "Embereen", "how": ""}, {"sprite": "keewee", "name": "Keewee", "how": ""}, {"sprite": "chubby", "name": "Chubby", "how": ""}]},
 		"slimie": {"name": "Slimie", "into": [{"sprite": "gablino", "name": "Gablino", "how": ""}, {"sprite": "chubby", "name": "Chubby", "how": ""}, {"sprite": "brainy", "name": "Brainy", "how": ""}]},
 		"embereen": {"name": "Embereen", "into": [{"sprite": "sealeon", "name": "Sealeon", "how": ""}]},

@@ -34,7 +34,7 @@ func _run() -> void:
 	await _frames(10)
 	hunt = ranch.hunt
 	var wild = hunt.wild()[0]
-	_check(hunt.rope["drain"] == 10.0 and wild._sight_of("food") == 360.0, "plain rope and food")
+	_check(hunt.rope["drain"] == 3.3 and wild._sight_of("food") == 360.0, "plain rope and food")
 	hunt.place_cage(hunt.camera.position)
 	hunt.drop_food(hunt.camera.position)
 	_check(hunt.cage.baited, "food baits the cage")
@@ -90,7 +90,7 @@ func _run() -> void:
 	await _frames(10)
 	hunt = ranch.hunt
 	wild = hunt.wild()[0]
-	_check(hunt.rope["drain"] == 12.0 and hunt.rope["reach"] == 560.0 and wild._sight_of("sleep_bait") == 180.0, "tough rope and sleep bait")
+	_check(hunt.rope["drain"] == 4.0 and hunt.rope["reach"] == 560.0 and wild._sight_of("sleep_bait") == 180.0, "tough rope and sleep bait")
 	for other in hunt.wild().duplicate():
 		if other != wild:
 			hunt._remove(other)
@@ -150,7 +150,7 @@ func _run() -> void:
 	ranch.start_hunt("plains")
 	await _frames(5)
 	hunt = ranch.hunt
-	_check(hunt.rope["drain"] == 18.0 and hunt.wild()[0]._sight_of("food") == 640.0 and hunt.bait_kind() == "food", "draining rope and tasty bait")
+	_check(hunt.rope["drain"] == 6.0 and hunt.wild()[0]._sight_of("food") == 640.0 and hunt.bait_kind() == "food", "draining rope and tasty bait")
 	# The belt during the hunt.
 	var one = hunt.wild()[0]
 	for other in hunt.wild().duplicate():
@@ -175,7 +175,7 @@ func _run() -> void:
 	await _click(belt.row_at(1).get_center())
 	await _key(KEY_ESCAPE)
 	_check(not belt.visible and ranch.hunt == hunt and not ranch.globe.visible, "Esc only closes the belt")
-	_check(hunt.rope["drain"] == 12.0 and hunt.lasso.twist == hunt.rope["twist"] and hunt.bait_kind() == "sleep_bait", "the new rope and bait are in hand")
+	_check(hunt.rope["drain"] == 4.0 and hunt.lasso.twist == hunt.rope["twist"] and hunt.bait_kind() == "sleep_bait", "the new rope and bait are in hand")
 	await _frames(20)
 	_check(one.position != still, "the hunt goes on")
 	await _shot("hunt_after")

@@ -209,7 +209,8 @@ func _run() -> void:
 	await scene_changed
 	var ranch = current_scene
 	await _frames(20)
-	await _key(KEY_B)
+	if ranch.build_mode:
+		await _key(KEY_B)
 	await _key(KEY_H)
 	var started := Time.get_ticks_msec()
 	await _click(ranch.globe.places["plains"].get_global_rect().get_center())
@@ -353,10 +354,10 @@ func _run() -> void:
 	_check(hunt.lasso.sag == 0.0 and hunt.lasso.strain < 0.1, "at the right distance it is tight and plain")
 	worn = first.hp
 	await _keep(first, 240.0, 1.0)
-	_check(absf((worn - first.hp) - 10.0) < 0.6, "and it loses 10 HP a second (%.1f)" % (worn - first.hp))
+	_check(absf((worn - first.hp) - 3.3) < 0.2, "and it loses 3.3 HP a second (%.1f)" % (worn - first.hp))
 	worn = first.hp
 	await _frames(15)
-	_check(worn - first.hp > 0.5, "with a still hand too (%.1f)" % (worn - first.hp))
+	_check(worn - first.hp > 0.15, "with a still hand too (%.1f)" % (worn - first.hp))
 	await _let_go()
 	worn = first.hp
 	_check(first.state == ROPED and hunt.target == null and not hunt.lasso.holding, "letting go stops the tug of war and leaves it roped")
@@ -364,7 +365,7 @@ func _run() -> void:
 	_check(first.hp == worn and worn < first.max_hp, "it keeps what it lost (%.0f left)" % worn)
 	await _grip(first)
 	await _keep(first, 240.0, 1.0)
-	_check(hunt.target == first and first.hp < worn - 5.0, "taking hold again carries on")
+	_check(hunt.target == first and first.hp < worn - 1.6, "taking hold again carries on")
 	# Let go outside the window: all that arrives is motion without the button.
 	down = false
 	_move(at + Vector2(1, 0))
@@ -381,7 +382,7 @@ func _run() -> void:
 	await _click(_screen(first.middle()))
 	_check(game.monsters.size() == owned + 1 and hunt.caught.size() == 1, "clicking it takes it along")
 	var taken = game.monsters[-1]
-	_check(taken.sprite == "slimie" and taken.stage == "baby" and taken.hp == roundi(60 * (1.0 + taken.iv["hp"] * 0.02)) and not taken.injured, "a healthy baby Slimie")
+	_check(taken.sprite == "slimie" and taken.stage == "baby" and taken.hp == 20 + taken.iv["hp"] * 12 / 15 and not taken.injured, "a healthy baby Slimie")
 
 	# --- Fighting and dragging it ---
 	var puller = hunt.wild()[0]

@@ -1,0 +1,81 @@
+using System; using System.Drawing; using System.Drawing.Drawing2D; using System.Collections.Generic;
+public class Trio {
+ static Color H(string s){return ColorTranslator.FromHtml("#"+s);}
+ static Color[,] N(){return new Color[32,32];}
+ static string X(Color c){return c.A==0?"":c.R.ToString("x2")+c.G.ToString("x2")+c.B.ToString("x2");}
+ static Color[,] Load(string f){var b=new Bitmap(f);var o=N();for(int x=0;x<32;x++)for(int y=0;y<32;y++)o[x,y]=b.GetPixel(x,y);return o;}
+ static void Put(Color[,] o,int x,int y,string h){if(x>=0&&y>=0&&x<32&&y<32)o[x,y]=H(h);}
+ // dx,dy: move; sh: pixels sideways per row below the pivot; rot: degrees clockwise; sy: height, all about px,py
+ static void Place(Color[,] o,Color[,] p,double dx,double dy,double sh,double rot,double sy,double px,double py){
+  for(int x=0;x<32;x++)for(int y=0;y<32;y++){double u=x-dx-px,v=y-dy-py;u-=sh*v;v/=sy;double a=-rot*Math.PI/180;double q=u*Math.Cos(a)-v*Math.Sin(a),r=u*Math.Sin(a)+v*Math.Cos(a);
+   int i=(int)Math.Round(q+px),j=(int)Math.Round(r+py);if(i>=0&&j>=0&&i<32&&j<32&&p[i,j].A>0)o[x,y]=p[i,j];}}
+ static void Place(Color[,] o,Color[,] p,double dx,double dy){Place(o,p,dx,dy,0,0,1,16,30);}
+ static void Art(Color[,] o,int x,int y,string[] rows,string keys,params string[] cols){for(int j=0;j<rows.Length;j++)for(int i=0;i<rows[j].Length;i++){int k=keys.IndexOf(rows[j][i]);if(k>=0)Put(o,x+i,y+j,cols[k]);}}
+ static Color[,] Pick(Color[,] s,Func<int,int,string,bool> f){var o=N();for(int x=0;x<32;x++)for(int y=0;y<32;y++)if(s[x,y].A>0&&f(x,y,X(s[x,y])))o[x,y]=s[x,y];return o;}
+ static void Fill(Color[,] o,Color[,] s,int x0,int y0,int x1,int y1,string h){for(int x=x0;x<=x1;x++)for(int y=y0;y<=y1;y++)if(s[x,y].A>0&&o[x,y].A==0)o[x,y]=H(h);}
+ static Color[,] Dim(Color[,] s,double f){var o=N();for(int x=0;x<32;x++)for(int y=0;y<32;y++)if(s[x,y].A>0){var c=s[x,y];string h=X(c);o[x,y]=h=="000000"||h=="ffffff"?c:Color.FromArgb((int)(c.R*f),(int)(c.G*f),(int)(c.B*Math.Min(1,f+.05)));}return o;}
+
+ static List<Color[,]> Yellow(Color[,] s){
+  var bl=Pick(s,(x,y,h)=>y>=20&&x<16);var fl=Pick(s,(x,y,h)=>y>=20&&x>=16);Fill(bl,s,9,16,11,19,"c09c00");Fill(fl,s,18,16,22,19,"c09c00");
+  var eyes=Pick(s,(x,y,h)=>h=="ffffff"||h=="000000");
+  var head=Pick(s,(x,y,h)=>y<20&&h!="ffffff"&&h!="000000");
+  var shut=N();for(int x=0;x<32;x++)for(int y=0;y<32;y++)if(eyes[x,y].A>0)shut[x,y]=H(y<=(x<19?4:6)?"f2d544":"e2be00");
+  var calm=N();for(int x=0;x<32;x++)for(int y=0;y<32;y++){var c=head[x,y];string h=X(c);if(h=="c01414"||h=="850000"){string a0=X(s[x,y-1]);bool top=a0!="850000"&&a0!="c01414";calm[x,y]=H(top?"850000":y>=18?"c09c00":"e2be00");}else calm[x,y]=c;}
+  var F=new List<Color[,]>();F.Add((Color[,])s.Clone());
+  foreach(var w in new[]{new[]{1,.3,0,-.3,-1},new[]{0.0,0,-1,0,0},new[]{1,-.25,-1,.25,0}}){var o=N();Place(o,fl,0,w[4],w[3],0,1,20,20);Place(o,bl,0,w[2],w[1],0,1,10,20);Place(o,head,0,w[0]);Place(o,eyes,0,w[0]);F.Add(o);}
+  var a=N();Place(a,fl,0,-1,.2,0,1,20,20);Place(a,bl,0,-1,-.2,0,1,10,20);Place(a,head,0,-2);Place(a,shut,0,-2);
+  Art(a,10,2,new[]{"..kkkk..",".k....k."},"k","000000");Art(a,22,4,new[]{".kkkk.","k....k"},"k","000000");F.Add(a);
+  var z=N();Place(z,fl,1,0,.5,0,.35,20,30);Place(z,bl,-1,0,-.5,0,.35,10,30);Place(z,calm,0,9);Place(z,shut,0,9);
+  Art(z,10,13,new[]{"k.....k",".kkkkk."},"k","000000");Art(z,22,15,new[]{"k...k.",".kkk.."},"k","000000");F.Add(z);
+  var t=N();Place(t,fl,-1,0,.3,0,1,20,20);Place(t,bl,-1,0,-.35,0,1,10,20);Place(t,head,-2,1);Place(t,eyes,-2,1);
+  Art(t,7,4,new[]{"yyyyyyyyy","dddyyyyyy","wwwdddddd","wwwwkkkdd","dddddkkdd"},"dywk","8e6d08","e2be00","ffffff","000000");Art(t,20,6,new[]{"yyyyyy","ddyyyy","wwdddd","wwkkkd","wwwkkw"},"dywk","8e6d08","e2be00","ffffff","000000");
+  Art(t,17,17,new[]{"...........pppp","....pppppppqqpp",".ppppqqqqqq.ppp","pppqq.........."},"pq","f08aa0","c85a78");F.Add(t);
+  var c2=N();Place(c2,fl,0,0,.25,0,1,20,20);Place(c2,bl,0,0,-.25,0,1,10,20);Place(c2,head,-2,-1);Place(c2,eyes,-2,-1);
+  Art(c2,24,14,new[]{"..ooo..",".oyyyo.","oywwwyo","oywwwyo","oywwwyo",".oyyyo.","..ooo.."},"oyw","f08a28","ffe060","ffffff");
+  foreach(var q in new[]{new[]{29,10},new[]{25,11},new[]{31,12},new[]{27,23},new[]{30,22},new[]{23,22}})Put(c2,q[0],q[1],"ffe060");F.Add(c2);
+  var up=N();Place(up,fl,0,0,.3,0,1,20,20);Place(up,bl,0,0,-.3,0,1,10,20);Place(up,head,0,0);var wh=N();for(int x=0;x<32;x++)for(int y=0;y<32;y++)if(eyes[x,y].A>0)wh[x,y]=H("ffffff");Place(up,wh,0,0);
+  Art(up,12,3,new[]{"k.k",".k.","k.k"},"k","000000");Art(up,23,5,new[]{"k.k",".k.","k.k"},"k","000000");
+  Art(up,20,17,new[]{"ppp.","ppq.",".pq."},"pq","f08aa0","c85a78");
+  var fa=N();for(int x=0;x<32;x++)for(int y=2;y<32;y++)fa[x,y]=up[x,33-y];F.Add(Dim(fa,.86));return F;}
+
+ static Color[,] Spin(Color[,] s,double ang,double sc,double cx,double cy,double sq){var m=new bool[34,34];var o=N();double a=-ang*Math.PI/180;
+   for(int x=0;x<32;x++)for(int y=0;y<32;y++){int n=0;for(int i=0;i<6;i++)for(int j=0;j<6;j++){double u=(x+(i+.5)/6-cx)/sc,v=(y+(j+.5)/6-cy)/sc/sq;double q=u*Math.Cos(a)-v*Math.Sin(a)+13.5,r=u*Math.Sin(a)+v*Math.Cos(a)+17.5;int qi=(int)Math.Floor(q),ri=(int)Math.Floor(r);if(qi>=0&&ri>=0&&qi<32&&ri<32&&s[qi,ri].A>0)n++;}m[x+1,y+1]=n>=17;}
+   for(int x=0;x<32;x++)for(int y=0;y<32;y++)if(m[x+1,y+1]){bool up=m[x+1,y],dn=m[x+1,y+2],lf=m[x,y+1],rt=m[x+2,y+1];o[x,y]=H(!dn||!rt?"38383c":!up||!lf?"74747a":"545456");}return o;}
+ static List<Color[,]> Star(Color[,] s){
+  var eye=Pick(s,(x,y,h)=>h=="ffffff"||h=="000000"||h=="9a9aa2"||h=="c4c8d2");
+  var F=new List<Color[,]>();F.Add((Color[,])s.Clone());
+  var w1=Spin(s,10,.97,14,17.5,1);Place(w1,eye,0,0);F.Add(w1);var w2=N();Place(w2,s,0,-1);F.Add(w2);var w3=Spin(s,-10,.97,14,17.5,1);Place(w3,eye,0,0);F.Add(w3);
+  var h0=Spin(s,-14,.97,14,15.5,1);Place(h0,eye,0,-2);Art(h0,8,15,new[]{"....ggg....","..ggggggg..",".ggggggggg.","ggggggggggg","ggggggggggg","ggggggggggg"},"g","545456");Art(h0,9,14,new[]{"...kkk...",".kk...kk.","k.......k"},"k","26262a");F.Add(h0);
+  var z=Spin(s,4,.95,14.5,18.5,.93);Art(z,9,17,new[]{"...eeeee...","..eeeeeee..",".eeeeeeeee.","kkkkkkkkkkk","..k..k..k.."},"ek","66666c","000000");F.Add(z);
+  var t=Spin(s,32,.86,18,16,1);Place(t,eye,5,-1);
+  Art(t,13,10,new[]{"ggggggggggg","ggggggggggg","dddgggggggg","wwdddgggggg","wwwwdddgggg",".wwwkkdddgg"},"gdwk","545456","2c2c30","ffffff","000000");
+  foreach(var q in new[]{new[]{0,9,4},new[]{0,16,3},new[]{1,23,5}})for(int i=0;i<q[2];i++)if(t[q[0]+i,q[1]].A==0)Put(t,q[0]+i,q[1],"c4c8d2");F.Add(t);
+  var c=Spin(s,0,.9,15,16.5,1);for(int x=0;x<32;x++)for(int y=0;y<32;y++)if(X(c[x,y])=="74747a")c[x,y]=H("9fe8ff");else if(X(c[x,y])=="38383c")c[x,y]=H("3f9fd0");
+  var g=N();for(int x=0;x<32;x++)for(int y=0;y<32;y++){string k=X(eye[x,y]);if(k!="")g[x,y]=H(k=="000000"?"ffffff":k=="9a9aa2"?"3f9fd0":k=="c4c8d2"?"2a6f9c":"3f9fd0");}Place(c,g,1,-1);
+  foreach(var q in new[]{new[]{2,6},new[]{29,8},new[]{3,27},new[]{28,27},new[]{14,2},new[]{13,30}})if(c[q[0],q[1]].A==0)Put(c,q[0],q[1],"9fe8ff");F.Add(c);
+  var f=Spin(s,24,.9,15,24,.5);Art(f,11,20,new[]{"kk...kk",".kk.kk.","..kkk..",".kk.kk.","kk...kk"},"k","000000");
+  F.Add(Dim(f,.85));return F;}
+
+ static List<Color[,]> Violet(Color[,] s){
+  string tc="b04a44 1d5a40 62cc8e 22343c 2f9458 5a68b4 343c74";
+  var tail=Pick(s,(x,y,h)=>tc.Contains(h));Fill(tail,s,9,13,11,16,"1d5a40");
+  var eyes=Pick(s,(x,y,h)=>h=="000000"||h=="ffffff");var head=Pick(s,(x,y,h)=>y<=19&&!tc.Contains(h)&&h!="000000"&&h!="ffffff");Fill(head,s,11,12,26,17,"a31cf0");
+  var low=Pick(s,(x,y,h)=>y>=20);Fill(low,s,15,16,22,19,"7c10c4");
+  var F=new List<Color[,]>();F.Add((Color[,])s.Clone());
+  foreach(var w in new[]{new[]{0,1,-.12,-.12},new[]{1,0,0,-.2},new[]{0,1,.12,.1}}){var o=N();Place(o,tail,w[0],w[1],w[3],0,1,10,15);Place(o,low,0,0,w[2],0,1,19,20);Place(o,head,w[0],w[1]);Place(o,eyes,w[0],w[1]);F.Add(o);}
+  var a=N();Place(a,tail,0,-2,-.15,0,1,10,15);Place(a,low,0,0,0,0,1.08,19,30);Place(a,head,0,-2);Art(a,12,12,new[]{".kk.","k..k"},"k","000000");Art(a,21,12,new[]{".kk.","k..k"},"k","000000");F.Add(a);
+  var z=N();Place(z,tail,0,6,0,-25,.8,10,15);Place(z,low,0,0,0,0,.8,19,30);Place(z,head,0,6);Art(z,12,21,new[]{"k..k",".kk."},"k","000000");Art(z,21,21,new[]{"k..k",".kk."},"k","000000");F.Add(z);
+  var t=N();Place(t,tail,5,-1,0,62,1,10,15);Place(t,low,0,0,-.22,0,1,19,30);Place(t,head,3,1);Place(t,eyes,3,1);
+  Art(t,14,13,new[]{"uuu...","uuuuu.","...uuu"},"u","4a0a80");Art(t,23,13,new[]{"...uuu",".uuuuu","uuu..."},"u","4a0a80");F.Add(t);
+  var c=N();Place(c,tail,0,-2);Place(c,low,0,0,0,0,1.08,19,30);Place(c,head,0,-2);
+  foreach(int x in new[]{11,20})Art(c,x,10,new[]{".mmmm.","mwwwwm","mwwwwm","mwwwwm","mwwwwm",".mmmm."},"mw","ff9cf4","ffffff");
+  string[] sp={"62cc8e","ff9cf4","5a68b4","e0605a","62cc8e","ff9cf4","8fa0ff"};int n=0;foreach(var q in new[]{new[]{12,3},new[]{17,5},new[]{22,2},new[]{27,6},new[]{30,11},new[]{29,18},new[]{4,19}}){Put(c,q[0],q[1],"ffffff");Put(c,q[0]+1,q[1],sp[n]);Put(c,q[0]-1,q[1],sp[n]);Put(c,q[0],q[1]+1,sp[n]);Put(c,q[0],q[1]-1,sp[n]);n++;}F.Add(c);
+  var f=N();Place(f,tail,0,11,0,-58,.8,10,15);Place(f,low,0,0,0,0,.45,19,30);Place(f,head,0,11,0,0,.9,19,19);foreach(int x in new[]{12,21})Art(f,x,24,new[]{"k.k",".k.","k.k"},"k","000000");F.Add(Dim(f,.8));return F;}
+
+ public static void Run(string images,string outDir){
+  var names=new[]{"violet","star","yellow"};var all=new[]{Violet(Load(images+"/10.png")),Star(Load(images+"/11.png")),Yellow(Load(images+"/12.png"))};
+  var v=new Bitmap(1800,600);var g=Graphics.FromImage(v);g.Clear(Color.FromArgb(106,150,80));g.InterpolationMode=InterpolationMode.NearestNeighbor;g.PixelOffsetMode=PixelOffsetMode.Half;
+  for(int k=0;k<3;k++){var s=new Bitmap(192,192);for(int n=0;n<9;n++)for(int x=0;x<64;x++)for(int y=0;y<64;y++)if(all[k][n][x/2,y/2].A>0)s.SetPixel((n%3)*64+x,(n/3)*64+y,all[k][n][x/2,y/2]);
+   s.Save(outDir+"/"+names[k]+"_sheet.png");s.Clone(new Rectangle(0,0,64,64),s.PixelFormat).Save(outDir+"/idea_"+names[k]+"_fixed.png");
+   for(int n=0;n<9;n++)g.DrawImage(s,new Rectangle((n%3)*200+k*600+4,(n/3)*200+4,192,192),(n%3)*64,(n/3)*64,64,64,GraphicsUnit.Pixel);}
+  v.Save(outDir+"/preview_trio_sheets.png");}}

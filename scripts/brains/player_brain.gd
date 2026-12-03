@@ -77,7 +77,7 @@ func _use_keys(me: Monster, delta: float) -> void:
 			_buffer_left = BUFFER_TIME
 			if action == "ability_w" and not me.special_ready():
 				print("[Player] special not ready (MP %.0f/%.0f)" % [me.mp, me.max_mp])
-				arena.popup(me.position, "not charged", Color.GRAY)
+				arena.popup(me.position, me.special_problem(), Color.GRAY)
 			elif action != "ability_w" and me.tired:
 				arena.popup(me.position, "tired!", Color.GRAY)
 
@@ -89,7 +89,7 @@ func _use_keys(me: Monster, delta: float) -> void:
 		"ability_q":
 			done = me.try_attack(toward.normalized())
 		"ability_w":
-			done = me.try_special(toward.normalized())
+			done = me.try_special(toward)
 		"dodge":
 			done = me.try_dodge(toward)
 			if done:

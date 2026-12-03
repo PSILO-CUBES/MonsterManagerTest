@@ -493,7 +493,7 @@ func _snap(why: String) -> void:
 
 ## Takes a knocked out monster with you, if there is room for it.
 func grab(monster: WildMonster) -> void:
-	if not Game.has_room():
+	if not Game.has_room(monster.entry["stage"]):
 		say(_full_message())
 		return
 	_into_bag(monster.entry, monster.creature, monster.position, monster.middle())
@@ -503,7 +503,7 @@ func grab(monster: WildMonster) -> void:
 ## Takes the monster out of the cage with you, if there is room for it. The cage
 ## is yours to set down again; a strong one stays there, open and still baited.
 func grab_cage() -> void:
-	if not Game.has_room():
+	if not Game.has_room(cage.entry["stage"]):
 		say(_full_message())
 		return
 	_into_bag(cage.entry, cage.creature, cage.position, cage.middle())
@@ -525,8 +525,8 @@ func _into_bag(who: Dictionary, creature: Node2D, at: Vector2, middle: Vector2) 
 	_effects.add_child(effect)
 	say("You caught %s!" % taken.display_name())
 	_show_count()
-	print("[Hunt] took %s (%d/%d)" % [taken.display_name(), Game.monsters.size(),
-			Game.monster_limit()])
+	print("[Hunt] took %s (%d/%d)" % [taken.display_name(), Game.room_used(),
+			RanchData.ROOM])
 
 
 # --- Cage -------------------------------------------------------------------
@@ -709,8 +709,8 @@ func release(monster: RaisedMonster) -> void:
 	close_bag()
 	say("You released %s." % monster.display_name())
 	_show_count()
-	print("[Hunt] released %s (%d/%d)" % [monster.display_name(), Game.monsters.size(),
-			Game.monster_limit()])
+	print("[Hunt] released %s (%d/%d)" % [monster.display_name(), Game.room_used(),
+			RanchData.ROOM])
 
 
 ## A ranch monster as a wild one, to let it out as.
@@ -1046,8 +1046,10 @@ func say(text: String) -> void:
 
 
 func _show_count() -> void:
-	_count.text = "Monsters %d/%d" % [Game.monsters.size(), Game.monster_limit()]
+	_count.text = "Room %d/%d" % [Game.room_used(), RanchData.ROOM]
+	# Red when evolving took you over.
+	_count.modulate = Color("ff8080") if Game.room_used() > RanchData.ROOM else Color.WHITE
 
 
 func _full_message() -> String:
-	return "Your ranch is full (%d)." % Game.monster_limit()
+	return "Not enough room (%d/%d). Release a monster first." % [Game.room_used(), RanchData.ROOM]

@@ -1,0 +1,16 @@
+using System; using System.Drawing; using System.Collections.Generic; using System.Text;
+public class Px {
+ public static string Go(string file,bool mirror,int size,string keys,string cols){
+  var b=new Bitmap(file); int W=b.Width,H=b.Height; var bg=new bool[W,H]; var q=new Stack<Point>();
+  var pal=new List<Color>(); foreach(var c in cols.Split(','))pal.Add(ColorTranslator.FromHtml("#"+c));
+  bool clear=b.GetPixel(0,0).A<128;
+  if(clear){for(int x=0;x<W;x++)for(int y=0;y<H;y++)bg[x,y]=b.GetPixel(x,y).A<128;}
+  else{q.Push(new Point(0,0));while(q.Count>0){var p=q.Pop();if(p.X<0||p.Y<0||p.X>=W||p.Y>=H||bg[p.X,p.Y])continue;var c=b.GetPixel(p.X,p.Y);if(c.R<235||c.G<235||c.B<235)continue;bg[p.X,p.Y]=true;q.Push(new Point(p.X+1,p.Y));q.Push(new Point(p.X-1,p.Y));q.Push(new Point(p.X,p.Y+1));q.Push(new Point(p.X,p.Y-1));}}
+  int x0=W,x1=0,y0=H,y1=0;for(int x=0;x<W;x++)for(int y=0;y<H;y++)if(!bg[x,y]){x0=Math.Min(x0,x);x1=Math.Max(x1,x);y0=Math.Min(y0,y);y1=Math.Max(y1,y);}
+  double s=Math.Max(x1-x0+1,y1-y0+1)/(double)size; double ox=x0-(32*s-(x1-x0+1))/2, oy=y1+1-31*s;
+  var sb=new StringBuilder(string.Format("{0}x{1} clear={2} box {3},{4}-{5},{6} cell {7:F1}\n",W,H,clear,x0,y0,x1,y1,s));
+  for(int j=0;j<32;j++){sb.AppendFormat("{0:d2} ",j);for(int i=0;i<32;i++){int ii=mirror?31-i:i;var n=new int[pal.Count];int e=0,t=0;
+   for(int a=0;a<10;a++)for(int c=0;c<10;c++){int x=(int)(ox+(ii+(a+.5)/10)*s),y=(int)(oy+(j+(c+.5)/10)*s);t++;if(x<0||y<0||x>=W||y>=H||bg[x,y]){e++;continue;}
+    var v=b.GetPixel(x,y);int best=0,bd=int.MaxValue;for(int k=0;k<pal.Count;k++){int d=(v.R-pal[k].R)*(v.R-pal[k].R)+(v.G-pal[k].G)*(v.G-pal[k].G)+(v.B-pal[k].B)*(v.B-pal[k].B);if(d<bd){bd=d;best=k;}}n[best]++;}
+   if(e>t/2){sb.Append('.');continue;}int m=0;for(int k=1;k<n.Length;k++)if(n[k]>n[m])m=k;sb.Append(keys[m]);}sb.Append('\n');}
+  return sb.ToString();}}

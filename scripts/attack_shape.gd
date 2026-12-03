@@ -26,6 +26,11 @@ static func contains(attack: Dictionary, origin: Vector2, dir: Vector2, point: V
 	return false
 
 
+## How far away a target can be for the attack to get to it.
+static func reach(attack: Dictionary) -> float:
+	return attack.get("leap", attack.get("throw", attack["range"]))
+
+
 ## Which way to run from `point` to get out of the shape fastest.
 static func escape_direction(attack: Dictionary, origin: Vector2, dir: Vector2, point: Vector2) -> Vector2:
 	var away := point - origin

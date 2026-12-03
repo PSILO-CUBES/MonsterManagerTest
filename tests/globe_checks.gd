@@ -94,7 +94,8 @@ func _run() -> void:
 	await scene_changed
 	var ranch = current_scene
 	await _frames(5)
-	await _key(KEY_B)
+	if ranch.build_mode:
+		await _key(KEY_B)
 	var started := Time.get_ticks_msec()
 	await _key(KEY_H)
 	print("globe opened in %d ms" % (Time.get_ticks_msec() - started))

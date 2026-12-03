@@ -1,0 +1,37 @@
+Add-Type -AssemblyName System.Drawing
+$s=$PSScriptRoot; $p='C:\Users\lSpir\Documents\Godot\BetaGames\MonsterManagerTest\art_preview'
+$t=[IO.File]::ReadAllText("$s\trio.cs")
+function Swap($a,$b){ if(-not $script:t.Contains($a)){"MISSING $a"}; $script:t=$script:t.Replace($a,$b) }
+Swap 'for(int x=0;x<32;x++)for(int y=0;y<32;y++){double u=x-dx-px,v=y-dy-py;u-=sh*v;' 'var l=N();var rec=Ase.For(o);for(int x=0;x<32;x++)for(int y=0;y<32;y++){double u=x-dx-px,v=y-dy-py;u-=sh*v;'
+Swap 'p[i,j].A>0)o[x,y]=p[i,j];}}' 'p[i,j].A>0)o[x,y]=l[x,y]=p[i,j];}Ase.Add(rec,Ase.Names[p],l);}'
+Swap 'string keys,params string[] cols){for' 'string keys,params string[] cols){var l=N();var rec=Ase.For(o);for'
+Swap 'if(k>=0)Put(o,x+i,y+j,cols[k]);}}' 'if(k>=0){Put(o,x+i,y+j,cols[k]);Put(l,x+i,y+j,cols[k]);}}Ase.Add(rec,"face",l);}'
+# the faint frames are darkened or turned over afterwards: their layers too
+Swap 'static Color[,] Dim(Color[,] s,double f){' 'static Color[,] Dim(Color[,] s,double f){var d=Dim0(s,f);Ase.Map(s,d,q=>Dim0(q,f));return d;} static Color[,] Turn(Color[,] s){var o=N();for(int x=0;x<32;x++)for(int y=2;y<32;y++)o[x,y]=s[x,33-y];return o;} static Color[,] Dim0(Color[,] s,double f){'
+Swap 'var fa=N();for(int x=0;x<32;x++)for(int y=2;y<32;y++)fa[x,y]=up[x,33-y];' 'var fa=Turn(up);Ase.Map(up,fa,Turn);'
+# names, and frame 1 built from the same pieces
+$one='var F=new List<Color[,]>();F.Add((Color[,])s.Clone());'
+$parts=$t -split [regex]::Escape($one)
+if($parts.Count -ne 4){"frames: $($parts.Count)"}
+$y='var F=new List<Color[,]>();Ase.Name(fl,"front_leg");Ase.Name(bl,"back_leg");Ase.Name(head,"head");Ase.Name(calm,"head");Ase.Name(eyes,"eyes");Ase.Name(shut,"eyes");foreach(var q in new[]{new[]{13,6},new[]{14,6},new[]{15,6}})head[q[0],q[1]]=H("8e6d08");var f0=N();Place(f0,fl,0,0);Place(f0,bl,0,0);Place(f0,head,0,0);Place(f0,eyes,0,0);F.Add(f0);'
+$st='var F=new List<Color[,]>();Ase.Name(eye,"eye");var plain=Pick(s,(x,y,h)=>eye[x,y].A==0);Fill(plain,s,0,0,31,31,"545456");Ase.Name(plain,"body");var f0=N();Place(f0,plain,0,0);Place(f0,eye,0,0);F.Add(f0);'
+$v='var F=new List<Color[,]>();Ase.Name(tail,"tail");Ase.Name(low,"lower_body");Ase.Name(head,"head");Ase.Name(eyes,"eyes");var f0=N();Place(f0,tail,0,0);Place(f0,low,0,0);Place(f0,head,0,0);Place(f0,eyes,0,0);F.Add(f0);'
+$t=$parts[0]+$y+$parts[1]+$st+$parts[2]+$v+$parts[3]
+Swap 'Place(w2,s,0,-1);' 'Place(w2,plain,0,-1);Place(w2,eye,0,-1);'
+Swap 'Place(c,g,1,-1);' 'Ase.Name(g,"eye");Place(c,g,1,-1);'
+Swap 'Place(up,wh,0,0);' 'Ase.Name(wh,"eyes");Place(up,wh,0,0);'
+$i=$t.IndexOf(' public static void Run(')
+$t=$t.Substring(0,$i)+' public static string Save(string images,string o){return "violet "+Ase.Write(o+"/violet_anim.aseprite",Violet(Load(images+"/10.png")),new[]{"tail","lower_body","head","eyes","face"})+"\nstar "+Ase.Write(o+"/star_anim.aseprite",Star(Load(images+"/11.png")),new[]{"body","eye","face"})+"\nyellow "+Ase.Write(o+"/yellow_anim.aseprite",Yellow(Load(images+"/12.png")),new[]{"front_leg","back_leg","head","eyes","face"});}}'
+[IO.File]::WriteAllText("$s\trio2.cs",$t)
+$t=[IO.File]::ReadAllText("$s\anim.cs")
+Swap '  // eyes: where the middle' '  var s0=(Color[,])o.Clone(); // eyes: where the middle'
+Swap '  if(p.rings){' '  var s1=(Color[,])o.Clone();var lay=new Layers();Ase.Add(lay,"body",s0);var eyL=new Color[32,32];for(int x=0;x<32;x++)for(int y=0;y<32;y++)if(s1[x,y].ToArgb()!=s0[x,y].ToArgb())eyL[x,y]=s1[x,y];Ase.Add(lay,"eyes",eyL);Ase.Rec[o]=lay; if(p.rings){'
+Swap 'public static void Run(string img,string outDir){' 'public static string Save(string img,string outDir){'
+$i=$t.IndexOf('  var s=new Bitmap(192,192);')
+$t=$t.Substring(0,$i)+'  var fr=new List<Color[,]>();foreach(var q in F)fr.Add(Draw(q));return "glow "+Ase.Write(outDir+"/glow_anim.aseprite",fr,new[]{"body","eyes"});}}'
+[IO.File]::WriteAllText("$s\anim2.cs",$t)
+Add-Type -Path "$s\ase.cs","$s\trio2.cs","$s\anim2.cs" -ReferencedAssemblies System.Drawing,System.Core
+$i=(Split-Path $s)+'\images'
+[Trio]::Save($i,$p)
+[Anim]::Save("$i\9.png",$p)
+foreach($n in 'violet','star','yellow','glow'){"$n check: "+[Ase]::Check("$p\${n}_anim.aseprite","$p\${n}_sheet.png")}

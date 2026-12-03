@@ -4,6 +4,53 @@ Derived from the sheets in `art/sprites/` and `data/sprite_data.gd`.
 All the monsters count as the house style. **Keewee and Sealeon are the main references:**
 always open both before drawing, plus any other sheet close to the new creature.
 
+## Working with the user (read this first)
+
+- The user usually gives a rough sketch or a picture. **Polish theirs, keep their exact outline**;
+  do not invent a different creature. Inventing one from a description was disliked (Shellter).
+- Order: one idle sprite, the user looks, then the full sheet, the user looks, and it goes in the
+  game only when they greenlight it. Keep replies short and show enlarged pictures.
+- Give Aseprite files so they can fix frames themselves: `art_preview/<name>_anim.aseprite`, 32x32,
+  9 frames in the standard sheet order, one layer per body part, a tag per pose.
+- **Never overwrite a file in `art_preview/` that the user may have edited.** Compare its date with
+  when it was written, and write a new file instead. Their edited sheet is the one that counts.
+- The user exports `<name>_sheet.png` at 192x192. Check it for stray half-pixels, and clean up only
+  the copy in `art/sprites/`.
+- Check sprites on a mid-green background, not white: white eyes have been missed that way.
+- A closed eye must not read as a mouth (Steeli).
+
+### Putting a greenlit monster in the game
+
+1. The sheet to `art/sprites/<id>.png`. The id is its name in lower case.
+2. `data/sprite_data.gd`: copy `puff` (floating baby), `glow` (walking baby) or `shellter` (rookie).
+   Scale is 0.75 for babies, 1.5 for rookies.
+3. `data/monster_data.gd` (stats, attack, special), `data/evolution_data.gd` (its place in a tree),
+   `SPAWNS` in `scripts/ranch/debug_menu.gd`, and the colour table below.
+4. A new baby also changes the counts in `tests/evo_checks.gd`.
+5. Import the project once, so `<id>.png.import` exists, then run the tests.
+
+The user decides main and second stats, evolution conditions and names. Ask for what is missing
+or use placeholders and say so.
+
+### Drawing without Python
+
+There is no Python here; sprites are drawn with PowerShell and C# (System.Drawing). Earlier scripts
+are in `art/sprite_tools/`, as `.txt` so nothing builds or runs them. They are examples: they have
+old paths and write over finished sheets, so copy them to the scratchpad and change the paths first.
+
+- `px`: turns a picture into a 32x32 sprite. `trio`: cuts a sprite into parts and builds the 9 frames.
+- `anim`: the same for a soft-shaped creature (Glow), by bending it. `gif`: an animated preview.
+- `ase`: writes layered Aseprite files and checks them against the sheet.
+
+### State on 2026-12-02
+
+In the game, with stats and attacks that are placeholders: Shellter (from Tidlet), Puff, and Glow, which grows into Loko, Steeli or Maaph. In `art_preview/` those three
+are still called `yellow`, `star` and `violet`. Puff and Glow have no wild place yet.
+Also in: Lizard, Croc, Redhorn, Pibble, Fluff, Egg, Helmer, Teddy, Luna, Meggstic, Sob and Skopt. Lizard, Croc, Redhorn, Fluff and Egg are working names.
+In `art_preview/` Helmer to Meggstic are `guardian`, `striker`, `healer` and `mystic`. None has a wild place.
+`redhorn.png`, `pibble.png`, `fluff.png`, `egg.png`, `helmer.png`, `teddy.png`, `luna.png` and `skopt.png` in `art/sprites/` are their sheets mirrored cell by cell; never flip the user's art unasked.
+A navy Shellter is kept in mind as a possible shiny.
+
 ## Format
 
 - PNG, transparent background, hard edges: no anti-aliasing or partial alpha.
@@ -38,6 +85,24 @@ always open both before drawing, plus any other sheet close to the new creature.
 | Brainy | `#d77bba` `#8f4a7e` `#87989e` `#696a6a` `#cbdbfc` |
 | Shroomie | `#ffffff` `#dcc8a8` `#80593a` `#c19c61` |
 | Lopper | `#f4f6fa` `#dde2ec` `#cdd3e1` `#b9c1d2` `#9badb7` `#222034` |
+| Shellter | `#8a6f30` `#a98c45` `#41242c` `#aa173f` `#84133a` `#c93355` |
+| Puff | `#4884b6` `#69a3cf` `#93c3e2` `#386d9c` `#2c5580` |
+| Glow | `#fbe88c` `#f5c468` `#e09a5c` `#b87070` `#8a5890` `#66459c` `#fffbe0` |
+| Maaph | `#a31cf0` `#7c10c4` `#d24cff` `#18121e`, tail `#2f9458` `#62cc8e` `#b04a44` |
+| Steeli | `#545456` `#38383c` `#74747a` `#c4c8d2` |
+| Loko | `#e2be00` `#c09c00` `#f2d544` `#8e6d08`, mouth `#850000` `#c01414` |
+| Lizard | `#4b692f` `#688c40` `#3a5229` `#8fae58` `#1f2c1c` `#b9bd84` |
+| Croc | `#e5ef86` `#cdd470` `#a9ae55` `#7c7f3a` `#f5fab8` `#252807` |
+| Redhorn | `#a23131` `#c04a42` `#82262f` `#601c2a`, horn `#b83a36` `#c84c3e` `#dc7052` |
+| Pibble | `#8a6f30` `#a98c45` `#c4a25a` `#6a5424` `#48381a`, eyes `#ffffff` `#e4dcc0` |
+| Fluff | `#ffffff` `#f3f0f2` `#dcd7e0` `#bdb7c6`, cheeks `#f6c6ca` |
+| Egg | shell `#f7f1e4` `#ddd2b8` `#a89a78`, green `#aeba8d` `#98a578` `#7e8a5e` `#59633f` |
+| Helmer | `#8c2219` `#6c1411` `#520c0c` `#b03a2c` `#270304`, claws `#c8a88c` |
+| Teddy | `#00a2c6` `#2cbcdc` `#6cd8ec` `#0086aa` `#006688`, ears `#f0b8c0` |
+| Luna | `#a864b6` `#bc7cca` `#8c4a9a` `#683474` `#4c2258`, moon `#f4e6f8` `#e2c4ec` |
+| Meggstic | `#48448e` `#6460b4` `#8a86d8` `#34306c`, face `#fbe88c` `#f5c468`, shell `#f7f1e4` `#e8dec8`, gem `#5fe0d0` |
+| Sob | `#000000` `#0e0e0e` `#1e1e1e` `#2e2e2e` `#ffffff` |
+| Skopt | `#a82468` `#8c1256` `#730044` `#560034` `#38001f`, mane `#7ad84e` `#4fb32f` `#3a9128` `#276b22`, belly `#d2aaff` `#b57bff` `#8a58d4`, lightning `#ffef1a` `#d8c000` |
 | Embereen | `#d20303` `#bc0202` `#a60000` `#df7126` `#fbf236` |
 
 ## Poses and animation

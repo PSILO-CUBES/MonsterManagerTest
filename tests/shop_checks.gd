@@ -11,7 +11,7 @@ func _run() -> void:
 	await process_frame
 	game = root.get_node("Game")
 	game.new_ranch()
-	_check(game.stored_stations() == ["post", "pool", "shrine", "clinic"], "starts with four stations: %s" % [game.stored_stations()])
+	_check(game.owned == ["post", "pool", "shrine", "clinic"] and game.stored_stations().is_empty(), "starts with four stations, all placed: %s" % [game.stations])
 	_check(game.stock["food"] == 5 and game.stock["medicine"] == 2, "starts with supplies")
 	_check(not game.buy_supply("food"), "cannot buy with no credits")
 	_check(game.for_sale("garden") and not game.for_sale("post") and game.for_sale("post2") and not game.for_sale("garden2"), "shop lists new stations and only owned upgrades")

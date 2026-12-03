@@ -4,7 +4,7 @@ extends RefCounted
 ## ranch_data.gd), against a fixed team, so a missed one comes round again next year.
 ##   season, day   when it is held, every year
 ##   team          ids from RanchData.FREE_BATTLE_ENEMIES
-##   strength      how strong they are next to the numbers in monster_data.gd
+##   training      how much of all the training they could have had, 0 to 1
 ##   money         credits paid every time you win
 ##   medal         the medal's name, given the first time you win; none if left out
 ##   rare          the medal is a rare one
@@ -14,26 +14,26 @@ extends RefCounted
 
 const CHALLENGES: Array[Dictionary] = [
 	{"id": "meadow", "name": "Meadow Match", "season": "Spring", "day": 6,
-			"team": ["shroomie"], "strength": 0.3, "money": 100, "medal": "Meadow Medal"},
+			"team": ["shroomie"], "training": 0.0, "money": 100, "medal": "Meadow Medal"},
 	{"id": "gauntlet", "name": "Iron Gauntlet", "season": "Summer", "day": 2, "hard": true,
-			"team": ["gablino", "gablino", "shroomie"], "strength": 1.2, "money": 500,
+			"team": ["gablino", "gablino", "shroomie"], "training": 1.0, "money": 500,
 			"medal": "Iron Medal"},
 	{"id": "brawl", "name": "Brawl Cup", "season": "Summer", "day": 6,
-			"team": ["gablino"], "strength": 0.4, "money": 150, "medal": "Brawl Medal"},
+			"team": ["gablino"], "training": 0.2, "money": 150, "medal": "Brawl Medal"},
 	{"id": "harvest", "name": "Harvest Duel", "season": "Autumn", "day": 6,
-			"team": ["gablino", "shroomie"], "strength": 0.4, "money": 200, "medal": "Harvest Medal"},
+			"team": ["gablino", "shroomie"], "training": 0.2, "money": 200, "medal": "Harvest Medal"},
 	{"id": "title", "name": "Title Match", "season": "Autumn", "day": 8, "title": true,
-			"team": ["gablino", "gablino", "shroomie"], "strength": 0.6, "money": 300},
+			"team": ["gablino", "gablino", "shroomie"], "training": 0.4, "money": 300},
 	{"id": "grand", "name": "Grand Challenge", "season": "Winter", "day": 6, "rare": true,
-			"team": ["gablino", "gablino", "shroomie"], "strength": 0.7, "money": 1000,
+			"team": ["gablino", "gablino", "shroomie"], "training": 0.6, "money": 1000,
 			"medal": "Rare Medal"},
 ]
 
 ## Medals you need to enter the title match, by your rank now. At the last rank
 ## there is nothing more to win.
 const TITLE_MEDALS: Array[int] = [3, 5]
-## Each rank makes the title match this much stronger.
-const TITLE_STRENGTH_PER_RANK := 0.3
+## Each rank makes the title match this much better trained.
+const TITLE_TRAINING_PER_RANK := 0.3
 
 
 ## The challenges held on a day, counted from 1.
@@ -56,9 +56,9 @@ static func in_season(season: String) -> Array[Dictionary]:
 	return held
 
 
-static func strength_of(challenge: Dictionary, rank: int) -> float:
-	var extra := TITLE_STRENGTH_PER_RANK * rank if challenge.get("title", false) else 0.0
-	return challenge["strength"] + extra
+static func training_of(challenge: Dictionary, rank: int) -> float:
+	var extra := TITLE_TRAINING_PER_RANK * rank if challenge.get("title", false) else 0.0
+	return minf(1.0, challenge["training"] + extra)
 
 
 ## Why you cannot enter it now, or "" if you can.

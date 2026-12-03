@@ -1,0 +1,6 @@
+Add-Type -AssemblyName System.Drawing
+Add-Type -TypeDefinition ([IO.File]::ReadAllText("$PSScriptRoot\px.cs")) -ReferencedAssemblies System.Drawing
+$i=(Split-Path $PSScriptRoot)+'\images'
+[Px]::Go("$i\6.png",$true,28,'ydkwrR','e2be00,b89a00,000000,ffffff,b80000,850000')
+[Px]::Go("$i\7.png",$false,30,'gGwk','535353,474747,ffffff,000000')
+[Px]::Go("$i\8.png",$true,28,'pmuvkwgrbt','a000ff,d800ff,7a00c8,8a20a0,101010,ffffff,2a8a50,8a4030,5060a0,203038')
