@@ -1,7 +1,7 @@
 class_name ShopCard
 extends StationButton
 ## Something for sale: a station drawn as it is in the build tray, food or medicine,
-## a module or hunting gear, with its price underneath.
+## a module, hunting gear or a ranch upgrade, with its price underneath.
 
 const SIZE := Vector2(154.0, 132.0)
 
@@ -11,17 +11,21 @@ var kind := ""
 var module := ""
 ## An id in HuntData.GEAR when it is one.
 var gear := ""
+## An id in RanchData.UPGRADES when it is one.
+var upgrade := ""
 var price := 0
 
 
-func _init(id: String, cost: int, supply := "", module_id := "", gear_id := "") -> void:
+func _init(id: String, cost: int, supply := "", module_id := "", gear_id := "",
+		upgrade_id := "") -> void:
 	super(id)
 	kind = supply
 	module = module_id
 	gear = gear_id
+	upgrade = upgrade_id
 	price = cost
 	custom_minimum_size = SIZE
-	disabled = Game.money < price
+	disabled = Game.money < price or Game.upgrades.has(upgrade)
 
 
 func _draw() -> void:
@@ -45,4 +49,10 @@ func _draw() -> void:
 		GearIcon.paint(self, gear, Vector2(36.0, 66.0), 2, Vector2(0.0, 5.0))
 		for i in item["effect"].size():
 			RanchArt.text(self, item["effect"][i], Vector2(102.0, 65.0 + i * 20.0), RanchArt.SMALL, RanchArt.ACCENT)
-	RanchArt.text(self, "%d credits" % price, Vector2(middle, 116.0 if module == "" else 111.0), RanchArt.SMALL, RanchArt.INK)
+	if upgrade != "":
+		var item: Dictionary = RanchData.UPGRADES[upgrade]
+		RanchArt.text(self, item["name"], Vector2(middle, 30.0), RanchArt.SMALL, RanchArt.INK)
+		for i in item["effect"].size():
+			RanchArt.text(self, item["effect"][i], Vector2(middle, 65.0 + i * 20.0), RanchArt.SMALL, RanchArt.ACCENT)
+	var cost := "Owned" if Game.upgrades.has(upgrade) else "%d credits" % price
+	RanchArt.text(self, cost, Vector2(middle, 116.0 if module == "" else 111.0), RanchArt.SMALL, RanchArt.INK)

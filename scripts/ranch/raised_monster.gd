@@ -190,17 +190,18 @@ func grow_up() -> String:
 
 ## The name of the form it has now.
 func _form_name() -> String:
-	if sprite == root:
-		return EvolutionData.TREES[root]["name"]
-	for branch: Dictionary in EvolutionData.TREES[root]["into"]:
-		if branch["sprite"] == sprite:
-			return branch["name"]
+	if EvolutionData.grows(sprite):
+		return EvolutionData.tree_of(sprite)["name"]
+	for entry: Dictionary in EvolutionData.all_trees().values():
+		for branch: Dictionary in entry["into"]:
+			if branch["sprite"] == sprite:
+				return branch["name"]
 	return nickname
 
 
-## Baby into one of the forms of its tree. What it has trained is kept.
+## Into one of the forms of the tree of what it is now. What it has trained is kept.
 func _evolve() -> String:
-	var branch := EvolutionData.pick(root, self)
+	var branch := EvolutionData.pick(sprite, self)
 	if branch.is_empty():
 		return ""
 	var share := hp_ratio()
@@ -210,9 +211,12 @@ func _evolve() -> String:
 	for stat: String in stats:
 		gained[stat] = stats[stat] - untrained[stat]
 	var was_named_so := nickname == _form_name()
+	# A dyed baby into a dyed form keeps its own colour, as Slimie does into Chubby.
+	var keeps_dye := SpriteData.is_dyed(sprite) and SpriteData.is_dyed(branch["sprite"])
 	sprite = branch["sprite"]
 	species_id = branch["sprite"]
-	tint = MonsterData.MONSTERS[species_id]["color"]
+	if not keeps_dye:
+		tint = MonsterData.MONSTERS[species_id]["color"]
 	if was_named_so:
 		nickname = branch["name"]
 	stage = RanchData.STAGES[RanchData.STAGES.find(stage) + 1]

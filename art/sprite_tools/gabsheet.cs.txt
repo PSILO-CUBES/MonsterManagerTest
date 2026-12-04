@@ -1,0 +1,45 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// Gablino's brute, nine frames in the standard order. Face colours: h black, i white, k tusk, skin #6abe30.
+public class GabSheet {
+ static Color H=Color.FromArgb(255,0,0,0), I=Color.FromArgb(255,255,255,255), K=Color.FromArgb(255,0xe8,0xe4,0xd0),
+  Skin=Color.FromArgb(255,0x6a,0xbe,0x30), Brow=Color.FromArgb(255,0x36,0x66,0x2a), Steam=Color.FromArgb(255,0xc8,0xc8,0xc8), Tongue=Color.FromArgb(255,0xc8,0x50,0x6e);
+ static string[] Upper={"helmet","head","face","body","shoulder","arm_left","arm_right"};
+ static void ClearEyes(Frame f,int dy){f.Clear("face",24,15+dy,41,19+dy);}
+ static void Puff(Frame f,int x,int y){f.Draw("face",x,y,Steam,".##.","####",".##.");}
+ public static List<Frame> Build(Frame b){
+  // plain skin behind the face, so changing the face leaves no hole
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++)if(Frame.On(b.L["face"][x,y])&&!Frame.On(b.L["head"][x,y]))b.Put("head",x,y,Skin);
+  var fr=new List<Frame>();
+  // walk: heavy stomp, one leg lifts under the tunic while the body dips; the thin arm swings; the club drags
+  var w1=b.Copy();
+  var w2=b.Copy();w2.Squash(Upper,37,1);w2.Shift("leg_left",0,-2);w2.Shift("foot_left",0,-2);w2.Shift("arm_left",-1,0);
+  var w3=b.Copy();w3.Squash(Upper,37,-1);
+  var w4=b.Copy();w4.Squash(Upper,37,1);w4.Shift("leg_right",0,-2);w4.Shift("foot_right",0,-2);w4.Shift("arm_left",1,0);
+  fr.Add(w1);fr.Add(w2);fr.Add(w3);fr.Add(w4);
+  // happy: dopey grin, eyes shut in arcs, corners of the mouth up
+  var h=b.Copy();h.Squash(Upper,37,-1);ClearEyes(h,-1);
+  h.Draw("face",26,15,H,".###.","#...#");h.Draw("face",35,15,H,".###.","#...#");
+  h.Clear("face",25,19,25,19);h.Clear("face",40,19,40,19);h.Put("face",24,18,H);h.Put("face",41,18,H);fr.Add(h);
+  // sleep: slumped, eyes shut in lines, drool
+  var s=b.Copy();s.Squash(Upper,37,2);ClearEyes(s,2);
+  s.Draw("face",26,19,H,"#####");s.Draw("face",35,19,H,"#####");s.Draw("face",36,23,I,"#","#");fr.Add(s);
+  // attack: club and arm yanked up, angry brows, mouth roaring open
+  var a=b.Copy();a.Shift("club",0,-3);a.Shift("arm_right",0,-3);a.Shift("arm_left",0,-2);ClearEyes(a,0);
+  a.Draw("face",26,15,H,"###..","..###");a.Draw("face",35,15,H,"..###","###..");
+  a.Draw("face",27,17,H,"###");a.Put("face",30,17,I);a.Draw("face",36,17,H,"###");a.Put("face",35,17,I);
+  for(int y=21;y<=23;y++)for(int x=25;x<=40;x++)a.Put("face",x,y,H);
+  a.Put("face",28,21,K);a.Put("face",28,22,K);a.Put("face",39,21,K);a.Put("face",39,22,K);fr.Add(a);
+  // cast: worked up into a rage, eyes bulging, steam out of the helmet
+  var c=b.Copy();c.Shift("arm_right",0,-2);c.Shift("arm_left",0,-2);ClearEyes(c,0);
+  c.Draw("face",26,16,I,"####","####","####");c.Draw("face",35,16,I,"####","####","####");c.Put("face",27,17,H);c.Put("face",28,17,H);c.Put("face",36,17,H);c.Put("face",37,17,H);
+  Puff(c,17,7);Puff(c,13,3);Puff(c,40,7);Puff(c,43,3);fr.Add(c);
+  // faint: collapsed, X eyes, tongue out, helmet knocked crooked
+  var t=b.Copy();t.Squash(Upper,37,4);t.Shift("helmet",3,1);ClearEyes(t,4);
+  t.Draw("face",26,19,H,"#.#",".#.","#.#");t.Draw("face",36,19,H,"#.#",".#.","#.#");
+  t.Draw("face",31,25,Tongue,"###",".#.");fr.Add(t);
+  var base0=b.Flat();foreach(var f in fr)Fill(f,base0);
+  return fr;}
+ // close one-pixel gaps that moving parts open inside the figure, with the colour beside them
+ static void Fill(Frame f,Color[,] base0){var o=f.Flat();for(int y=1;y<47;y++)for(int x=1;x<47;x++){if(Frame.On(o[x,y])||!Frame.On(base0[x,y]))continue;
+   if(Frame.On(o[x-1,y])&&Frame.On(o[x+1,y]))f.Put("body",x,y,o[x-1,y]);else if(Frame.On(o[x,y-1])&&Frame.On(o[x,y+1]))f.Put("body",x,y,o[x,y-1]);}}
+}

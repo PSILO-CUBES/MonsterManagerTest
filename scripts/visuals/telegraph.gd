@@ -16,7 +16,7 @@ func _draw() -> void:
 	var winding := monster.state == Monster.State.WINDUP
 	var striking: bool = monster.state == Monster.State.STRIKE and not monster.attack.get("lunge", false) \
 			and not monster.attack.has("shot")
-	if not winding and not striking:
+	if (not winding and not striking) or monster.attack.has("haste") or monster.attack.has("buff") or monster.attack.has("back") 			or monster.attack.has("mine"):
 		return
 	var enemy := monster.team == Monster.ENEMY_TEAM
 	var color := ENEMY_COLOR if enemy else ALLY_COLOR

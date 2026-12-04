@@ -39,6 +39,8 @@ var rank := 0
 ## Stations you have bought (placed or in storage), and the food and medicine left.
 var owned: Array[String] = []
 var stock := {}
+## Ranch upgrades you have bought, keys of RanchData.UPGRADES. They work at once.
+var upgrades: Array[String] = []
 ## Modules you have bought, and the one in each socket ("" for an empty one).
 var modules: Array[String] = []
 var sockets: Array[String] = []
@@ -101,6 +103,7 @@ func new_ranch() -> void:
 	owned.assign(RanchData.START_STATIONS.keys())
 	stock = RanchData.START_STOCK.duplicate()
 	modules.clear()
+	upgrades.clear()
 	gear.assign(HuntData.START_BELT.values())
 	belt = HuntData.START_BELT.duplicate()
 	sleep_bait = 0
@@ -370,6 +373,18 @@ func use_supply(kind: String) -> bool:
 	if stock[kind] <= 0:
 		return false
 	stock[kind] -= 1
+	layout_changed.emit()
+	return true
+
+
+## Buys a ranch upgrade.
+func buy_upgrade(id: String) -> bool:
+	var price: int = RanchData.UPGRADES[id]["price"]
+	if upgrades.has(id) or money < price:
+		return false
+	money -= price
+	upgrades.append(id)
+	print("[Shop] bought %s, %d credits left" % [id, money])
 	layout_changed.emit()
 	return true
 

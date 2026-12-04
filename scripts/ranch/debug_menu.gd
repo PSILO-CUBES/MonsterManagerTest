@@ -30,7 +30,7 @@ const SPAWNS: Array[Dictionary] = [
 			"species": "shroomie", "stage": "rookie"},
 	{"name": "Chubby", "sprite": "chubby", "color": Color("696a6a"),
 			"species": "chubby", "stage": "rookie"},
-	{"name": "Brainy", "sprite": "brainy", "color": Color("d77bba"),
+	{"name": "Braindy", "sprite": "brainy", "color": Color("d77bba"),
 			"species": "brainy", "stage": "rookie"},
 	{"name": "Tidlet", "sprite": "tidlet", "color": Color("44609a"),
 			"species": "tidlet", "stage": "baby"},
@@ -72,6 +72,15 @@ const SPAWNS: Array[Dictionary] = [
 			"species": "sob", "stage": "rookie"},
 	{"name": "Skopt", "sprite": "skopt", "color": Color("730044"),
 			"species": "skopt", "stage": "rookie"},
+	# Challengers.
+	{"name": "Mourner", "sprite": "mourner", "color": Color("1e1e1e"),
+			"species": "mourner", "stage": "challenger"},
+	{"name": "Snoobb", "sprite": "snoobb", "color": Color("696a6a"),
+			"species": "snoobb", "stage": "challenger"},
+	{"name": "Crasher", "sprite": "crasher", "color": Color("6abe30"),
+			"species": "crasher", "stage": "challenger"},
+	{"name": "Abomination", "sprite": "abomination", "color": Color("8a1155"),
+			"species": "abomination", "stage": "challenger"},
 ]
 
 var buttons := GridContainer.new()

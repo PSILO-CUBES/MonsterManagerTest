@@ -1,0 +1,18 @@
+param([string]$sheet,[int]$cell,[string]$steps,[int]$delay,[string]$out,[int]$size=384)
+# frames of a 3x3 sheet into a looping gif on mid green; delay in hundredths of a second
+Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName PresentationCore,WindowsBase
+$src=[Drawing.Bitmap]::FromFile($sheet)
+$enc=New-Object Windows.Media.Imaging.GifBitmapEncoder
+foreach($n in ($steps.Split(',') | % {[int]$_})){
+ $f=New-Object Drawing.Bitmap -ArgumentList $size,$size; $g=[Drawing.Graphics]::FromImage($f); $g.Clear([Drawing.ColorTranslator]::FromHtml('#4f8a3c'))
+ $g.InterpolationMode='NearestNeighbor'; $g.PixelOffsetMode='Half'
+ $g.DrawImage($src,(New-Object Drawing.Rectangle -ArgumentList 0,0,$size,$size),(($n%3)*$cell),([math]::Floor($n/3)*$cell),$cell,$cell,[Drawing.GraphicsUnit]::Pixel)
+ $g.Dispose(); $ms=New-Object IO.MemoryStream; $f.Save($ms,[Drawing.Imaging.ImageFormat]::Png); $ms.Position=0
+ $enc.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($ms,'None','OnLoad')) }
+$ms=New-Object IO.MemoryStream; $enc.Save($ms); $list=New-Object Collections.Generic.List[byte]; $list.AddRange([byte[]]$ms.ToArray())
+for($i=0;$i -lt $list.Count-8;$i++){ if($list[$i] -eq 0x21 -and $list[$i+1] -eq 0xF9 -and $list[$i+2] -eq 4 -and $list[$i+7] -eq 0){$list[$i+4]=[byte]$delay;$list[$i+5]=0} }
+$at=13; if($list[10] -band 0x80){$at+=3*[math]::Pow(2,($list[10] -band 7)+1)}
+$loop=[byte[]](0x21,0xFF,0x0B)+[Text.Encoding]::ASCII.GetBytes('NETSCAPE2.0')+[byte[]](3,1,0,0,0)
+$list.InsertRange([int]$at,[byte[]]$loop)
+[IO.File]::WriteAllBytes($out,$list.ToArray())

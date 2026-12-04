@@ -1,0 +1,66 @@
+param([string]$out,[string]$preview)
+Add-Type -AssemblyName System.Drawing
+$rows=@(
+'................................',
+'................................',
+'................................',
+'................................',
+'................................',
+'................pLLPPPp.........',
+'...............pLLPPPPPp........',
+'..............pPPPPPPPPPp.......',
+'.............ppLppLppLpppp......',
+'.......gggg...gGGGGGGGGGGg......',
+'.....gGGGGGgg.gGgggGGgggGGg.....',
+'....gGGGGGGGGggGkkwGGkkwGGg.....',
+'...gGGGGGGGGGgGGddGGGGddGGGg....',
+'...gGGGGGGGGGgGkkkkkkkkkkGGg....',
+'...gGGGGGGGGGGgtGGGGGGGGtGg.....',
+'..dgGGGGGGGGGGGggGGGGGGGGGg.....',
+'.ddgGGGGGGGGGGGGGgggggggggGGg...',
+'.ddggGGGGGGGBBBBBBBBBBBGGGGGg...',
+'.dddgGGGGGBBBbBBBBBbBBBBgGGGGg..',
+'.dddggGGGBBBBBBBBBBBBBBBgGGGGg..',
+'.ddd.ggGBBBBbBBBBBBbBBBBBgGGGg..',
+'.ddd.dgBBBBBBBBBBBBBBBBBgGGGg...',
+'.ddd..bBBBbBBBBBBBbBBBBBgGGGg...',
+'ddgd..bBBBBBBBBBBBBBBBBbgGGGg...',
+'dggd..bbBBBBBBBBBBBBBBbb.gGGGg..',
+'dddd...bBb.bBBb.bBBb.bb.gGGGGg..',
+'........gGg....gGg.....gGgGgGg..',
+'........gGg....gGg.....gGGGGGg..',
+'........dGg....dGg.....dgGGGgd..',
+'........dgd....dgd......ddddd...',
+'.......nnnnn..nnnnnn............',
+'......nnnnnn..nnnnnnn...........'
+)
+$pal=New-Object 'System.Collections.Generic.Dictionary[string,string]'
+foreach($kv in 'G=6abe30','g=4f9a2a','d=36662a','B=663931','b=4a2622','n=222034','P=696a6a','p=4b4c4e','L=847e87','k=000000','w=ffffff','t=e8e4d0','o=8f974a','W=9a6a40','V=7a4e2c','U=573420','N=847e87'){$q=$kv.Split('=');$pal[$q[0]]=$q[1]}
+$i=0; foreach($r in $rows){ if($r.Length -ne 32){"row $i is $($r.Length)"}; $i++ }
+# room behind him for the club
+$grid=New-Object 'char[,]' 32,32
+for($y=0;$y -lt 32;$y++){ if($rows[$y].Substring(30) -ne '..'){"row $y has no room"}; $r='..'+$rows[$y].Substring(0,30); for($x=0;$x -lt 32;$x++){$grid[$x,$y]=$r[$x]} }
+function Behind($x,$y,$c){ if($x -ge 0 -and $x -lt 32 -and $y -ge 0 -and $y -lt 32 -and $grid[$x,$y] -eq '.'){$script:grid[$x,$y]=$c} }
+# handle: from the near fist back along the ground, behind the legs
+for($x=10;$x -le 26;$x++){ if($x -le 20){Behind $x 29 'V'; Behind $x 30 'U'} else {Behind $x 28 'V'; Behind $x 29 'U'} }
+# big club head lying on the ground behind him
+# a tapered log: thick end on the ground at the back, thinning toward the handle
+$club=New-Object 'bool[,]' 32,32
+for($t=0;$t -le 40;$t++){$f=$t/40.0; $cx=4.5+$f*8.0; $cy=27.0+$f*2.4; $r=4.0-$f*2.7
+  for($y=0;$y -lt 32;$y++){for($x=0;$x -lt 32;$x++){$dx=$x+.5-$cx;$dy=$y+.5-$cy; if($dx*$dx+$dy*$dy -le $r*$r){$club[$x,$y]=$true}}}}
+for($y=0;$y -lt 32;$y++){for($x=0;$x -lt 32;$x++){ if(-not $club[$x,$y]){continue}
+  $up=($y -gt 0) -and $club[$x,($y-1)]; $up2=($y -gt 1) -and $club[$x,($y-2)]; $dn=($y -lt 31) -and $club[$x,($y+1)]
+  $c='V'; if(-not $up -or -not $up2){$c='W'}; if(-not $dn){$c='U'}
+  # in front of the far arm, behind the body and legs
+  $here=[string]$grid[$x,$y]; if($x -le 7 -and 'dg'.Contains($here)){$grid[$x,$y]=$c} else {Behind $x $y $c} }}
+foreach($n in @(@(3,24),@(7,23),@(2,28),@(6,27),@(9,26),@(5,30))){ $x=$n[0];$y=$n[1];$y1=$y+1; $here=[string]$grid[$x,$y]; $below=[string]$grid[$x,$y1]; if('WVU'.Contains($here)){$grid[$x,$y]='N'; if('WVU'.Contains($below)){$grid[$x,$y1]='U'}} }
+$rows=@(); for($y=0;$y -lt 32;$y++){$r='';for($x=0;$x -lt 32;$x++){$r+=$grid[$x,$y]}; $rows+=$r}
+$rows | Set-Content ($out+'.txt')
+$bmp=New-Object Drawing.Bitmap(64,64)
+for($y=0;$y -lt 32;$y++){for($x=0;$x -lt 32;$x++){$ch=[string]$rows[$y][$x]; if($ch -eq '.'){continue}; $c=[Drawing.ColorTranslator]::FromHtml('#'+$pal[$ch]); for($a=0;$a -lt 2;$a++){for($b=0;$b -lt 2;$b++){$bmp.SetPixel($x*2+$a,$y*2+$b,$c)}}}}
+$bmp.Save($out)
+$gab=New-Object Drawing.Bitmap 'C:\Users\lSpir\Documents\Godot\BetaGames\MonsterManagerTest\art\sprites\gablino.png'
+$S=5; $pv=New-Object Drawing.Bitmap((64*$S*2+60),(64*$S+40)); $g=[Drawing.Graphics]::FromImage($pv); $g.Clear([Drawing.ColorTranslator]::FromHtml('#4f8a3c')); $g.InterpolationMode='NearestNeighbor'; $g.PixelOffsetMode='Half'
+$g.DrawImage($gab,(New-Object Drawing.Rectangle(20,20,(64*$S),(64*$S))),(New-Object Drawing.Rectangle(0,0,64,64)),'Pixel')
+$g.DrawImage($bmp,(New-Object Drawing.Rectangle((40+64*$S),20,(64*$S),(64*$S))),(New-Object Drawing.Rectangle(0,0,64,64)),'Pixel')
+$pv.Save($preview)

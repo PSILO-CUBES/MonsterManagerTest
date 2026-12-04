@@ -22,7 +22,7 @@ func _run() -> void:
 	_check(not menu.visible, "closed to begin with")
 	await _key(KEY_M)
 	_check(menu.visible and not ranch.hud.visible, "M opens it, over the ranch")
-	_check(menu.ids.slice(0, 10) == ["zygot", "tidlet", "slimie", "puff", "glow", "lizard", "redhorn", "pibble", "fluff", "egg"] and menu.ids.size() == 30 and menu.selected == 0, "opens on the baby you have")
+	_check(menu.ids.slice(0, 10) == ["zygot", "tidlet", "slimie", "puff", "glow", "lizard", "redhorn", "pibble", "fluff", "egg"] and menu.ids.size() == 34 and menu.selected == 0, "opens on the baby you have")
 	_check(menu.tree()["into"].size() == 4, "four evolutions")
 	await _shot("1_hidden")
 	await _key(KEY_M)
@@ -77,29 +77,45 @@ func _run() -> void:
 	_check(menu.selected == 3, "clicking a baby in the strip picks it")
 	await _hold(KEY_D, 3)
 	_check(menu.selected == 4, "D moves along it")
-	menu.select(29)
+	menu.select(33)
 	await _hold(KEY_D, 3)
 	_check(menu.selected == 0, "and round to the start")
 	await _hold(KEY_A, 3)
-	_check(menu.selected == 29, "A moves back")
+	_check(menu.selected == 33, "A moves back")
+	menu.select(menu.ids.find("sob"))
+	_check(menu.tree()["into"].size() == 2, "a rookie with a tree still shows its babies")
+	menu.select(menu.ids.find("mourner"))
+	_check(menu.tree()["name"] == "Mourner" and menu.tree()["into"][0]["sprite"] == "sob", "a challenger shows its rookie")
+	await _shot("3_challenger")
+	for pair in [["sob", "mourner"], ["chubby", "snoobb"], ["gablino", "crasher"], ["skopt", "abomination"]]:
+		var rookie := RaisedMonster.create_grown({"name": pair[0].capitalize(), "sprite": pair[0],
+				"species": pair[0], "stage": "rookie", "color": Color.GRAY})
+		rookie.lived = rookie.stage_since + RanchData.STAGE_DAYS["rookie"] * RanchData.DAY_SECONDS
+		rookie.grow_up()
+		_check(rookie.sprite == pair[1] and rookie.stage == "challenger", "%s grows into %s" % pair)
+		rookie.lived = rookie.stage_since + RanchData.STAGE_DAYS["challenger"] * RanchData.DAY_SECONDS
+		rookie.grow_up()
+		_check(rookie.sprite == rookie.root and rookie.stage == "baby", "and %s is then reincarnated" % pair[1])
 	menu.select(0)
-	var from: Vector2 = root.get_final_transform() * menu._window.get_global_rect().get_center()
+	# Dragged by distances on the screen, whatever size the window is.
+	var to_window: Transform2D = root.get_final_transform()
+	var middle: Vector2 = menu._window.get_global_rect().get_center()
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT
 	press.pressed = true
-	press.position = from
+	press.position = to_window * middle
 	Input.parse_input_event(press)
 	await process_frame
 	for i in 5:
 		var drag := InputEventMouseMotion.new()
 		drag.button_mask = MOUSE_BUTTON_MASK_LEFT
-		drag.position = from + Vector2(-40.0 * (i + 1), 0.0)
-		drag.relative = Vector2(-40.0, 0.0)
+		drag.position = to_window * (middle + Vector2(-40.0 * (i + 1), 0.0))
+		drag.relative = to_window.basis_xform(Vector2(-40.0, 0.0))
 		Input.parse_input_event(drag)
 		await process_frame
 	var let_go := press.duplicate()
 	let_go.pressed = false
-	let_go.position = from + Vector2(-200.0, 0.0)
+	let_go.position = to_window * (middle + Vector2(-200.0, 0.0))
 	Input.parse_input_event(let_go)
 	await process_frame
 	var released_at: float = menu._strip.position.x
@@ -130,7 +146,7 @@ func _run() -> void:
 	game.evolution_seen.assign(seen_before)
 	menu.show_all(true)
 	menu.data = {"zygot": {"name": "Zygot", "into": [{"sprite": "embereen", "name": "Embereen", "how": ""}, {"sprite": "keewee", "name": "Keewee", "how": ""}, {"sprite": "chubby", "name": "Chubby", "how": ""}]},
-		"slimie": {"name": "Slimie", "into": [{"sprite": "gablino", "name": "Gablino", "how": ""}, {"sprite": "chubby", "name": "Chubby", "how": ""}, {"sprite": "brainy", "name": "Brainy", "how": ""}]},
+		"slimie": {"name": "Slimie", "into": [{"sprite": "gablino", "name": "Gablino", "how": ""}, {"sprite": "chubby", "name": "Chubby", "how": ""}, {"sprite": "brainy", "name": "Braindy", "how": ""}]},
 		"embereen": {"name": "Embereen", "into": [{"sprite": "sealeon", "name": "Sealeon", "how": ""}]},
 		"chubby": {"name": "Chubby", "into": [{"sprite": "shroomie", "name": "Shroomie", "how": ""}]}}
 	menu.show_all(true)

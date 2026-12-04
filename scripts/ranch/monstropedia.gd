@@ -1,7 +1,7 @@
 class_name Monstropedia
 extends MenuScreen
 ## The Monstropedia: one monster at a time (on the left, a line to each monster it
-## can become, or for a rookie to each baby it grows from, and beside each a box with
+## can become, or for a grown one to each monster it grows from, and beside each a box with
 ## its name and how to get there), picked from a strip below that is swung by dragging
 ## it, or every tree on one page.
 ## What you have not found out yet is a black shape and "???". The trees are in
@@ -53,11 +53,11 @@ const ARROW_WIDTH := 4.0
 const ZOOMS: Array[float] = [1.0, 1.25, 1.5, 2.0, 2.5, 3.0]
 const GRID_STEP := 32.0
 
-## The monsters in the strip, by sheet (the babies, then the rookies), and which one
-## is on screen.
+## The monsters in the strip, by sheet (the babies, then the rookies, then the
+## challengers), and which one is on screen.
 var ids: Array[String] = []
 ## The trees: what each monster can become (evolution_data.gd). Replaced in tests.
-var data: Dictionary = EvolutionData.TREES
+var data: Dictionary = EvolutionData.all_trees()
 var selected := 0
 var left_button := Button.new()
 var right_button := Button.new()
@@ -122,10 +122,11 @@ func _ready() -> void:
 	_window.add_child(_strip)
 
 	var babies := _babies()
-	ids.assign(babies + _rookies())
+	var rookies := _grown_from(babies)
+	ids.assign(babies + rookies + _grown_from(rookies))
 	var x := 0.0
 	for i in ids.size():
-		if i == babies.size():
+		if i == babies.size() or i == babies.size() + rookies.size():
 			var divider := ColorRect.new()
 			divider.color = RanchArt.GOLD
 			divider.position = Vector2(x + (STAGE_GAP - PICK_GAP) / 2.0 - 2.0, 8.0)
@@ -140,7 +141,9 @@ func _ready() -> void:
 		pick.pressed.connect(func() -> void:
 			if not _swung:
 				select(i))
-		pick.add_child(_picture(ids[i], Vector2(PICK.x / 2.0, PICK.y - 10.0), Color.WHITE, 0.8))
+		# A bigger sheet is shrunk more, to stay inside its button.
+		var fit := 0.8 * minf(1.0, 64.0 / SpriteData.SHEETS[ids[i]]["cell"])
+		pick.add_child(_picture(ids[i], Vector2(PICK.x / 2.0, PICK.y - 10.0), Color.WHITE, fit))
 		_strip.add_child(pick)
 		_picks.append(pick)
 		x += PICK.x + PICK_GAP
@@ -299,20 +302,20 @@ func _show() -> void:
 	_tree.queue_redraw()
 
 
-## The tree on screen. A rookie has none of its own yet: its is turned round, with a
-## branch for each baby that grows into it.
+## The tree on screen. A baby's is its own. A grown monster's is turned round, with a
+## branch for each monster that grows into it.
 func tree() -> Dictionary:
 	var sprite := ids[selected]
-	if data.has(sprite):
+	if sprite in _babies():
 		return data[sprite]
 	var into := []
 	var title := ""
-	for baby: String in data:
-		for branch: Dictionary in data[baby]["into"]:
+	for from: String in data:
+		for branch: Dictionary in data[from]["into"]:
 			if branch["sprite"] == sprite:
 				title = branch["name"]
 				var back := branch.duplicate()
-				back.merge({"sprite": baby, "name": data[baby]["name"], "from": baby, "to": sprite}, true)
+				back.merge({"sprite": from, "name": data[from]["name"], "from": from, "to": sprite}, true)
 				into.append(back)
 	return {"name": title, "into": into}
 
@@ -462,22 +465,83 @@ func _order_rows(order: Array[String], parents: Dictionary) -> Array[Array]:
 		while rows.size() <= depth[sprite]:
 			rows.append([])
 		rows[depth[sprite]].append(sprite)
+	# Scoring each try with _tangle takes seconds. A move only changes how far arrows
+	# run, and which of the monsters it passes have theirs crossing.
 	var best := _tangle(rows)
 	var better := true
 	while better:
 		better = false
-		for row in rows:
+		for h in rows.size():
+			var row: Array = rows[h]
+			var across := _across(rows)
+			var crossings := _crossings(rows, h, across)
+			# The arrows that end in this row: where in it, and how far across the other end is.
+			var ends: Array[Array] = []
+			for arrow: Array in _arrows:
+				for end in 2:
+					if row.has(arrow[end]):
+						ends.append([arrow[end], across[arrow[1 - end]]])
+			var run := _run_in(row, ends)
 			for from in row.size():
 				for to in row.size():
 					var before: Array = row.duplicate()
-					row.insert(to, row.pop_at(from))
-					var score := _tangle(rows)
+					var moved: String = row.pop_at(from)
+					row.insert(to, moved)
+					var new_run := _run_in(row, ends)
+					var score := best + new_run - run
+					for i in range(mini(from, to), maxi(from, to) + 1):
+						var passed: String = before[i]
+						if passed != moved:
+							var change: int = crossings[moved].get(passed, 0) - crossings[passed].get(moved, 0)
+							score += change if to < from else -change
 					if score < best - 0.001:
 						best = score
+						run = new_run
 						better = true
 					else:
 						row.assign(before)
 	return rows
+
+
+## How far across the page each monster is with the rows in this order, 0 to 1.
+func _across(rows: Array[Array]) -> Dictionary:
+	var across := {}
+	for row in rows:
+		for i in row.size():
+			across[row[i]] = (i + 0.5) / row.size()
+	return across
+
+
+## For two monsters of a row, how many pairs of their arrows cross with the first on
+## the left.
+func _crossings(rows: Array[Array], h: int, across: Dictionary) -> Dictionary:
+	var height := {}
+	for row in rows.size():
+		for sprite: String in rows[row]:
+			height[sprite] = row
+	var crossings := {}
+	for sprite: String in rows[h]:
+		crossings[sprite] = {}
+	for end in 2:
+		for a: Array in _arrows:
+			if height[a[end]] != h:
+				continue
+			for b: Array in _arrows:
+				if b[end] != a[end] and height[b[end]] == h and height[b[1 - end]] == height[a[1 - end]] 						and across[a[1 - end]] > across[b[1 - end]]:
+					crossings[a[end]][b[end]] = crossings[a[end]].get(b[end], 0) + 1
+	return crossings
+
+
+## The sideways part of _tangle for the arrows that end in one row.
+func _run_in(row: Array, ends: Array[Array]) -> float:
+	var at := {}
+	for i in row.size():
+		at[row[i]] = (i + 0.5) / row.size()
+	var total := 0.0
+	for end in ends:
+		var run: float = at[end[0]] - end[1]
+		total += run * run
+	return total
 
 
 ## How hard to follow the arrows are with the rows in this order: mostly how many
@@ -517,7 +581,7 @@ func seen(branch: Dictionary) -> bool:
 func hinted(branch: Dictionary) -> bool:
 	var root: String = branch.get("from", ids[selected])
 	return Game.reveal_evolutions or Game.evolution_hinted.has(branch.get("to", branch["sprite"])) or Game.monsters.any(
-			func(m: RaisedMonster) -> bool: return m.hatched and m.root == root)
+			func(m: RaisedMonster) -> bool: return m.hatched and (m.root == root or m.sprite == root))
 
 
 ## The exact way there is yours once you have been that monster, by that way.
@@ -698,7 +762,7 @@ func _draw_graph(page: Control) -> void:
 				color.a = FADED
 			elif _traced != "" and not is_found:
 				color = ARROW_TRACED
-			var start: Vector2 = _nodes[arrow[0]] - Vector2(0.0, (10.0 if data.has(arrow[0]) else 40.0) * _graph_shrink)
+			var start: Vector2 = _nodes[arrow[0]] - Vector2(0.0, (10.0 if arrow[0] in _babies() else 40.0) * _graph_shrink)
 			var end: Vector2 = _nodes[arrow[1]] + Vector2(0.0, 46.0 * _graph_shrink)
 			var along := start.direction_to(end)
 			var side := along.orthogonal() * 8.0
@@ -720,12 +784,12 @@ func _add_label(label: Label, top: float, print_size: int) -> void:
 	_screen.add_child(label)
 
 
-## The monsters that babies grow into, as the trees list them.
-func _rookies() -> Array:
+## The monsters that those grow into, as the trees list them.
+func _grown_from(parents: Array) -> Array:
 	var found_here := {}
-	for entry: Dictionary in data.values():
-		for branch: Dictionary in entry["into"]:
-			if not data.has(branch["sprite"]):
+	for parent: String in parents:
+		for branch: Dictionary in data.get(parent, {}).get("into", []):
+			if not branch["sprite"] in parents:
 				found_here[branch["sprite"]] = true
 	return found_here.keys()
 

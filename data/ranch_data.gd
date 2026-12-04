@@ -159,6 +159,10 @@ const START_STATIONS: Dictionary[String, Vector2i] = {
 const START_STOCK := {"food": 5, "medicine": 2}
 const SUPPLY_PRICES := {"food": 10, "medicine": 30}
 const SUPPLY_NAMES := {"food": "Food", "medicine": "Medicine"}
+## Upgrades to the ranch, bought once. "effect" is two short lines for its card.
+const UPGRADES := {
+	"iv_reader": {"name": "IV Reader", "price": 400, "effect": ["Shows your", "monsters' IVs"]},
+}
 ## What a station costs. A level 2 station is bought as an upgrade of its level 1
 ## and takes its place (the old one is given up), so it needs the level 1 first.
 const STATION_PRICES := {

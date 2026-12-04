@@ -35,6 +35,8 @@ func think(me: Monster, delta: float) -> void:
 
 	if _avoid_danger(me, delay, delta):
 		return
+	if me.is_stalking() and target != null:
+		me.move_intent = me.position.direction_to(target.position)
 	if me.state != Monster.State.FREE:
 		return
 	if order == Arena.ORDER_FALL_BACK or me.tired:
@@ -47,11 +49,19 @@ func think(me: Monster, delta: float) -> void:
 	var to := target.position - me.position
 	var distance := to.length()
 	var direction := to.normalized()
+	if me.is_guarding():
+		me.move_intent = direction if distance > Monster.RADIUS * 2.0 else Vector2.ZERO
+		if me.stamina >= 2.0:
+			me.try_attack(direction)
+		return
 
 	var special_to := to
 	if me.special_attack().has("mines"):
 		special_to = _field_spot(me, to)
 	var use_special: bool = me.special_ready() and special_to.length() <= AttackShape.reach(me.special_attack()) * 0.8
+	# A healing pulse is also worth it for a hurt teammate close by.
+	if me.special_ready() and me.special_attack().has("heal") and not me.special_attack().has("mines"):
+		use_special = use_special or _hurt_friend_near(me)
 	if use_special or distance <= me.basic_attack()["range"] * 0.95:
 		_attack_wait += delta
 		_waiting = true
@@ -67,6 +77,14 @@ func think(me: Monster, delta: float) -> void:
 	else:
 		_attack_wait = 0.0
 		me.move_intent = direction
+
+
+func _hurt_friend_near(me: Monster) -> bool:
+	var reach := AttackShape.reach(me.special_attack()) * 0.8
+	for friend in (arena.team if me.team == Monster.PLAYER_TEAM else arena.enemies):
+		if not friend.is_down() and friend.hp / friend.max_hp < HURT 				and me.position.distance_to(friend.position) <= reach:
+			return true
+	return false
 
 
 ## Where to put a bubble field, from itself: on the most hurt teammate in reach (or
@@ -120,7 +138,7 @@ func _avoid_danger(me: Monster, delay: float, delta: float) -> bool:
 		return true
 	for enemy in arena.opponents_of(me):
 		var dangerous: bool = (not enemy.is_down() and enemy.state == Monster.State.WINDUP
-				and AttackShape.contains(enemy.attack, enemy.strike_point(), enemy.aim, me.position, DANGER_PAD))
+				and not enemy.attack.has("mine") and AttackShape.contains(enemy.attack, enemy.strike_point(), enemy.aim, me.position, DANGER_PAD))
 		if not dangerous:
 			# Forget attacks that ended; keep awareness while the windup lasts.
 			if enemy.state != Monster.State.WINDUP:

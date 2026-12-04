@@ -1,0 +1,126 @@
+param([string]$txt)
+# One figure, back to front: wing, tail, far leg, body, near leg, neck and head, near arm, face.
+$g=New-Object 'char[,]' 32,32
+for($y=0;$y -lt 32;$y++){for($x=0;$x -lt 32;$x++){$g[$x,$y]='.'}}
+function Stamp($y,$x0,$s){ for($i=0;$i -lt $s.Length;$i++){ $c=$s[$i]; $x=$x0+$i; if($c -ne '.' -and $x -ge 0 -and $x -lt 32 -and $y -ge 0 -and $y -lt 32){$script:g[$x,$y]=$c} } }
+function Dot($x,$y,$c){ if($x -ge 0 -and $x -lt 32 -and $y -ge 0 -and $y -lt 32){$script:g[$x,$y]=$c} }
+function Line($x0,$y0,$x1,$y1,$c){ $n=[Math]::Max([Math]::Abs($x1-$x0),[Math]::Abs($y1-$y0)); for($i=0;$i -le $n;$i++){ $t=if($n -eq 0){0}else{$i/$n}; Dot ([int][Math]::Round($x0+($x1-$x0)*$t)) ([int][Math]::Round($y0+($y1-$y0)*$t)) $c } }
+function Poly($pts,$c){ for($y=0;$y -lt 32;$y++){for($x=0;$x -lt 32;$x++){ $px=$x+.5;$py=$y+.5;$in=$false;$j=$pts.Count-1
+  for($i=0;$i -lt $pts.Count;$i++){ $xi=$pts[$i][0];$yi=$pts[$i][1];$xj=$pts[$j][0];$yj=$pts[$j][1]
+   if((($yi -gt $py) -ne ($yj -gt $py)) -and ($px -lt ($xj-$xi)*($py-$yi)/($yj-$yi)+$xi)){$in=-not $in}; $j=$i }
+  if($in){Dot $x $y $c} }}}
+
+# --- bat wing, rooted at the shoulder blade (13,13) ---
+# far wing: just its upper edge showing over the shoulder
+# (no far wing)
+# -
+# near wing membrane: wrist up-left, three fingers fanning down, scalloped edge
+Poly @(@(13.5,13.5),@(6.5,6.5),@(1.5,15.5),@(3.6,14.0),@(5.5,17.5),@(7.4,15.6),@(10.5,18.5),@(12.5,17.0)) 'C'
+Poly @(@(13.5,13.5),@(11.0,12.0),@(10.5,17.5),@(12.5,17.0)) 'F'
+Line 13 13 7 7 'A'          # arm bone to the wrist
+Dot 6 6 'T'                 # wrist claw
+Line 6 8 2 15 'A'           # fingers
+# -
+Line 8 9 10 18 'A'
+
+# --- serpent tail from the base of the spine, down and back, tip curled up with a weak spark ---
+Stamp 21 11 'AC'
+Stamp 22 9 'AAC'
+Stamp 23 7 'AALC'
+Stamp 24 5 'AALC'
+Stamp 25 4 'ALC'
+Stamp 26 3 'ALC'
+Stamp 27 2 'ALC'
+Stamp 28 1 'ALC'
+Stamp 27 1 'A'
+Stamp 26 1 'AC'
+Stamp 25 1 'C'
+Stamp 24 1 'Y'
+Stamp 23 0 'K.K'
+
+# --- far harpy leg (darker): thigh, hock bent back, thin shank forward, talons ---
+Stamp 22 13 'CAC'
+Stamp 23 12 'CAC'
+Stamp 24 12 'CC'
+Stamp 25 11 'FC'
+Stamp 26 11 'FC'
+Stamp 27 12 'FC'
+Stamp 28 13 'FC'
+Stamp 29 14 'FC'
+Stamp 30 13 'FFFFF'
+Stamp 31 12 'T.T.T.T'
+
+# --- imp body: hunched, pot-bellied ---
+Stamp 13 13 'CAAABB'
+Stamp 14 12 'CAAABBBBA'
+Stamp 15 12 'CAAABBBBBA'
+Stamp 16 12 'CAAABBBBQA'
+Stamp 17 12 'CAAABBBQPPA'
+Stamp 18 12 'CAAABBQPPPA'
+Stamp 19 12 'CCAABQPPPPA'
+Stamp 20 12 'CCAAAQPPPQA'
+Stamp 21 13 'CCAALQQQLC'
+Stamp 22 14 'CCAALLLC'
+
+# --- near harpy leg ---
+Stamp 21 17 'BBBA'
+Stamp 22 16 'ABBBBA'
+Stamp 23 16 'CABBA'
+Stamp 24 15 'CAAC'
+Stamp 25 15 'CAC'
+Stamp 26 15 'FCC'
+Stamp 27 16 'FCC'
+Stamp 28 17 'FCC'
+Stamp 29 18 'FCC'
+Stamp 30 17 'FCCCCC'
+Stamp 31 15 'T..T.T.T'
+
+# --- neck and dragon-like head ---
+Stamp 11 17 'AABB'
+Stamp 12 16 'CAABBA'
+Stamp 6 17 'AAAAA'
+Stamp 7 16 'AABBBBAA'
+Stamp 8 15 'AABBBBBBAA'
+Stamp 9 15 'AABBBBBBBBAA'
+Stamp 10 15 'AABBBBBBBBBBBA'
+Stamp 11 15 'CAABBBBBBBBBBBC'
+Stamp 12 16 'CAABBBBBBBC'
+Stamp 13 17 'CCAAAAC'
+# swept-back horn rooted in the skull
+Stamp 6 16 'T'
+Stamp 5 15 'TT'
+Stamp 4 14 'TT'
+Stamp 3 13 'T'
+# pointed ear behind the skull
+Stamp 5 12 'C'
+Stamp 6 12 'CA'
+Stamp 7 13 'CAA'
+Stamp 8 14 'C'
+# scraggly dead mane down the back of the head and neck
+Stamp 8 13 'D.'
+Stamp 9 13 'ED'
+Stamp 10 13 'DE'
+Stamp 11 14 'D'
+Stamp 12 15 'E'
+Stamp 13 15 'D'
+
+# --- near arm, thin, claws up in front ---
+Stamp 15 20 'BA'
+Stamp 16 21 'BA'
+Stamp 17 22 'BA'
+Stamp 18 23 'ABA'
+Stamp 17 26 'T'
+Stamp 18 26 'T'
+Stamp 19 25 'T'
+Stamp 19 23 'A'
+
+# --- face: brow, eye, long sneering mouth with fangs ---
+Stamp 8 21 'CC'
+Stamp 9 21 'YJ'
+Stamp 11 22 'JJJJJJ'
+Stamp 10 28 'J'
+Stamp 12 22 'W.W'
+
+$rows=@(); for($y=0;$y -lt 32;$y++){$r='';for($x=0;$x -lt 32;$x++){$r+=$g[$x,$y]}; $rows+=$r}
+$rows | Set-Content $txt
+$i=0; $rows | % { "{0:d2} {1}" -f $i,$_; $i++ }

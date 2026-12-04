@@ -6,6 +6,8 @@ extends CharacterBody2D
 
 signal struck(attacker: Monster, attack: Dictionary, direction: Vector2)
 signal went_down(monster: Monster)
+signal revived(monster: Monster)
+signal burned(monster: Monster, damage: float)
 
 enum State { FREE, WINDUP, STRIKE, RECOVER, DODGE, STAGGER, DOWN }
 
@@ -14,6 +16,13 @@ const ENEMY_TEAM := 1
 const RADIUS := 20.0
 ## How high a leap goes, in pixels.
 const LEAP_HEIGHT := 70.0
+## The knock a dash or a leap gives on hitting: how far the picture jumps, in pixels,
+## and how long it takes to settle. Only the picture moves, not the monster.
+const JOLT := 14.0
+const JOLT_TIME := 0.18
+## Seconds a knockback slides for, and how far the picture leans back, in radians.
+const KNOCK_SLIDE := 0.15
+const KNOCK_LEAN := 0.3
 const LAYER_WALLS := 1
 const LAYER_MONSTERS := 2
 
@@ -52,6 +61,8 @@ var attack := {}         # the attack being performed
 var aim := Vector2.RIGHT
 var landing := Vector2.ZERO  # where a leap comes down, or a throw
 var facing := Vector2.RIGHT
+## Added to its movement for one frame: a vine pulling it.
+var pull := Vector2.ZERO
 var move_intent := Vector2.ZERO
 var brain: Brain
 var is_player_controlled := false
@@ -65,10 +76,33 @@ var _dodge_direction := Vector2.ZERO
 var _dodge_cooldown := 0.0
 var _attack_cooldown := 0.0
 var _special_cooldown := 0.0
-var _drag_to := Vector2.INF  # where it is being dragged, INF when it is not
 var _regen_wait := 0.0
+## The spore it carries, as the arena left it ({} without one), and its seconds left.
+var spore := {}
+var _spore_left := 0.0
+var _burn_left := 0.0
+var _burn_tick := 0.0     # seconds between its damage
+var _burn_wait := 0.0
+var _burn_damage := 0.0
+var stored := 0.0        # damage it has taken while biding
+var _bristling := false  # thorns for as long as the boost lasts
+var _pace := 1.0          # how a trail underfoot changes its walk
+var _pace_left := 0.0
+var _lived_again := false  # its second life is spent
+var _rising_left := 0.0
+var _boost := {}          # what its stats are multiplied by for now
+var _boost_left := 0.0
+var _haste_left := 0.0
+var _haste_scale := 1.0
 var _invulnerable := 0.0
 var _flash := 0.0
+var _knock := Vector2.ZERO      # velocity of a knockback
+var _knock_length := 0.0        # how long its stagger lasts, 0 with none under way
+var _knock_stagger := 0.0       # the same, while it has yet to come
+var _knock_wait := 0.0
+var _knock_immune := 0.0
+var _jolt := Vector2.ZERO
+var _jolt_age := JOLT_TIME  # below zero while it has yet to come
 
 @onready var visual: Node2D = $Visual
 @onready var body_shape: Polygon2D = $Visual/Body
@@ -130,8 +164,9 @@ func set_strength(factor: float) -> void:
 	hp = max_hp * hp_fraction
 	max_mp = stats["mp"]
 	mp = minf(mp, max_mp)
-	move_speed = MonsterData.move_speed_for(stats["speed"]) * float(data.get("move_scale", 1.0))
-	recovery_scale = MonsterData.recovery_scale_for(stats["speed"])
+	_boost = {}
+	_boost_left = 0.0
+	_update_pace()
 	max_stamina = MonsterData.max_stamina_for(traits["stamina"] * factor)
 	stamina = minf(stamina, max_stamina)
 
@@ -183,6 +218,8 @@ func special_ready() -> bool:
 func special_problem() -> String:
 	if data["special"] == "":
 		return "no ability"
+	if is_boosted() and special_attack().has("buff"):
+		return "active"
 	if _special_cooldown > 0.0:
 		return "%d s" % ceili(_special_cooldown)
 	return "" if mp >= MonsterData.SPECIAL_COST else "not charged"
@@ -249,29 +286,33 @@ func gain_mp(amount: float) -> void:
 func receive_hit(damage: float, from_special: bool, stagger := 0.0) -> bool:
 	if is_down() or is_invulnerable():
 		return false
+	var taken := minf(damage, hp)
 	hp = maxf(0.0, hp - damage)
+	_store(taken)
 	_flash = 0.12
 	print("[%s] hit for %.0f | hp %.0f/%.0f" % [display_name, damage, hp, max_hp])
 	if hp <= 0.0:
 		_go_down()
 	elif team == PLAYER_TEAM:
 		_invulnerable = MonsterData.HURT_INVULNERABLE
-		if not is_leaping():
+		if not _is_steady():
 			_enter(State.STAGGER, stagger if stagger > 0.0 else MonsterData.STAGGER_TIME)
-	elif from_special and not is_leaping():
+	elif from_special and not _is_steady():
 		# Enemies shrug off basic hits but a special interrupts them.
 		_enter(State.STAGGER, stagger if stagger > 0.0 else MonsterData.STAGGER_TIME * 3.0)
 	return true
 
 
-## Pulls it to `point` for as long as it is staggered.
-func drag(point: Vector2) -> void:
-	if state == State.STAGGER:
-		_drag_to = point
-
-
-func is_dragged() -> bool:
-	return _drag_to != Vector2.INF
+## Damage over time: it neither staggers nor can be dodged.
+func drain(damage: float) -> void:
+	if is_down() or _rising_left > 0.0:
+		return
+	var taken := minf(damage, hp)
+	hp = maxf(0.0, hp - damage)
+	_store(taken)
+	_flash = 0.06
+	if hp <= 0.0:
+		_go_down()
 
 
 func heal(amount: float) -> void:
@@ -279,11 +320,176 @@ func heal(amount: float) -> void:
 		hp = minf(max_hp, hp + amount)
 
 
-## Stops all actions, used when the battle ends.
+## Pushes it `distance` pixels towards `direction` and staggers it, `delay` seconds from now.
+func knock_back(direction: Vector2, distance: float, stagger: float, delay := 0.0,
+		follow_up := false) -> void:
+	if is_down() or (_knock_immune > 0.0 and not follow_up) or is_biding():
+		return
+	_knock = direction.normalized() * distance / KNOCK_SLIDE
+	_knock_stagger = stagger
+	_knock_wait = delay
+	_knock_immune = delay + MonsterData.KNOCK_IMMUNITY
+
+
+func is_knocked() -> bool:
+	return state == State.STAGGER and _knock_length > 0.0
+
+
+## Knocks the picture towards `direction`, `delay` seconds from now.
+func jolt(direction: Vector2, delay := 0.0) -> void:
+	_jolt = direction.normalized() * JOLT
+	_jolt_age = -delay
+
+
+## Where the knock has the picture now.
+func jolt_offset() -> Vector2:
+	if _jolt_age < 0.0 or _jolt_age >= JOLT_TIME:
+		return Vector2.ZERO
+	return _jolt * (1.0 - _jolt_age / JOLT_TIME)
+
+
+func passive() -> String:
+	return data.get("passive", "")
+
+
+func add_spore(from: Dictionary, seconds: float) -> void:
+	if not is_down():
+		spore = from
+		_spore_left = seconds
+
+
+## Takes the spore off and lets the burst reach it, though it was only just hit.
+func take_spore() -> Dictionary:
+	var taken := spore
+	spore = {}
+	_invulnerable = 0.0
+	return taken
+
+
+## Winding up an attack it can walk with.
+func is_stalking() -> bool:
+	return state == State.WINDUP and attack.has("walk")
+
+
+## Whether hits leave what it is doing alone.
+func _is_steady() -> bool:
+	return is_leaping() or is_biding() or is_stalking()
+
+
+func is_biding() -> bool:
+	return state == State.WINDUP and attack.has("bide")
+
+
+func _store(damage: float) -> void:
+	if is_biding():
+		stored = minf(stored + damage, max_hp * float(attack["cap"]))
+		# A knockout is not undone.
+		if hp > 0.0:
+			hp = minf(max_hp, hp + damage * float(attack["mend"]))
+
+
+## Multiplies the stats named in `by` for a while.
+func boost(by: Dictionary, seconds: float) -> void:
+	_end_boost()
+	_boost = by
+	_boost_left = seconds
+	for key: String in by:
+		stats[key] *= by[key]
+	_update_pace()
+
+
+## Gives the boost it is under thorns.
+func bristle() -> void:
+	_bristling = true
+
+
+func is_thorny() -> bool:
+	return passive() == "thorns" or (is_boosted() and _bristling)
+
+
+func is_guarding() -> bool:
+	return is_boosted() and _bristling
+
+
+func is_boosted() -> bool:
+	return _boost_left > 0.0
+
+
+func _end_boost() -> void:
+	for key: String in _boost:
+		stats[key] /= _boost[key]
+	_boost = {}
+	_boost_left = 0.0
+	_bristling = false
+	_update_pace()
+
+
+## What follows from the speed stat.
+func _update_pace() -> void:
+	move_speed = MonsterData.move_speed_for(stats["speed"])
+	recovery_scale = MonsterData.recovery_scale_for(stats["speed"])
+
+
+## Walks `scale_by` times as fast for a moment, while on a trail.
+func set_pace(scale_by: float) -> void:
+	_pace = scale_by
+	_pace_left = 0.1
+
+
+## What its walk is multiplied by: haste and a trail that quickens do not add up.
+func _walk_scale() -> float:
+	var quick := _haste_scale if is_hasted() else 1.0
+	var trail := _pace if _pace_left > 0.0 else 1.0
+	return maxf(quick, trail) if trail >= 1.0 else quick * trail
+
+
+## Gets back up instead of going down, once.
+func _live_again() -> void:
+	_lived_again = true
+	hp = max_hp * MonsterData.SECOND_LIFE_HEAL
+	_burn_left = 0.0
+	spore = {}
+	_rising_left = MonsterData.SECOND_LIFE_TIME
+	_invulnerable = MonsterData.SECOND_LIFE_TIME
+	_enter(State.STAGGER, MonsterData.SECOND_LIFE_TIME)
+	print("[%s] comes back to life" % display_name)
+	revived.emit(self)
+
+
+## Moves `scale_by` times as fast for a while.
+func haste(scale_by: float, seconds: float) -> void:
+	_haste_scale = scale_by
+	_haste_left = seconds
+
+
+func is_hasted() -> bool:
+	return _haste_left > 0.0
+
+
+## Sets it on fire, or starts the burn over without putting off its next damage.
+func ignite(damage: float, seconds: float, tick: float) -> void:
+	if is_down():
+		return
+	if _burn_left <= 0.0:
+		_burn_wait = tick
+	_burn_left = seconds
+	_burn_tick = tick
+	_burn_damage = damage
+
+
+func is_burning() -> bool:
+	return _burn_left > 0.0
+
+
+## Stops all actions, used when the battle ends. A dash under way is finished first.
 func stand_down() -> void:
 	brain = null
 	move_intent = Vector2.ZERO
-	if not is_down():
+	_burn_left = 0.0
+	_haste_left = 0.0
+	_end_boost()
+	var dashing: bool = state == State.STRIKE and attack.get("lunge", false)
+	if not is_down() and not dashing:
 		_enter(State.FREE, 0.0)
 
 
@@ -295,8 +501,11 @@ func _start_attack(attack_id: String, is_special: bool, direction: Vector2) -> v
 	attack["special"] = is_special
 	aim = direction.normalized() if direction != Vector2.ZERO else facing
 	facing = aim
-	if attack.has("leap") or attack.has("throw"):
+	if attack.has("cloud"):
+		landing = _landing_for(aim * float(attack["throw"]))
+	elif attack.has("leap") or attack.has("throw"):
 		landing = _landing_for(direction.limit_length(AttackShape.reach(attack)))
+	stored = 0.0
 	_enter(State.WINDUP, attack["windup"])
 
 
@@ -313,7 +522,7 @@ func _enter(new_state: State, duration: float) -> void:
 	state = new_state
 	state_time = duration
 	state_length = duration
-	_drag_to = Vector2.INF
+	_knock_length = 0.0
 
 
 func _advance_state() -> void:
@@ -322,7 +531,10 @@ func _advance_state() -> void:
 			_enter(State.STRIKE, attack["strike"])
 			struck.emit(self, attack, aim)
 		State.STRIKE:
-			_enter(State.RECOVER, attack["recover"] * recovery_scale)
+			if attack.has("then"):
+				_start_attack(attack["then"], attack["special"], aim)
+			else:
+				_enter(State.RECOVER, attack["recover"] * recovery_scale)
 		State.RECOVER, State.DODGE, State.STAGGER:
 			_enter(State.FREE, 0.0)
 
@@ -341,6 +553,7 @@ func _update_timers(delta: float) -> void:
 	_special_cooldown = maxf(0.0, _special_cooldown - delta)
 	_invulnerable = maxf(0.0, _invulnerable - delta)
 	_flash = maxf(0.0, _flash - delta)
+	_jolt_age = minf(JOLT_TIME, _jolt_age + delta)
 
 	if _regen_wait > 0.0:
 		_regen_wait -= delta
@@ -349,6 +562,34 @@ func _update_timers(delta: float) -> void:
 	if tired and stamina >= max_stamina * MonsterData.TIRED_RECOVER_FRACTION:
 		tired = false
 		print("[%s] recovered" % display_name)
+
+	_haste_left = maxf(0.0, _haste_left - delta)
+	_pace_left = maxf(0.0, _pace_left - delta)
+	_rising_left = maxf(0.0, _rising_left - delta)
+	if _boost_left > 0.0:
+		_boost_left -= delta
+		if _boost_left <= 0.0:
+			_end_boost()
+	_spore_left = maxf(0.0, _spore_left - delta)
+	if _spore_left <= 0.0:
+		spore = {}
+	if _burn_left > 0.0:
+		_burn_left -= delta
+		_burn_wait -= delta
+		# A hair of slack, so that rounding does not lose the last one.
+		if _burn_wait <= 0.001:
+			_burn_wait += _burn_tick
+			burned.emit(self, _burn_damage)
+			drain(_burn_damage)
+
+	_knock_immune = maxf(0.0, _knock_immune - delta)
+	if _knock_stagger > 0.0:
+		_knock_wait -= delta
+		if _knock_wait <= 0.0:
+			if not is_leaping() and not is_biding() and state != State.DODGE and state != State.DOWN:
+				_enter(State.STAGGER, _knock_stagger)
+				_knock_length = _knock_stagger
+			_knock_stagger = 0.0
 
 	if state != State.FREE and state != State.DOWN:
 		state_time -= delta
@@ -360,6 +601,8 @@ func _physics_process(delta: float) -> void:
 	if is_down():
 		return
 	_update_timers(delta)
+	if is_down():  # burned down
+		return
 	if brain != null:
 		brain.think(self, delta)
 
@@ -368,6 +611,7 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.FREE:
 			var speed := move_speed * (MonsterData.TIRED_MOVE_SCALE if tired else 1.0)
+			speed *= _walk_scale()
 			velocity = move_intent.limit_length(1.0) * speed
 			if move_intent != Vector2.ZERO:
 				facing = move_intent.normalized()
@@ -375,18 +619,32 @@ func _physics_process(delta: float) -> void:
 			velocity = _dodge_direction * MonsterData.DODGE_SPEED
 			collision_mask = LAYER_WALLS  # dodge through other monsters
 		State.WINDUP:
-			if is_leaping():
+			if attack.has("walk"):
+				velocity = move_intent.limit_length(1.0) * move_speed * float(attack["walk"])
+				if move_intent.length() > 0.1:
+					aim = move_intent.normalized()
+					facing = aim
+			elif is_leaping():
 				# Evenly, so that it arrives as the windup ends.
 				velocity = (landing - position) / maxf(state_time, delta)
-				collision_mask = LAYER_WALLS
-		State.STAGGER:
-			if is_dragged():
-				velocity = (_drag_to - position) / maxf(state_time, delta)
 				collision_mask = LAYER_WALLS
 		State.STRIKE:
 			if attack.get("lunge", false):
 				velocity = aim * (attack["range"] / attack["strike"])
-				collision_mask = LAYER_WALLS
+				if attack.has("back"):
+					velocity = -velocity
+				if not attack.get("stops", false):
+					collision_mask = LAYER_WALLS
+	# Not in the air or mid-dodge.
+	if not is_leaping() and state != State.DODGE:
+		velocity += pull
+	pull = Vector2.ZERO
+	if is_knocked() and state_length - state_time < KNOCK_SLIDE:
+		velocity = _knock
+		collision_mask = LAYER_WALLS
+	# Nobody is shoved aside by a dash going through them.
+	var dashing: bool = state == State.STRIKE and attack.get("lunge", false)
+	collision_layer = 0 if dashing else LAYER_MONSTERS
 	move_and_slide()
 	_update_visual()
 
@@ -398,6 +656,16 @@ func _update_visual() -> void:
 	var tint := Color.WHITE
 	if _flash > 0.0:
 		tint = Color(3, 3, 3)
+	elif is_burning():
+		tint = Color(1.5, 0.8, 0.5)
+	elif is_biding():
+		# Redder the more it has stored.
+		var full := stored / (max_hp * float(attack["cap"]))
+		tint = Color(1.0 + full, 1.0, 1.0 - full * 0.5)
+	elif is_boosted():
+		tint = Color(1.35, 1.1, 0.8)
+	elif not spore.is_empty():
+		tint = Color(0.75, 1.25, 0.6)
 	elif tired:
 		tint = Color(0.5, 0.5, 0.55)
 	elif state == State.RECOVER and team == ENEMY_TEAM:
@@ -406,7 +674,13 @@ func _update_visual() -> void:
 		tint.a = 0.4
 	visual.modulate = tint
 	visual.scale = Vector2.ONE * (1.2 if state == State.WINDUP else 1.0)
-	visual.position.y = -sin(state_progress() * PI) * LEAP_HEIGHT if is_leaping() else 0.0
+	if attack.has("mine") and (state == State.WINDUP or state == State.STRIKE):
+		visual.scale = Vector2(1.15, 0.8)
+	var lift := -sin(state_progress() * PI) * LEAP_HEIGHT if is_leaping() else 0.0
+	visual.position = jolt_offset() + Vector2(0.0, lift)
+	# Reeling: leaning back from the knock, then straightening.
+	if not rotate_visual:
+		visual.rotation = signf(_knock.x) * KNOCK_LEAN * (1.0 - state_progress()) if is_knocked() else 0.0
 	_pose_art()
 
 
@@ -420,8 +694,11 @@ func _pose_art() -> void:
 	var pose := "idle"
 	if state == State.DOWN or state == State.STAGGER:
 		pose = "hurt"
+	elif attack.has("walk") and (state == State.WINDUP or state == State.STRIKE):
+		# Jaws wide while it winds up, snapped shut as it bites.
+		pose = "train" if state == State.WINDUP else "idle"
 	elif state == State.WINDUP or state == State.STRIKE:
-		pose = "cast" if attack["special"] else "train"
+		pose = "cast" if attack["special"] and not attack.has("mine") else "train"
 	elif velocity != Vector2.ZERO:
 		pose = "walk"
 	elif tired:
@@ -430,6 +707,9 @@ func _pose_art() -> void:
 
 
 func _go_down() -> void:
+	if passive() == "second_life" and not _lived_again:
+		_live_again()
+		return
 	_enter(State.DOWN, 0.0)
 	brain = null
 	velocity = Vector2.ZERO

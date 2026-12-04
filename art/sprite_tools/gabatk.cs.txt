@@ -1,0 +1,23 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// The brute's attack frame from the user's draft: club and arm over the head. Adds the upper arm down to the shoulder
+// (behind the head) and an angry roaring face; removes a stray pixel.
+public class GabAtk {
+ public static Frame Build(string dir){
+  var order=new List<string>{"Arm","Club","Rest","Face"};var f=new Frame(48,order);
+  foreach(var n in new[]{"Arm","Club","Rest"}){var b=new Bitmap(System.IO.Path.Combine(dir,"f0_"+n+".png"));for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=b.GetPixel(x,y);if(c.A>0)f.L[n][x,y]=c;}b.Dispose();}
+  foreach(var n in new[]{"Arm","Club","Rest"})f.Clear(n,6,42,8,47);
+  var E=Color.FromArgb(255,0x4f,0x9a,0x2a);var F=Color.FromArgb(255,0x6a,0xbe,0x30);var K=Color.FromArgb(255,0x36,0x66,0x2a);
+  var flat=f.Flat();
+  // upper arm: from under the fist down the right side of the head into the shoulder
+  int[][] span={new[]{11,42,46},new[]{12,42,46},new[]{13,42,46},new[]{14,42,46},new[]{15,42,46},new[]{16,42,46},new[]{17,42,46},new[]{18,42,46},new[]{19,42,46},new[]{20,42,45},new[]{21,41,45},new[]{22,41,44},new[]{23,40,43}};
+  foreach(var s in span){int y=s[0];for(int x=s[1];x<=s[2];x++){if(Frame.On(flat[x,y]))continue;f.Put("Arm",x,y,x==s[2]?K:(x==s[1]?E:F));}}
+  for(int y=12;y<=19;y++)if(!Frame.On(flat[44,y]))f.Put("Arm",44,y,y%4==0?E:F);
+  // angry face: brows slanting down to the middle, small eyes, mouth roaring open, tusks up
+  var H=Color.FromArgb(255,0,0,0);var W=Color.FromArgb(255,255,255,255);var T=Color.FromArgb(255,0xe8,0xe4,0xd0);
+  f.Draw("Face",25,15,H,"###..","..###");f.Draw("Face",35,15,H,"..###","###..");
+  f.Draw("Face",27,17,H,"###","###");f.Put("Face",30,17,W);f.Draw("Face",36,17,H,"###","###");f.Put("Face",35,17,W);
+  for(int y=20;y<=22;y++)for(int x=25;x<=40;x++)f.Put("Face",x,y,H);
+  f.Draw("Face",26,23,H,"##############");
+  f.Put("Face",28,21,T);f.Put("Face",28,22,T);f.Put("Face",37,21,T);f.Put("Face",37,22,T);
+  return f;}
+}

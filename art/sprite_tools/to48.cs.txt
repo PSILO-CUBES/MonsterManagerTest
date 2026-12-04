@@ -1,0 +1,38 @@
+using System; using System.Drawing; using System.Drawing.Imaging; using System.Collections.Generic;
+public class To48 {
+ static Color[,] Load(string f,int pix){var b=new Bitmap(f);int n=b.Width/pix;var g=new Color[n,n];
+  for(int y=0;y<n;y++)for(int x=0;x<n;x++){var c=b.GetPixel(x*pix,y*pix);g[x,y]=c.A<128?Color.Empty:c;}b.Dispose();return g;}
+ static bool Eq(Color a,Color b){return a.ToArgb()==b.ToArgb();}
+ // Scale2x: doubles pixel art, rounding off stair-steps instead of making blocks
+ static Color[,] Scale2x(Color[,] s){int n=s.GetLength(0);var o=new Color[n*2,n*2];
+  Func<int,int,Color> P=(x,y)=>(x<0||y<0||x>=n||y>=n)?Color.Empty:s[x,y];
+  for(int y=0;y<n;y++)for(int x=0;x<n;x++){Color e=P(x,y),b=P(x,y-1),d=P(x-1,y),f=P(x+1,y),h=P(x,y+1);
+   Color e0=e,e1=e,e2=e,e3=e;
+   if(!Eq(b,h)&&!Eq(d,f)){if(Eq(d,b))e0=d;if(Eq(b,f))e1=f;if(Eq(d,h))e2=d;if(Eq(h,f))e3=f;}
+   o[2*x,2*y]=e0;o[2*x+1,2*y]=e1;o[2*x,2*y+1]=e2;o[2*x+1,2*y+1]=e3;}return o;}
+ // to 48: each new pixel takes the commonest colour of the area it covers; small dark or white
+ // features (eyes, glints) win when present, so faces survive
+ static Color[,] Resample(Color[,] s,int m){int n=s.GetLength(0);double k=(double)n/m;var o=new Color[m,m];
+  for(int y=0;y<m;y++)for(int x=0;x<m;x++){var w=new Dictionary<int,double>();double empty=0;
+   for(int sy=(int)(y*k);sy<Math.Ceiling((y+1)*k);sy++)for(int sx=(int)(x*k);sx<Math.Ceiling((x+1)*k);sx++){
+    double ox=Math.Min(sx+1,(x+1)*k)-Math.Max(sx,x*k),oy=Math.Min(sy+1,(y+1)*k)-Math.Max(sy,y*k);double a=ox*oy;if(a<=0)continue;
+    var c=s[sx,sy];if(c.IsEmpty||c.A==0){empty+=a;continue;}int key=c.ToArgb();
+    double lum=(0.3*c.R+0.59*c.G+0.11*c.B);if(lum<40||lum>245)a*=2.2; // eyes, mouths, glints
+    w[key]=(w.ContainsKey(key)?w[key]:0)+a;}
+   double best=empty;int bk=0;bool any=false;foreach(var kv in w)if(kv.Value>best){best=kv.Value;bk=kv.Key;any=true;}
+   o[x,y]=any?Color.FromArgb(bk):Color.Empty;}return o;}
+ // feet on the bottom row, centred
+ static Color[,] Settle(Color[,] s){int n=s.GetLength(0),x0=n,x1=-1,y1=-1;
+  for(int y=0;y<n;y++)for(int x=0;x<n;x++)if(!s[x,y].IsEmpty&&s[x,y].A>0){x0=Math.Min(x0,x);x1=Math.Max(x1,x);y1=Math.Max(y1,y);}
+  int dx=(n-(x1-x0+1))/2-x0,dy=n-1-y1;var o=new Color[n,n];
+  for(int y=0;y<n;y++)for(int x=0;x<n;x++){int sx=x-dx,sy=y-dy;if(sx>=0&&sy>=0&&sx<n&&sy<n)o[x,y]=s[sx,sy];}return o;}
+ static void Save(Color[,] g,string f){int n=g.GetLength(0);var b=new Bitmap(n*2,n*2,PixelFormat.Format32bppArgb);
+  for(int y=0;y<n;y++)for(int x=0;x<n;x++){var c=g[x,y];if(c.IsEmpty||c.A==0)continue;for(int a=0;a<2;a++)for(int d=0;d<2;d++)b.SetPixel(x*2+a,y*2+d,c);}
+  b.Save(f,ImageFormat.Png);}
+ public static void Up(string src,int pix,string dst){Save(Settle(Resample(Scale2x(Load(src,pix)),48)),dst);}
+ public static void Down(string src,int pix,string dst){Save(Settle(Resample(Load(src,pix),48)),dst);}
+ public static void Sheet(string[] files,string dst,int k){var pv=new Bitmap(files.Length*(96*k+20)+20,96*k+40);
+  using(var gr=Graphics.FromImage(pv)){gr.Clear(ColorTranslator.FromHtml("#4f8a3c"));gr.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;gr.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+   for(int i=0;i<files.Length;i++){var b=new Bitmap(files[i]);gr.DrawImage(b,new Rectangle(20+i*(96*k+20),20,96*k,96*k));b.Dispose();}}
+  pv.Save(dst,ImageFormat.Png);}
+}

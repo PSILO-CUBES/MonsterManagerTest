@@ -31,6 +31,21 @@ func _run() -> void:
 	_check(ranch.shop.visible and ranch._menu_open(), "P opens the shop")
 	await _key(KEY_P)
 	_check(not ranch.shop.visible, "P closes it")
+	var owner = game.monsters[0]
+	owner.iv = {"atk": 3}
+	var shows := func() -> bool: return str(load("res://scripts/ranch/monster_card.gd").monster_rows(owner, "")).contains("(iv 3)")
+	_check(not shows.call(), "IVs are hidden without the IV Reader")
+	game.money = 400
+	await _key(KEY_P)
+	await _frames(5)
+	await _shot("ranch_tab")
+	var reader: Button = ranch.shop._cards.get_children().filter(func(c: Node) -> bool: return c.get("upgrade") == "iv_reader")[0]
+	await _click(reader.get_global_rect().get_center())
+	await _frames(5)
+	_check(game.upgrades == ["iv_reader"] and game.money == 0 and shows.call(), "buying the IV Reader shows them")
+	_check(not game.buy_upgrade("iv_reader"), "it is bought only once")
+	await _shot("ranch_tab_owned")
+	await _key(KEY_P)
 	ranch.drop_item("medicine", Vector2.ZERO)
 	_check(game.stock["medicine"] == 0, "no medicine left stays zero")
 	print("failures: ", failures)

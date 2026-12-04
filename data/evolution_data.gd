@@ -1,6 +1,6 @@
 class_name EvolutionData
 extends RefCounted
-## What each baby can grow into, shown in the Monstropedia and used to evolve.
+## What each baby, and some rookies, can grow into, shown in the Monstropedia and used to evolve.
 ## Keyed by the baby's sheet in sprite_data.gd. "species" is what the baby is in
 ## monster_data.gd. Each branch has the sheet and name of what it becomes (its
 ## species has the same id as its sheet) and two tiers of how to get it: "hint",
@@ -47,7 +47,7 @@ const TREES := {
 				"needs": "ATK >= 7, DEF >= 7, Battles >= 3", "min": {"atk": 7, "def": 7}, "battles": 3},
 		{"sprite": "shroomie", "name": "Shroomie", "hint": "Soaks up the quiet",
 				"needs": "WIS >= 9, Battles >= 2", "min": {"wis": 9}, "battles": 2},
-		{"sprite": "brainy", "name": "Brainy", "hint": "Always thinking",
+		{"sprite": "brainy", "name": "Braindy", "hint": "Always thinking",
 				"needs": "INT >= 10, Battles >= 1", "min": {"int": 10}, "battles": 1},
 		{"sprite": "chubby", "name": "Chubby", "hint": "Left alone for too long",
 				"needs": "None of the others"},
@@ -55,7 +55,7 @@ const TREES := {
 	"puff": {"name": "Puff", "species": "puff", "into": [
 		{"sprite": "embereen", "name": "Embereen", "hint": "One spark is all it takes",
 				"needs": "Top stat: ATK/SPEED", "top": ["atk", "speed"]},
-		{"sprite": "brainy", "name": "Brainy", "hint": "A cloud full of thoughts",
+		{"sprite": "brainy", "name": "Braindy", "hint": "A cloud full of thoughts",
 				"needs": "Top stat: INT/MP", "top": ["int", "mp"]},
 		{"sprite": "shroomie", "name": "Shroomie", "hint": "Settles somewhere damp and quiet",
 				"needs": "Top stat: WIS", "top": ["wis"]},
@@ -131,12 +131,44 @@ const TREES := {
 }
 
 
+## What rookies grow into, keyed and laid out like TREES. A rookie with no tree is
+## reincarnated instead. So far only the neglect rookies have one, with their dead end.
+const ROOKIE_TREES := {
+	"sob": {"name": "Sob", "species": "sob", "into": [
+		{"sprite": "mourner", "name": "Mourner", "hint": "The crying never stopped",
+				"needs": "None of the others"},
+	]},
+	"chubby": {"name": "Chubby", "species": "chubby", "into": [
+		{"sprite": "snoobb", "name": "Snoobb", "hint": "Still waiting, still eating",
+				"needs": "None of the others"},
+	]},
+	"gablino": {"name": "Gablino", "species": "gablino", "into": [
+		{"sprite": "crasher", "name": "Crasher", "hint": "Nobody taught it better",
+				"needs": "None of the others"},
+	]},
+	"skopt": {"name": "Skopt", "species": "skopt", "into": [
+		{"sprite": "abomination", "name": "Abomination", "hint": "Left to twist further",
+				"needs": "None of the others"},
+	]},
+}
+
+
 ## How Game.evolution_routes names growing from one monster into another.
 static func route_key(from: String, to: String) -> String:
 	return "%s>%s" % [from, to]
 
 
-## The baby a sheet belongs to: itself if it is one, or the one that grows into
+## Every tree there is, the babies' first.
+static func all_trees() -> Dictionary:
+	return TREES.merged(ROOKIE_TREES)
+
+
+## What a sheet is and can grow into, {} if it grows into nothing.
+static func tree_of(sprite: String) -> Dictionary:
+	return TREES.get(sprite, ROOKIE_TREES.get(sprite, {}))
+
+
+## The baby a sheet belongs to: itself if it is one, or the one whose line leads to
 ## it. "" if it is in no tree. Of several babies it is the first in TREES, which is
 ## only a guess for a monster you did not raise: one you did keeps its own root.
 static func root_of(sprite: String) -> String:
@@ -146,22 +178,32 @@ static func root_of(sprite: String) -> String:
 		for branch: Dictionary in TREES[root]["into"]:
 			if branch["sprite"] == sprite:
 				return root
+	for rookie: String in ROOKIE_TREES:
+		for branch: Dictionary in ROOKIE_TREES[rookie]["into"]:
+			if branch["sprite"] == sprite:
+				return root_of(rookie)
 	return ""
 
 
-## Whether this sheet grows into anything: only babies do, for now.
+## Whether this sheet grows into anything.
 static func grows(sprite: String) -> bool:
-	return TREES.has(sprite)
+	return not tree_of(sprite).is_empty()
 
 
-## The stage a sheet is at: only babies and rookies exist so far.
+## The stage a sheet is at: nothing past challenger exists so far.
 static func stage_of(sprite: String) -> String:
-	return "baby" if grows(sprite) else "rookie"
+	if TREES.has(sprite):
+		return "baby"
+	for entry: Dictionary in ROOKIE_TREES.values():
+		for branch: Dictionary in entry["into"]:
+			if branch["sprite"] == sprite:
+				return "challenger"
+	return "rookie"
 
 
-## The branch of a baby's tree that this monster grows into now.
-static func pick(root: String, monster: RaisedMonster) -> Dictionary:
-	var branches: Array = TREES[root]["into"]
+## The branch of a sheet's tree that this monster grows into now.
+static func pick(sprite: String, monster: RaisedMonster) -> Dictionary:
+	var branches: Array = tree_of(sprite)["into"]
 	var fallback: Dictionary = {}
 	var best_branch: Dictionary = {}
 	var best_value := -INF

@@ -95,7 +95,7 @@ static func monster_rows(monster: RaisedMonster, target: String) -> Array:
 		var value := str(now)
 		if stat == "hp":
 			value = "%d/%s" % [int(monster.hp), value]
-		if monster.iv.get(stat, 0) > 0:
+		if Game.upgrades.has("iv_reader") and monster.iv.get(stat, 0) > 0:
 			value += " (iv %d)" % monster.iv[stat]
 		result.append([MonsterData.STAT_LABELS[stat], value, "%+d" % change if change != 0 else ""])
 	return result

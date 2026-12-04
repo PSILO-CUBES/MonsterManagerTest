@@ -15,6 +15,11 @@ const MONSTER_SCENE := preload("res://scenes/monster.tscn")
 const ClickSparks := preload("res://scripts/visuals/click_sparks.gd")
 const FieldBubble := preload("res://scripts/field_bubble.gd")
 const Shot := preload("res://scripts/shot.gd")
+const FireTrail := preload("res://scripts/fire_trail.gd")
+const Burst := preload("res://scripts/spore_burst.gd")
+const TearAura := preload("res://scripts/tear_aura.gd")
+const GasCloud := preload("res://scripts/gas_cloud.gd")
+const SpikeMine := preload("res://scripts/spike_mine.gd")
 const ControlsGhost := preload("res://scripts/visuals/controls_ghost.gd")
 ## What a battle is fought on, in the look of any theme. It is drawn round the floor
 ## in arena_floor.gd and does not change how a battle goes.
@@ -34,6 +39,9 @@ const VIEW_PAST_BOTTOM := 230.0
 ## opponent so you can see it coming.
 const VIEW_LEAN := Vector2(240.0, 130.0)
 const VIEW_SPEED := 7.0
+## The shake of the view on such an impact, in pixels and seconds.
+const SHAKE := 6.0
+const SHAKE_TIME := 0.15
 const TEAM_SPAWNS: Array[Vector2] = [Vector2(300, 370), Vector2(220, 210), Vector2(220, 530)]
 const ENEMY_SPAWNS: Array[Vector2] = [Vector2(960, 370), Vector2(1080, 180), Vector2(1080, 560)]
 
@@ -60,6 +68,7 @@ var theme_id := "sky_garden"
 
 ## Where the view is, before rounding to whole pixels.
 var _view := ARENA_CENTER
+var _shake_left := 0.0
 ## Where the mouse last was on screen.
 var _pointer := Vector2.ZERO
 
@@ -146,6 +155,7 @@ func _process(_delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_shake_left = maxf(0.0, _shake_left - delta)
 	_follow(1.0 - exp(-VIEW_SPEED * delta))
 
 
@@ -161,7 +171,8 @@ func _follow(weight: float) -> void:
 			VIEW_PAST_SIDES, VIEW_PAST_TOP, VIEW_PAST_SIDES, VIEW_PAST_BOTTOM)
 	var half := get_viewport_rect().size / 2.0
 	_view = _view.lerp(wanted.clamp(area.position + half, area.end - half), weight)
-	camera.position = _view.round()
+	var shake := Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * SHAKE * _shake_left / SHAKE_TIME
+	camera.position = (_view + shake).round()
 
 
 func _input(event: InputEvent) -> void:
@@ -301,21 +312,143 @@ func _on_struck(attacker: Monster, attack: Dictionary, direction: Vector2) -> vo
 	if attack.has("mines"):
 		_lay_bubbles(attacker, attack)
 		return
+	if attack.has("bide"):
+		_release_bide(attacker, attack)
+		return
+	if attack.has("buff"):
+		attacker.boost(attack["boost"], attack["buff"])
+		popup(attacker.position, "POWER UP", Color.ORANGE)
+		if attack.has("thorns"):
+			attacker.bristle()
+		return
+	if attack.has("mine"):
+		_drop_mine(attacker, attack)
+		return
+	if attack.has("cloud"):
+		var cloud := GasCloud.new()
+		cloud.arena = self
+		cloud.caster = attacker
+		cloud.attack = attack
+		cloud.position = attacker.landing
+		units.add_child(cloud)
+		units.move_child(cloud, 0)  # under the monsters
+		return
+	if attack.has("aura"):
+		var aura := TearAura.new()
+		aura.arena = self
+		aura.caster = attacker
+		aura.attack = attack
+		units.add_child(aura)
+		units.move_child(aura, 0)  # under the monsters
+		return
+	if attack.has("haste"):
+		attacker.haste(attack["haste_speed"], attack["haste"])
+		var trail := FireTrail.new()
+		trail.arena = self
+		trail.caster = attacker
+		trail.attack = attack
+		units.add_child(trail)
+		units.move_child(trail, 0)  # under the monsters
+		return
+	# A thrown one hits round where it comes down.
+	var origin := attacker.landing if attack.has("throw") else attacker.position
+	if attack.has("spores"):
+		_show_burst(origin, attack["range"])
+	if attack.has("flash"):
+		_show_burst(origin, attack["range"], Color("fff27a"), 0.3)
+	if attack.has("heal"):
+		_show_burst(origin, attack["range"], Color("c9b8ff"), 1.1)
+		_heal_side(attacker, attack, origin, direction)
 	var first_hit: Monster = null
 	for target in opponents_of(attacker):
 		if target.is_down():
 			continue
-		if not AttackShape.contains(attack, attacker.position, direction, target.position, hit_pad(target)):
+		if not AttackShape.contains(attack, origin, direction, target.position, hit_pad(target)):
 			continue
-		if land_hit(attacker, attack, target) and first_hit == null:
-			first_hit = target
+		if land_hit(attacker, attack, target):
+			if attack.get("lunge", false) or attack.has("leap"):
+				_impact(attacker, attack, direction, target, first_hit == null)
+			elif attack.has("knockback"):
+				target.knock_back(target.position - attacker.position, attack["knockback"],
+						attack["stagger"])
+			if first_hit == null:
+				first_hit = target
 	if first_hit != null:
 		reward_hit(attacker, attack, first_hit)
+
+
+## Gives back HP to the caster's side within the attack, the caster too.
+func _heal_side(caster: Monster, attack: Dictionary, origin: Vector2, direction: Vector2) -> void:
+	var amount := MonsterData.heal_for(caster.stats["wis"], attack["heal"])
+	for friend in (team if caster.team == Monster.PLAYER_TEAM else enemies):
+		if friend.is_down() or friend.hp >= friend.max_hp:
+			continue
+		if AttackShape.contains(attack, origin, direction, friend.position, Monster.RADIUS):
+			friend.heal(amount)
+			popup(friend.position, "+" + MonsterData.shown(amount), Color.LIGHT_GREEN)
+
+
+## The feel of a dash or a leap hitting: the one hit is knocked away and the attacker
+## back, and the view shakes. A dash does so when it gets there.
+func _impact(attacker: Monster, attack: Dictionary, direction: Vector2, target: Monster,
+		first: bool) -> void:
+	var away := target.position - attacker.position
+	var delay := 0.0
+	if attack.get("lunge", false):
+		delay = clampf(away.dot(direction) / attack["range"], 0.0, 1.0) * attack["strike"]
+		away = direction
+	target.jolt(away, delay)
+	if attack.has("knockback"):
+		target.knock_back(direction, attack["knockback"], attack["stagger"], delay,
+				attack.get("follow_up", false))
+	if first:
+		attacker.jolt(-away, delay)
+		if attacker == controlled and not attack.get("light", false):
+			_shake_left = SHAKE_TIME
+
+
+func _release_bide(caster: Monster, attack: Dictionary) -> void:
+	var damage := caster.stored * float(attack["bide"])
+	caster.stored = 0.0
+	_show_burst(caster.position, attack["range"], Color("ff8a50"), 0.4)
+	for target in opponents_of(caster):
+		if target.is_down() or not AttackShape.contains(attack, caster.position, Vector2.RIGHT,
+				target.position, hit_pad(target)):
+			continue
+		if damage > 0.0:
+			if not target.receive_hit(damage, true, attack["stagger"]):
+				continue
+			popup(target.position, MonsterData.shown(damage),
+					Color.YELLOW if caster.team == Monster.PLAYER_TEAM else Color.TOMATO)
+		target.knock_back(target.position - caster.position, attack["push"], attack["stagger"])
+
+
+func _drop_mine(caster: Monster, attack: Dictionary) -> void:
+	for child in units.get_children():
+		if child is SpikeMine and child.caster == caster:
+			child.queue_free()
+	var mine := SpikeMine.new()
+	mine.arena = self
+	mine.caster = caster
+	mine.attack = attack
+	mine.position = caster.position
+	units.add_child(mine)
+	units.move_child(mine, 0)  # under the monsters
+
+
+## A mine going off: it hits every opponent of the caster within its range.
+func explode(caster: Monster, attack: Dictionary, at: Vector2) -> void:
+	_show_burst(at, attack["range"], Color("e0603a"))
+	for target in opponents_of(caster):
+		if not target.is_down() and AttackShape.contains(attack, at, Vector2.RIGHT, target.position, hit_pad(target)):
+			land_hit(caster, attack, target)
 
 
 ## Spreads a bubble field evenly round where it was thrown.
 func _lay_bubbles(caster: Monster, attack: Dictionary) -> void:
 	var count: int = attack["mines"]
+	# Turned and jittered each cast, one bubble to a ring, so that casts differ.
+	var turn := randf() * TAU
 	for i in count:
 		var bubble := FieldBubble.new()
 		bubble.arena = self
@@ -323,7 +456,7 @@ func _lay_bubbles(caster: Monster, attack: Dictionary) -> void:
 		bubble.attack = attack.duplicate()
 		# So that a field does not stagger an enemy over and over.
 		bubble.attack["special"] = false
-		var at := Vector2.from_angle(i * 2.4) * float(attack["range"]) * sqrt((i + 0.5) / count)
+		var at := Vector2.from_angle(turn + i * 2.4 + randf_range(-0.5, 0.5)) 				* float(attack["range"]) * sqrt((i + randf()) / count)
 		# Nearer the middle when it would be outside the floor.
 		for step in 10:
 			if ArenaFloor.depth(caster.landing + at - ArenaFloor.CENTER) >= Monster.RADIUS:
@@ -343,24 +476,73 @@ func hit_pad(target: Monster) -> float:
 func land_hit(attacker: Monster, attack: Dictionary, target: Monster) -> bool:
 	# A special attack hits with int against wis, others with atk against def.
 	var by_int: bool = attack.get("uses_int", false)
-	var strength: float = attacker.stats["int" if by_int else "atk"]
-	var defence: float = target.stats["wis" if by_int else "def"]
+	var by_wis: bool = attack.get("uses_wis", false)
+	var strength: float = attacker.stats["wis" if by_wis else ("int" if by_int else "atk")]
+	var defence: float = target.stats["wis" if by_int or by_wis else "def"]
 	var damage := MonsterData.damage_for(strength, attack["damage"], defence)
 	var at := target.position
+	var spored := not target.spore.is_empty()
+	var hp_before := target.hp
 	if target.receive_hit(damage, attack["special"], attack.get("stagger", 0.0)):
 		popup(at, MonsterData.shown(damage), Color.YELLOW if attacker.team == Monster.PLAYER_TEAM else Color.TOMATO)
+		_after_hit(attacker, attack, target, minf(damage, hp_before))
+		if spored:
+			_burst_spore(target)
+		elif attack.has("spores"):
+			target.add_spore({"caster": attacker, "attack": attack}, attack["spores"])
 		return true
 	if target.state == Monster.State.DODGE:
 		popup(at, "dodged", Color.SKY_BLUE)
 	return false
 
 
-## MP for a basic hit of yours, and the allies follow who you hit.
+## What the passives of the two do about a hit that landed.
+func _after_hit(attacker: Monster, attack: Dictionary, target: Monster, damage: float) -> void:
+	# Melee: a physical hit that is not a projectile.
+	if target.is_thorny() and not attack.get("uses_int", false) and not attack.has("shot"):
+		var back := damage * MonsterData.THORNS_SHARE
+		popup(attacker.position, MonsterData.shown(back), Color.ORCHID)
+		attacker.drain(back)
+	if attack.has("leech") and not attacker.is_down():
+		var drunk := damage * float(attack["leech"])
+		attacker.heal(drunk)
+		popup(attacker.position, "+" + MonsterData.shown(drunk), Color.LIGHT_GREEN)
+	if target.passive() == "mitosis" and not target.is_down() and randf() < MonsterData.MITOSIS_CHANCE:
+		var healed := target.max_hp * MonsterData.MITOSIS_HEAL
+		target.heal(healed)
+		popup(target.position, "+" + MonsterData.shown(healed), Color.LIGHT_GREEN)
+
+
+## The spore on `carrier` goes off: the shower's hit again on its side round it.
+func _burst_spore(carrier: Monster) -> void:
+	var at := carrier.position
+	var spore := carrier.take_spore()
+	var caster: Monster = spore["caster"]
+	var attack: Dictionary = spore["attack"].duplicate()
+	attack.erase("spores")
+	attack["special"] = true
+	attack["stagger"] = MonsterData.SPORE_BURST_STAGGER
+	_show_burst(at, attack["range"])
+	for target in opponents_of(caster):
+		if not target.is_down() and AttackShape.contains(attack, at, Vector2.RIGHT, target.position, hit_pad(target)):
+			land_hit(caster, attack, target)
+
+
+func _show_burst(at: Vector2, radius: float, color := Color("8fbf4a"), seconds := 0.35) -> void:
+	var burst := Burst.new()
+	burst.color = color
+	burst.seconds = seconds
+	burst.position = at
+	burst.radius = radius
+	popups.add_child(burst)
+
+
+## MP for a basic hit, and your allies follow who you hit.
 func reward_hit(attacker: Monster, attack: Dictionary, first_hit: Monster) -> void:
-	if attacker.team != Monster.PLAYER_TEAM:
-		return
 	if not attack["special"]:
 		attacker.gain_mp(attack.get("mp", MonsterData.MP_PER_HIT))
+	if attacker.team != Monster.PLAYER_TEAM:
+		return
 	if attacker == controlled and not first_hit.is_down() and focus_target != first_hit:
 		focus_target = first_hit
 		print("[Arena] allies are asked to focus %s" % focus_target.display_name)
@@ -441,6 +623,9 @@ func _spawn_monster(id: String, team_id: int, at: Vector2, scale_factor: float,
 	monster.setup(id, team_id, scale_factor, stat_override)
 	monster.struck.connect(_on_struck)
 	monster.went_down.connect(_on_went_down)
+	monster.revived.connect(func(m: Monster) -> void: popup(m.position, "REVIVED", Color.GOLD))
+	monster.burned.connect(func(m: Monster, damage: float) -> void:
+		popup(m.position, MonsterData.shown(damage), Color.ORANGE))
 	return monster
 
 

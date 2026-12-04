@@ -1,0 +1,50 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// Mourner's nine frames, in the standard order, following Sob's sheet: tears and eyes carry the poses.
+public class Mourner {
+ static Color W=Color.FromArgb(255,255,255,255), G=Color.FromArgb(255,200,200,200), K=Color.FromArgb(255,0,0,0);
+ static string[] Upper={"body","hair","eyes","mouth","tears","arm_left","arm_right"};
+ static void Eyes(Frame f,string[] shape,int dy){f.Clear("eyes",0,0,47,47);f.Draw("eyes",16,16+dy,W,shape);f.Draw("eyes",29,16+dy,W,shape);}
+ // the tear streams only, the puddle on the ground stays
+ // the weight shifts from side to side over the arm that stays down
+ static string[] Sway={"body","hair","eyes","mouth","tears","arm_left","arm_right"};
+ static void NoStreams(Frame f){f.Clear("tears",0,0,47,43);}
+ public static List<Frame> Build(Frame b){
+  // black body behind the eyes, tears and mouth, so taking them away leaves no hole
+  for(int y=0;y<=44;y++)for(int x=0;x<48;x++)if(!Frame.On(b.L["body"][x,y])&&(Frame.On(b.L["eyes"][x,y])||Frame.On(b.L["tears"][x,y])||Frame.On(b.L["mouth"][x,y])))b.Put("body",x,y,K);
+  var fr=new List<Frame>();
+  // walk: bob down and up, arms reach forward one after the other
+  var w1=b.Copy();
+  var w2=b.Copy();foreach(var n in Sway)w2.Shift(n,1,0);w2.Squash(Upper,30,1);w2.Shift("arm_left",0,-2);w2.Shift("claws_left",0,-2);
+  var w3=b.Copy();w3.Squash(Upper,30,-1);
+  var w4=b.Copy();foreach(var n in Sway)w4.Shift(n,-1,0);w4.Squash(Upper,30,1);w4.Shift("arm_right",0,-2);w4.Shift("claws_right",0,-2);
+  fr.Add(w1);fr.Add(w2);fr.Add(w3);fr.Add(w4);
+  // happy: closed arcs, no tears, a little taller
+  var h=b.Copy();h.Squash(Upper,30,-1);NoStreams(h);h.Clear("tears",0,44,47,47);
+  Eyes(h,new[]{"..####..",".##..##.","##....##","#......#"},2);fr.Add(h);
+  // sleep: sunk down, eyes shut in a line, one small drop, mouth a short line
+  var s=b.Copy();s.Squash(Upper,32,2);NoStreams(s);
+  Eyes(s,new[]{"########",".######."},4);s.Draw("tears",33,24,W,"#","#");
+  s.Clear("mouth",0,0,47,47);s.Draw("mouth",24,32,W,"######");fr.Add(s);
+  // attack: arms up, angry slanted eyes, mouth opened wide
+  var a=b.Copy();
+  foreach(var n in new[]{"arm_left","claws_left"})a.Shift(n,0,-3);
+  foreach(var n in new[]{"arm_right","claws_right"})a.Shift(n,0,-3);
+  // angry: the top of each eye cut off along a brow slanting down to the middle
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){if(x<=24&&y<17.5+(x-16)*0.55)a.Put("eyes",x,y,new Color());if(x>24&&y<17.5+(36-x)*0.55)a.Put("eyes",x,y,new Color());}
+  var m=(Color[,])a.L["mouth"].Clone();a.Clear("mouth",0,0,47,47);
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){if(!Frame.On(m[x,y]))continue;if(y<=31)a.Put("mouth",x,y-1,m[x,y]);else a.Put("mouth",x,y+1,m[x,y]);}
+  a.Draw("mouth",24,31,K,"######");fr.Add(a);
+  // cast: crying in floods, wide streams, a big puddle and sparkles around
+  var c=b.Copy();
+  for(int y=23;y<=44;y++){c.Put("tears",17,y,W);c.Put("tears",22,y,G);c.Put("tears",30,y,W);c.Put("tears",35,y,G);}
+  for(int x=6;x<=42;x++){c.Put("tears",x,45,W);c.Put("tears",x,46,W);}c.Put("tears",5,46,G);c.Put("tears",43,46,G);
+  foreach(var p in new[]{new[]{9,10},new[]{39,8},new[]{4,26},new[]{44,22}})c.Draw("tears",p[0]-1,p[1]-1,W,".#.","###",".#.");
+  fr.Add(c);
+  // faint: collapsed, X eyes, no tears, grey puddle
+  var t=b.Copy();t.Squash(new[]{"body","hair","eyes","mouth","tears","arm_left","arm_right"},32,4);t.Clear("tears",0,0,47,47);
+  Eyes(t,new[]{"##....##",".##..##.","..####..","...##...","..####..",".##..##.","##....##"},4);
+  t.Clear("mouth",0,0,47,47);t.Draw("mouth",23,34,W,"#.#.#.#.",".#.#.#.#");
+  for(int x=7;x<=40;x++)t.Put("tears",x,47,G);
+  fr.Add(t);
+  return fr;}
+}

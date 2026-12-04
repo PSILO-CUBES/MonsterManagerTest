@@ -1,0 +1,51 @@
+using System; using System.IO; using System.IO.Compression; using System.Drawing; using System.Drawing.Imaging; using System.Collections.Generic; using System.Linq; using System.Text;
+// Frames built from the layers of a one-frame Aseprite file; written as a 3x3 sheet (2x2 art pixels)
+// and as a layered, tagged Aseprite file with the nine frames.
+public class Frame {
+ public int N; public List<string> Order; public Dictionary<string,Color[,]> L=new Dictionary<string,Color[,]>();
+ public Frame(int n,List<string> order){N=n;Order=order;foreach(var o in order)L[o]=new Color[n,n];}
+ public Frame Copy(){var f=new Frame(N,Order);foreach(var k in L.Keys)f.L[k]=(Color[,])L[k].Clone();return f;}
+ public static bool On(Color c){return c.A>0;}
+ public void Shift(string layer,int dx,int dy){var s=L[layer];var o=new Color[N,N];for(int y=0;y<N;y++)for(int x=0;x<N;x++){int sx=x-dx,sy=y-dy;if(sx>=0&&sy>=0&&sx<N&&sy<N)o[x,y]=s[sx,sy];}L[layer]=o;}
+ // everything above row r moves down k (k<0: up, the row above r is repeated to close the gap)
+ public void Squash(IEnumerable<string> layers,int r,int k){foreach(var name in layers){var s=L[name];var o=(Color[,])s.Clone();
+   if(k>0){for(int y=0;y<r+k&&y<N;y++)for(int x=0;x<N;x++){int sy=y-k;Color c=(sy>=0&&sy<r)?s[x,sy]:new Color();if(y<r||On(c))o[x,y]=c;}}
+   else{int u=-k;for(int y=0;y<r;y++)for(int x=0;x<N;x++){int sy=y+u;o[x,y]=sy<r?s[x,sy]:s[x,r-1];}}
+   L[name]=o;}}
+ public void Clear(string layer,int x0,int y0,int x1,int y1){for(int y=Math.Max(0,y0);y<=Math.Min(N-1,y1);y++)for(int x=Math.Max(0,x0);x<=Math.Min(N-1,x1);x++)L[layer][x,y]=new Color();}
+ public void Put(string layer,int x,int y,Color c){if(x>=0&&y>=0&&x<N&&y<N)L[layer][x,y]=c;}
+ // rows of text: '#' paints c, '.' leaves, ' ' leaves
+ public void Draw(string layer,int x0,int y0,Color c,params string[] rows){for(int j=0;j<rows.Length;j++)for(int i=0;i<rows[j].Length;i++)if(rows[j][i]=='#')Put(layer,x0+i,y0+j,c);}
+ public Color[,] Flat(){var o=new Color[N,N];foreach(var k in Order){var s=L[k];for(int y=0;y<N;y++)for(int x=0;x<N;x++)if(On(s[x,y]))o[x,y]=s[x,y];}return o;}
+}
+public class Anim48 {
+ public static Frame Load(string file){
+  var d=File.ReadAllBytes(file);int W=BitConverter.ToUInt16(d,8);int p=128;int chunks=(int)BitConverter.ToUInt32(d,p+12);if(chunks==0)chunks=BitConverter.ToUInt16(d,p+6);p+=16;
+  var names=new List<string>();var cels=new Dictionary<int,Color[,]>();
+  for(int c=0;c<chunks;c++){int size=BitConverter.ToInt32(d,p);int type=BitConverter.ToUInt16(d,p+4);int q=p+6;
+   if(type==0x2004){int nl=BitConverter.ToUInt16(d,q+16);names.Add(Encoding.UTF8.GetString(d,q+18,nl));}
+   if(type==0x2005){int li=BitConverter.ToUInt16(d,q);int x=BitConverter.ToInt16(d,q+2),y=BitConverter.ToInt16(d,q+4);int ct=BitConverter.ToUInt16(d,q+7);int w=BitConverter.ToUInt16(d,q+16),h=BitConverter.ToUInt16(d,q+18);
+    byte[] px=new byte[w*h*4];if(ct==0)Array.Copy(d,q+20,px,0,px.Length);else{var ds=new DeflateStream(new MemoryStream(d,q+22,size-6-22),CompressionMode.Decompress);int r=0;while(r<px.Length){int k=ds.Read(px,r,px.Length-r);if(k<=0)break;r+=k;}}
+    var g=new Color[W,W];for(int j=0;j<h;j++)for(int i=0;i<w;i++){int o=(j*w+i)*4;if(px[o+3]==0)continue;int X=x+i,Y=y+j;if(X>=0&&Y>=0&&X<W&&Y<W)g[X,Y]=Color.FromArgb(px[o+3],px[o],px[o+1],px[o+2]);}cels[li]=g;}
+   p+=size;}
+  var f=new Frame(W,names);for(int i=0;i<names.Count;i++)if(cels.ContainsKey(i))f.L[names[i]]=cels[i];return f;}
+ public static void Sheet(List<Frame> fr,string png,string preview,int k){int n=fr[0].N,cell=n*2;var b=new Bitmap(cell*3,cell*3,PixelFormat.Format32bppArgb);
+  for(int i=0;i<fr.Count;i++){var f=fr[i].Flat();int ox=(i%3)*cell,oy=(i/3)*cell;for(int y=0;y<n;y++)for(int x=0;x<n;x++)if(Frame.On(f[x,y]))for(int a=0;a<2;a++)for(int e=0;e<2;e++)b.SetPixel(ox+x*2+a,oy+y*2+e,f[x,y]);}
+  b.Save(png,ImageFormat.Png);
+  var pv=new Bitmap(cell*3*k+40,cell*3*k+40);using(var g=Graphics.FromImage(pv)){g.Clear(ColorTranslator.FromHtml("#4f8a3c"));g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+   g.DrawImage(b,new Rectangle(20,20,cell*3*k,cell*3*k));var pen=new Pen(Color.FromArgb(60,0,0,0));for(int i=1;i<3;i++){g.DrawLine(pen,20+i*cell*k,20,20+i*cell*k,20+cell*3*k);g.DrawLine(pen,20,20+i*cell*k,20+cell*3*k,20+i*cell*k);}}
+  pv.Save(preview,ImageFormat.Png);}
+ static void Chunk(BinaryWriter w,ushort type,Action<BinaryWriter> f){var ms=new MemoryStream();var b=new BinaryWriter(ms);f(b);w.Write((uint)(6+ms.Length));w.Write(type);w.Write(ms.ToArray());}
+ static void Str(BinaryWriter w,string s){var b=Encoding.UTF8.GetBytes(s);w.Write((ushort)b.Length);w.Write(b);}
+ public static string Ase(List<Frame> fr,string file){int n=fr[0].N;var order=fr[0].Order;var body=new MemoryStream();var w=new BinaryWriter(body);
+  for(int fi=0;fi<fr.Count;fi++){var ms=new MemoryStream();var b=new BinaryWriter(ms);int chunks=0;
+   if(fi==0){foreach(var name in order){Chunk(b,0x2004,q=>{q.Write((ushort)3);q.Write((ushort)0);q.Write((ushort)0);q.Write((ushort)0);q.Write((ushort)0);q.Write((ushort)0);q.Write((byte)255);q.Write(new byte[3]);Str(q,name);});chunks++;}
+    Chunk(b,0x2018,q=>{var t=new[]{"walk","happy","sleep","attack","cast","faint"};int[] from={0,4,5,6,7,8},to={3,4,5,6,7,8};q.Write((ushort)6);q.Write(new byte[8]);for(int i=0;i<6;i++){q.Write((ushort)from[i]);q.Write((ushort)to[i]);q.Write((byte)0);q.Write((ushort)0);q.Write(new byte[6]);q.Write(new byte[]{(byte)(60+i*35),140,(byte)(220-i*30)});q.Write((byte)0);Str(q,t[i]);}});chunks++;}
+   for(int li=0;li<order.Count;li++){var L=fr[fi].L[order[li]];bool any=false;foreach(var c in L)if(Frame.On(c))any=true;if(!any)continue;int idx=li;
+    Chunk(b,0x2005,q=>{q.Write((ushort)idx);q.Write((short)0);q.Write((short)0);q.Write((byte)255);q.Write((ushort)0);q.Write((short)0);q.Write(new byte[5]);q.Write((ushort)n);q.Write((ushort)n);
+     for(int y=0;y<n;y++)for(int x=0;x<n;x++){var c=L[x,y];if(!Frame.On(c))q.Write(0);else{q.Write(c.R);q.Write(c.G);q.Write(c.B);q.Write(c.A);}}});chunks++;}
+   w.Write((uint)(16+ms.Length));w.Write((ushort)0xF1FA);w.Write((ushort)Math.Min(chunks,0xFFFF));w.Write((ushort)200);w.Write(new byte[2]);w.Write((uint)chunks);w.Write(ms.ToArray());}
+  var fs=new MemoryStream();w=new BinaryWriter(fs);w.Write((uint)(128+body.Length));w.Write((ushort)0xA5E0);w.Write((ushort)fr.Count);w.Write((ushort)n);w.Write((ushort)n);w.Write((ushort)32);w.Write((uint)1);w.Write((ushort)200);w.Write((uint)0);w.Write((uint)0);w.Write((byte)0);w.Write(new byte[3]);w.Write((ushort)0);w.Write((byte)1);w.Write((byte)1);w.Write(new byte[128-(int)fs.Position]);w.Write(body.ToArray());
+  File.WriteAllBytes(file,fs.ToArray());return file;}
+ public static void Gif(List<Frame> fr,int[] idx,string file,int k){/* walk preview as separate pngs side by side is enough */}
+}

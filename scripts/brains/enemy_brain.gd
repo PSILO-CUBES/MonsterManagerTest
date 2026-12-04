@@ -11,6 +11,8 @@ var _strafe := 1.0 if randf() < 0.5 else -1.0
 
 func think(me: Monster, delta: float) -> void:
 	me.move_intent = Vector2.ZERO
+	if me.is_stalking() and target != null and not target.is_down():
+		me.move_intent = me.position.direction_to(target.position)
 	if me.state != Monster.State.FREE:
 		return
 	_retarget_left -= delta
@@ -25,9 +27,17 @@ func think(me: Monster, delta: float) -> void:
 	var direction := to.normalized()
 	var reach: float = me.basic_attack()["range"]
 
+	if me.is_guarding():
+		me.move_intent = direction if distance > Monster.RADIUS * 2.0 else Vector2.ZERO
+		me.try_attack(direction)
+		return
 	if me.tired:
 		me.move_intent = -direction * 0.4
 		return
+	if me.special_ready() and distance <= AttackShape.reach(me.special_attack()) * 0.8:
+		if me.try_special(to):
+			print("[%s] uses %s on %s" % [me.display_name, me.attack["id"], target.display_name])
+			return
 	if _cooldown <= 0.0 and me.attack_ready() and distance <= reach * 0.85:
 		if me.try_attack(direction):
 			_cooldown = randf_range(0.5, 1.1) * me.recovery_scale

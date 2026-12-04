@@ -1,0 +1,46 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// The fat slime's nine frames, standard order. Eyes and mouth are dark #414141, the body greys at alpha 230.
+public class FatSheet {
+ static Color B=Color.FromArgb(255,0x41,0x41,0x41), Wt=Color.FromArgb(255,255,255,255), Body=Color.FromArgb(230,0x69,0x6a,0x6a), Dark=Color.FromArgb(230,0x4b,0x4c,0x4e);
+ static string[] Upper={"body","belly","head","arm_left","arm_right","stalk","ball","face"};
+ static string[] Top={"ball","stalk"};
+ static void ClearEyes(Frame f,int dy){f.Clear("face",15,17+dy,21,22+dy);f.Clear("face",25,17+dy,31,22+dy);}
+ static void Eyes(Frame f,int dy,params string[] shape){ClearEyes(f,dy);f.Draw("face",16,19+dy,B,shape);f.Draw("face",26,19+dy,B,shape);}
+ static void ClearMouth(Frame f,int dy){f.Clear("face",15,23+dy,31,28+dy);}
+ static void Sparkle(Frame f,int x,int y){f.Draw("face",x-1,y-1,Wt,".#.","###",".#.");}
+ public static List<Frame> Build(Frame b){
+  // plain body behind the face, so changing the face leaves no hole
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++)if(Frame.On(b.L["face"][x,y])&&!Frame.On(b.L["head"][x,y]))b.Put("head",x,y,Body);
+  var fr=new List<Frame>();
+  // walk: waddle, leaning over the foot that stays down while the other lifts; the ball lags a step
+  var w1=b.Copy();
+  var w2=b.Copy();foreach(var n in Upper)w2.Shift(n,1,0);w2.Squash(Upper,38,1);w2.Shift("foot_right",0,-2);
+  var w3=b.Copy();w3.Squash(Upper,38,-1);foreach(var n in Top)w3.Shift(n,0,-1);
+  var w4=b.Copy();foreach(var n in Upper)w4.Shift(n,-1,0);w4.Squash(Upper,38,1);w4.Shift("foot_left",0,-2);
+  fr.Add(w1);fr.Add(w2);fr.Add(w3);fr.Add(w4);
+  // happy: closed arcs, arms up, ball bounces
+  var h=b.Copy();h.Squash(Upper,38,-1);h.Shift("arm_left",0,-3);h.Shift("arm_right",0,-3);foreach(var n in Top)h.Shift(n,0,-2);
+  Eyes(h,-1,".###.","#...#");fr.Add(h);
+  // sleep: sunk down, eyes shut in soft curves, small mouth, ball settled lower
+  var s=b.Copy();s.Squash(Upper,38,2);foreach(var n in Top)s.Shift(n,0,1);
+  Eyes(s,2,"#...#",".###.");ClearMouth(s,2);s.Draw("face",21,27,B,"####");fr.Add(s);
+  // attack: arms raised, angry brows, mouth wide open
+  var a=b.Copy();a.Shift("arm_left",0,-4);a.Shift("arm_right",0,-4);
+  a.Draw("face",15,16,B,"##","..##","....#");a.Draw("face",28,16,B,"...##",".##","#");
+  a.Clear("face",17,18,19,18);a.Clear("face",27,18,29,18);
+  for(int y=24;y<=26;y++)for(int x=17;x<=27;x++)a.Put("face",x,y,B);
+  fr.Add(a);
+  // cast: ball lifted high and glowing, arms up, eyes wide
+  var c=b.Copy();c.Shift("arm_left",0,-3);c.Shift("arm_right",0,-3);foreach(var n in Top)c.Shift(n,0,-3);
+  Sparkle(c,17,2);Sparkle(c,31,1);Sparkle(c,15,8);Sparkle(c,33,7);fr.Add(c);
+  // faint: collapsed, X eyes, wavy mouth, the ball fallen off onto the ground
+  var t=b.Copy();t.Squash(Upper,38,4);t.Clear("stalk",0,0,47,47);t.Shift("ball",9,6);for(int y=0;y<48;y++)for(int x=0;x<48;x++)if(Frame.On(t.L["ball"][x,y])&&(y+1>=48||!Frame.On(t.L["ball"][x,y+1])||x+1>=48||!Frame.On(t.L["ball"][x+1,y])))t.Put("ball",x,y,Dark);
+  Eyes(t,4,"#...#",".#.#.","..#..",".#.#.","#...#");t.Clear("face",15,21,31,27);
+  t.Draw("face",16,21,B,"#...#",".#.#.","..#..",".#.#.","#...#");t.Draw("face",26,21,B,"#...#",".#.#.","..#..",".#.#.","#...#");
+  ClearMouth(t,4);t.Draw("face",18,29,B,"#.#.#.#.#.",".#.#.#.#.#");
+  fr.Add(t);
+  foreach(var f in fr)Fill(f);
+  return fr;}
+ // close one-pixel gaps that moving parts open up inside the body
+ static void Fill(Frame f){for(int pass=0;pass<2;pass++){var o=f.Flat();for(int y=1;y<47;y++)for(int x=1;x<47;x++){if(Frame.On(o[x,y]))continue;if((Frame.On(o[x-1,y])&&Frame.On(o[x+1,y]))||(Frame.On(o[x,y-1])&&Frame.On(o[x,y+1])))f.Put("body",x,y,Body);}}}
+}

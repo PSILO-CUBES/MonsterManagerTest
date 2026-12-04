@@ -10,7 +10,7 @@ signal skin_chosen(theme_id: String)
 
 ## The shops and their categories. Add a name to get another tab, and fill it in _fill().
 const SHOPS := {
-	"Shop": ["Supplies", "Stations", "Hunting", "Modules"],
+	"Shop": ["Ranch", "Stations", "Hunting", "Modules"],
 	"Gem Shop": ["Hub Skins"],
 }
 const BAR_WIDTH := 240.0
@@ -117,10 +117,16 @@ func _fill() -> void:
 			var card := SkinCard.new(theme_id)
 			card.pressed.connect(_pick_skin.bind(theme_id))
 			_cards.add_child(card)
-	elif category == "Supplies":
+	elif category == "Ranch":
+		_heading("Supplies")
 		for kind: String in RanchData.SUPPLY_PRICES:
 			var card := ShopCard.new("", RanchData.SUPPLY_PRICES[kind], kind)
 			card.pressed.connect(func() -> void: Game.buy_supply(kind))
+			_cards.add_child(card)
+		_heading("Upgrades")
+		for id: String in RanchData.UPGRADES:
+			var card := ShopCard.new("", RanchData.UPGRADES[id]["price"], "", "", "", id)
+			card.pressed.connect(func() -> void: Game.buy_upgrade(id))
 			_cards.add_child(card)
 	elif category == "Modules":
 		for id: String in ModuleData.MODULES:
@@ -145,6 +151,18 @@ func _fill() -> void:
 			card.pressed.connect(func() -> void: Game.buy_station(station_id))
 			_cards.add_child(card)
 	_page.queue_redraw()
+
+
+## A title over the cards that follow, on a line of its own.
+func _heading(text: String) -> void:
+	var label := Label.new()
+	label.text = text
+	label.custom_minimum_size.x = _cards.size.x
+	label.add_theme_font_size_override("font_size", RanchArt.BIG)
+	label.add_theme_color_override("font_color", PAPER)
+	label.add_theme_color_override("font_outline_color", INK)
+	label.add_theme_constant_override("outline_size", 6)
+	_cards.add_child(label)
 
 
 func _draw_page() -> void:

@@ -48,7 +48,7 @@ In the game, with stats and attacks that are placeholders: Shellter (from Tidlet
 are still called `yellow`, `star` and `violet`. Puff and Glow have no wild place yet.
 Also in: Lizard, Croc, Redhorn, Pibble, Fluff, Egg, Helmer, Teddy, Luna, Meggstic, Sob and Skopt. Lizard, Croc, Redhorn, Fluff and Egg are working names.
 In `art_preview/` Helmer to Meggstic are `guardian`, `striker`, `healer` and `mystic`. None has a wild place.
-`redhorn.png`, `pibble.png`, `fluff.png`, `egg.png`, `helmer.png`, `teddy.png`, `luna.png` and `skopt.png` in `art/sprites/` are their sheets mirrored cell by cell; never flip the user's art unasked.
+`redhorn.png`, `pibble.png`, `fluff.png`, `egg.png`, `helmer.png`, `teddy.png`, `luna.png`, `skopt.png`, `sob.png` and `steeli.png` in `art/sprites/` are their sheets mirrored cell by cell; never flip the user's art unasked.
 A navy Shellter is kept in mind as a possible shiny.
 
 ## Format
@@ -175,3 +175,6 @@ Add corrections here as they come up, one line each, with the date.
 - 2026-12-02: Avoid outline-like lines around limbs, goofy faces and small, weak horns.
 - 2026-12-02: Preferred base form is `art_preview/dragon_idle_fixed.png` (the user's own edit; not v3): simple shapes, layered
   shading, horns rooted in the head. Big swept horns and a heavy brow read as an evolution.
+- 2026-12-03: Slimie's line (Slimie, Chubby, the fat slime) is "dyed": drawn in greys around `#696a6a`,
+  body at alpha 230 (0.9), eyes solid. The game swaps the grey for a random colour, keeping lighter
+  and darker greys lighter and darker, and the colour carries over when Slimie evolves.
