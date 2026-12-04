@@ -1,0 +1,43 @@
+using System; using System.Drawing; using System.Drawing.Imaging; using System.Collections.Generic;
+// Bunny feet for the Drillop: long rounded feet with the toes toward the viewer's side, a heel bump behind,
+// toe lines at the front, shaded from a white top to a lilac-grey underside. The near foot is in front and lower;
+// the far foot sits behind, a bit higher and darker. Fur pixels below row 40 are replaced; the drill stays on top.
+public class BunnyFeet {
+ static Color C(string h){return ColorTranslator.FromHtml(h);}
+ static Color Wt=C("#ffffff"),A=C("#f3f0f2"),Cc=C("#dcd7e0"),H=C("#bdb7c6"),D=C("#9a93a6"),Pad=C("#e8c9d4");
+ static bool InE(double x,double y,double cx,double cy,double rx,double ry){double a=(x-cx)/rx,b=(y-cy)/ry;return a*a+b*b<=1;}
+ // one foot: an oval with the toe end at tx side (dir -1 toes left, +1 toes right), a heel bump at the other end
+ static void Foot(Color[,] g,double cx,double cy,double rx,double ry,int dir,bool far){
+  var shape=new bool[48,48];
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){
+   bool on=InE(x,y,cx,cy,rx,ry)||InE(x,y,cx-dir*(rx-2),cy-1,2.6,2.2); // body of the foot + heel bump
+   // toes a little fatter and flatter at the front
+   on|=InE(x,y,cx+dir*(rx-2.5),cy+0.4,3.2,ry*0.95);
+   shape[x,y]=on&&y<48;}
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){if(!shape[x,y])continue;
+   bool up=y==0||!shape[x,y-1], dn=y==47||!shape[x,y+1], dn2=y>=46||!shape[x,y+2];
+   Color c=A;if(up)c=Wt;else if(dn)c=D;else if(dn2)c=H;else if(y>cy)c=Cc;
+   if(far){c=c==Wt?A:c==A?Cc:c==Cc?H:c==H?D:D;}
+   g[x,y]=c;}
+  // toe lines: three toes at the front end
+  int tx=(int)Math.Round(cx+dir*(rx-1));
+  for(int k=1;k<=2;k++){int x=tx-dir*(2*k);int top=-1;for(int y=0;y<48;y++)if(shape[x,y]){top=y;break;}
+   if(top>=0){g[x,top+1]=far?D:H;g[x,top+2]=far?D:H;}}
+  // a soft pad showing under the near foot's toes
+  if(!far){for(int x=0;x<48;x++)for(int y=0;y<48;y++)if(shape[x,y]&&(y==47||!shape[x,y+1])&&Math.Abs(x-(cx+dir*(rx-3)))<=2)g[x,y-1]=Pad;}
+ }
+ public static void Run(string src,string dst){
+  var b=new Bitmap(src);var g=new Color[48,48];
+  var fur=new HashSet<int>{Wt.ToArgb(),A.ToArgb(),Cc.ToArgb(),H.ToArgb(),D.ToArgb()};
+  var keep=new Color[48,48];
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=b.GetPixel(x,y);if(c.A==0)continue;
+   if(y>=41&&fur.Contains(c.ToArgb()))continue;           // old feet out
+   if(y>=41)keep[x,y]=c;                                   // the drill tip goes back on top
+   g[x,y]=c;}
+  Foot(g,37,42,6,2.9,1,true);   // far foot, toes to the right
+  Foot(g,23,43.6,7.5,3.3,-1,false);   // near foot, toes to the left
+  // legs run down into the feet: close any gap between the last leg row and the foot below
+  for(int x=0;x<48;x++){int last=-1;for(int y=34;y<=40;y++)if(g[x,y].A>0&&fur.Contains(g[x,y].ToArgb()))last=y;if(last<0)continue;for(int y=last+1;y<48&&g[x,y].A==0;y++){bool foot=false;for(int k=y;k<48;k++)if(g[x,k].A>0){foot=true;break;}if(!foot)break;g[x,y]=Cc;}}
+  for(int y=41;y<48;y++)for(int x=0;x<48;x++)if(keep[x,y].A>0)g[x,y]=keep[x,y];
+  var o=new Bitmap(48,48,PixelFormat.Format32bppArgb);for(int y=0;y<48;y++)for(int x=0;x<48;x++)if(g[x,y].A>0)o.SetPixel(x,y,g[x,y]);o.Save(dst,ImageFormat.Png);}
+}

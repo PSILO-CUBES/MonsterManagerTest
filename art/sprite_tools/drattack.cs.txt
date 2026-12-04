@@ -1,0 +1,17 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// The Drillop's attack: the front drill driven down and out and spinning, the back drill raised,
+// ears pressed back, brows down. Built from the idle with the new drills.
+public class DrAttack {
+ public static Frame Build(Frame idle,int phase){
+  var f=idle.Copy();
+  f.Shift("Front Arm",-1,2);f.Shift("Back Arm",1,-2);
+  f.Shift("Front Ear",0,-1);f.Shift("Back Ear",0,-1);
+  var K=ColorTranslator.FromHtml("#3d3d3d");
+  f.Draw("Face",20,9,K,"##..","..##");f.Draw("Face",31,9,K,"..##","##..");
+  var o=Drills.Run(f,phase);
+  // close gaps the moved arms leave, with the colour beside
+  var base0=idle.Flat();var fl=o.Flat();
+  for(int y=1;y<47;y++)for(int x=1;x<47;x++){if(fl[x,y].A>0||base0[x,y].A==0)continue;
+   if(fl[x-1,y].A>0&&fl[x+1,y].A>0)o.Put("Body",x,y,fl[x-1,y]);else if(fl[x,y-1].A>0&&fl[x,y+1].A>0)o.Put("Body",x,y,fl[x,y-1]);}
+  return o;}
+}

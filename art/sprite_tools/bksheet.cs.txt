@@ -1,0 +1,44 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// The bird knight, nine frames in the standard order, from the user's 48px idle.
+// Eyes: left x12-15 y13-16, right x23-26 y14-16, black #000000; under the brim the face is shade #498665.
+public class BkSheet {
+ static Color E=Color.FromArgb(255,0,0,0), F=Color.FromArgb(255,0x55,0xa6,0x7a), D=Color.FromArgb(255,0x49,0x86,0x65),
+  W=Color.FromArgb(255,255,255,255), G=Color.FromArgb(255,0xca,0xca,0xca), Glow=Color.FromArgb(255,0xd8,0xff,0xf0);
+ static string[] Upper={"helmet","head","body","wing","shield"};
+ // eyes back to plain face: shade at the brim, skin below; the beak stays
+ static void ClearEyes(Frame f,int dy){
+  foreach(var r in new[]{new[]{12,15},new[]{23,26}})for(int y=13+dy;y<=16+dy;y++)for(int x=r[0];x<=r[1];x++){
+   if(r[0]==12&&x==15&&y==16+dy)continue;var c=f.L["head"][x,y];if(c.A==0)continue;int v=c.ToArgb();
+   if(v==E.ToArgb()||v==G.ToArgb())f.Put("head",x,y,y<=14+dy?D:F);}}
+ static void Eyes(Frame f,int dy,string[] left,string[] right){ClearEyes(f,dy);f.Draw("head",12,13+dy,E,left);f.Draw("head",23,13+dy,E,right);}
+ static void Spark(Frame f,int x,int y){f.Draw("shield",x-1,y-1,W,".#.","###",".#.");}
+ public static List<Frame> Build(Frame b){
+  var fr=new List<Frame>();
+  // walk: a leg lifts while the body dips, the wing swings
+  var w1=b.Copy();
+  var w2=b.Copy();w2.Squash(Upper,36,1);w2.Shift("leg_left",0,-2);w2.Shift("wing",0,-1);
+  var w3=b.Copy();w3.Squash(Upper,36,-1);
+  var w4=b.Copy();w4.Squash(Upper,36,1);w4.Shift("leg_right",0,-2);w4.Shift("wing",0,1);
+  fr.Add(w1);fr.Add(w2);fr.Add(w3);fr.Add(w4);
+  // happy: eyes shut in arcs, wing raised, a little taller
+  var h=b.Copy();h.Squash(Upper,36,-1);h.Shift("wing",0,-3);
+  Eyes(h,-1,new[]{"","",".##.","#..#"},new[]{"","",".##.","#..#"});fr.Add(h);
+  // sleep: slumped, eyes shut in lines, shield lowered
+  var s=b.Copy();s.Squash(Upper,36,2);s.Shift("shield",0,1);
+  Eyes(s,2,new[]{"","","####"},new[]{"","","####"});fr.Add(s);
+  // attack: shield bash, out and up; eyes narrowed toward the beak; wing back
+  var a=b.Copy();a.Shift("shield",-1,-2);a.Shift("wing",1,-2);
+  Eyes(a,0,new[]{"","##..","####",".##."},new[]{"","..##","####",".##."});fr.Add(a);
+  // cast: shield raised, its emblem glowing, sparkles around it
+  var c=b.Copy();c.Shift("shield",0,-3);c.Shift("wing",0,-2);
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++)if(c.L["shield"][x,y].ToArgb()==W.ToArgb())c.Put("shield",x,y,Glow);
+  Spark(c,3,16);Spark(c,19,14);Spark(c,2,30);fr.Add(c);
+  // faint: collapsed, X eyes, helmet knocked crooked, wing drooping
+  var t=b.Copy();t.Squash(Upper,36,4);t.Shift("helmet",2,1);t.Shift("wing",0,2);
+  Eyes(t,4,new[]{"#..#",".##.",".##.","#..#"},new[]{"#..#",".##.",".##.","#..#"});fr.Add(t);
+  var base0=b.Flat();foreach(var f in fr)Fill(f,base0);
+  return fr;}
+ // close one-pixel gaps that moving parts open inside the figure, with the colour beside them
+ static void Fill(Frame f,Color[,] base0){var o=f.Flat();for(int y=1;y<47;y++)for(int x=1;x<47;x++){if(Frame.On(o[x,y])||!Frame.On(base0[x,y]))continue;
+   if(Frame.On(o[x-1,y])&&Frame.On(o[x+1,y]))f.Put("body",x,y,o[x-1,y]);else if(Frame.On(o[x,y-1])&&Frame.On(o[x,y+1]))f.Put("body",x,y,o[x,y-1]);}}
+}

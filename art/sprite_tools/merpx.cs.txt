@@ -1,0 +1,68 @@
+using System; using System.Drawing; using System.Drawing.Imaging; using System.Collections.Generic; using System.Linq;
+// A smooth drawing to a 48x48 sprite: block averages, alpha by coverage, body colours reduced with k-means,
+// the eyes (green), their white glints and the small red mark kept as their own colours.
+public class MerPx {
+ static bool Bg(Color c){return c.A<128||(c.R>245&&c.G>245&&c.B>245);}
+ static bool Green(Color c){return c.G>c.R+40&&c.G>c.B;}
+ static bool White(Color c){return c.R>235&&c.G>235&&c.B>235&&c.A>200;}
+ static bool Red(Color c){return c.R>100&&c.G<40&&c.B<40;}
+ public static Color[,] Run(string src,int bx0,int by0,double s,int ox,int oy,int k){
+  var b=new Bitmap(src);var o=new Color[48,48];var tag=new int[48,48];var avg=new double[48,48,3];
+  for(int Y=0;Y<48;Y++)for(int X=0;X<48;X++){int n=0,on=0,gr=0,wh=0,rd=0;double r=0,g=0,bl=0,gr_r=0,gr_g=0,gr_b=0;
+   for(double sy=by0+(Y-oy)*s;sy<by0+(Y-oy+1)*s;sy+=1.5)for(double sx=bx0+(X-ox)*s;sx<bx0+(X-ox+1)*s;sx+=1.5){int x=(int)sx,y=(int)sy;n++;if(x<0||y<0||x>=b.Width||y>=b.Height)continue;
+    var c=b.GetPixel(x,y);if(c.A<128)continue;on++;if(Green(c)){gr++;gr_r+=c.R;gr_g+=c.G;gr_b+=c.B;}else if(White(c))wh++;else if(Red(c))rd++;else{r+=c.R;g+=c.G;bl+=c.B;}}
+   if(n==0||on<n*0.5)continue;
+   int body=on-gr-wh-rd;
+   if(gr>n*0.3){tag[X,Y]=2;o[X,Y]=Color.FromArgb((int)(gr_r/gr),(int)(gr_g/gr),(int)(gr_b/gr));}
+   else if(rd>n*0.15){tag[X,Y]=3;o[X,Y]=Color.FromArgb(0x8c,0x00,0x00);}
+   else{tag[X,Y]=1;if(body==0)body=1;avg[X,Y,0]=r/body;avg[X,Y,1]=g/body;avg[X,Y,2]=bl/body;}
+   if(wh>n*0.08&&gr>0){tag[X,Y]=4;o[X,Y]=Color.White;}}
+  // k-means on the body colours
+  var pts=new List<double[]>();for(int Y=0;Y<48;Y++)for(int X=0;X<48;X++)if(tag[X,Y]==1)pts.Add(new[]{avg[X,Y,0],avg[X,Y,1],avg[X,Y,2]});
+  var cen=new List<double[]>();var sorted=pts.OrderBy(p=>p[0]+p[1]+p[2]).ToList();for(int i=0;i<k;i++)cen.Add((double[])sorted[(int)((i+0.5)*sorted.Count/k)].Clone());
+  Func<double[],int> near=p=>{int bi=0;double bd=1e18;for(int i=0;i<cen.Count;i++){double d=0;for(int j=0;j<3;j++)d+=(p[j]-cen[i][j])*(p[j]-cen[i][j]);if(d<bd){bd=d;bi=i;}}return bi;};
+  for(int it=0;it<30;it++){var sum=new double[k,3];var cnt=new int[k];foreach(var p in pts){int i=near(p);cnt[i]++;for(int j=0;j<3;j++)sum[i,j]+=p[j];}for(int i=0;i<k;i++)if(cnt[i]>0)for(int j=0;j<3;j++)cen[i][j]=sum[i,j]/cnt[i];}
+  for(int Y=0;Y<48;Y++)for(int X=0;X<48;X++)if(tag[X,Y]==1){var c=cen[near(new[]{avg[X,Y,0],avg[X,Y,1],avg[X,Y,2]})];o[X,Y]=Color.FromArgb((int)c[0],(int)c[1],(int)c[2]);}
+  // the eyes to two greens: darker above, lighter below
+  return o;}
+ public static void Save(Color[,] o,string file,int kk,bool green){var bm=new Bitmap(48*kk,48*kk);using(var g=Graphics.FromImage(bm)){if(green)g.Clear(Color.FromArgb(79,138,60));}
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++)if(o[x,y].A>0)for(int i=0;i<kk;i++)for(int j=0;j<kk;j++)bm.SetPixel(x*kk+i,y*kk+j,o[x,y]);bm.Save(file,ImageFormat.Png);}
+}
+using System; using System.Drawing; using System.Drawing.Imaging; using System.Collections.Generic; using System.Linq;
+// Second pass: body tones from k-means on block averages, smoothed with a mode filter, and the borders between
+// overlapping shapes (sharp colour jumps inside the drawing) kept as one darker tone, so hair, face and fins stay apart.
+// Eyes drawn as 2x5 ovals with a glint, from the drawing's eye positions.
+public class MerPx2 {
+ static bool Skip(Color c){return (c.G>c.R+30)||(c.R>235&&c.G>235&&c.B>235)||(c.R>100&&c.G<60);}
+ static int D(Color a,Color b){return Math.Abs(a.R-b.R)+Math.Abs(a.G-b.G)+Math.Abs(a.B-b.B);}
+ public static Color[,] Run(string src,int bx0,int by0,double s,int ox,int oy,int k,int thr,double edgeFrac){
+  var bmp=new Bitmap(src);int W=bmp.Width,H=bmp.Height;var px=new Color[W,H];
+  var bd=bmp.LockBits(new Rectangle(0,0,W,H),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);var raw=new int[W*H];System.Runtime.InteropServices.Marshal.Copy(bd.Scan0,raw,0,raw.Length);bmp.UnlockBits(bd);
+  for(int y=0;y<H;y++)for(int x=0;x<W;x++)px[x,y]=Color.FromArgb(raw[y*W+x]);
+  var edge=new bool[W,H];
+  for(int y=1;y<H-1;y++)for(int x=1;x<W-1;x++){var c=px[x,y];if(c.A<200)continue;
+   if(Skip(c))continue;foreach(var q in new[]{px[x+3<W?x+3:x,y],px[x,y+3<H?y+3:y]})if(q.A>=200&&!Skip(q)&&D(c,q)>thr){edge[x,y]=true;}}
+  var o=new Color[48,48];var tag=new int[48,48];var avg=new double[48,48,3];var ed=new bool[48,48];
+  for(int Y=0;Y<48;Y++)for(int X=0;X<48;X++){int n=0,on=0,ec=0,sk=0;double r=0,g=0,bl=0;
+   for(int sy=(int)(by0+(Y-oy)*s);sy<(int)(by0+(Y-oy+1)*s);sy++)for(int sx=(int)(bx0+(X-ox)*s);sx<(int)(bx0+(X-ox+1)*s);sx++){n++;if(sx<0||sy<0||sx>=W||sy>=H)continue;
+    var c=px[sx,sy];if(c.A<128)continue;on++;if(edge[sx,sy])ec++;if(Skip(c))continue;sk++;r+=c.R;g+=c.G;bl+=c.B;}
+   if(n==0||on<n*0.5)continue;tag[X,Y]=1;if(sk==0){sk=1;r=0xe6;g=0xa8;bl=0x52;}avg[X,Y,0]=r/sk;avg[X,Y,1]=g/sk;avg[X,Y,2]=bl/sk;ed[X,Y]=ec>s*edgeFrac;}
+  var pts=new List<double[]>();for(int Y=0;Y<48;Y++)for(int X=0;X<48;X++)if(tag[X,Y]==1)pts.Add(new[]{avg[X,Y,0],avg[X,Y,1],avg[X,Y,2]});
+  var cen=new List<double[]>();var sorted=pts.OrderBy(p=>p[0]+p[1]+p[2]).ToList();for(int i=0;i<k;i++)cen.Add((double[])sorted[(int)((i+0.5)*sorted.Count/k)].Clone());
+  Func<double[],int> near=p=>{int bi=0;double bdd=1e18;for(int i=0;i<cen.Count;i++){double d=0;for(int j=0;j<3;j++)d+=(p[j]-cen[i][j])*(p[j]-cen[i][j]);if(d<bdd){bdd=d;bi=i;}}return bi;};
+  for(int it=0;it<40;it++){var sum=new double[k,3];var cnt=new int[k];foreach(var p in pts){int i=near(p);cnt[i]++;for(int j=0;j<3;j++)sum[i,j]+=p[j];}for(int i=0;i<k;i++)if(cnt[i]>0)for(int j=0;j<3;j++)cen[i][j]=sum[i,j]/cnt[i];}
+  var lab=new int[48,48];for(int Y=0;Y<48;Y++)for(int X=0;X<48;X++)lab[X,Y]=tag[X,Y]==1?near(new[]{avg[X,Y,0],avg[X,Y,1],avg[X,Y,2]}):-1;
+  // mode filter: a lone pixel takes the label most of its 4 neighbours share (not across borders)
+  var l2=(int[,])lab.Clone();
+  for(int Y=1;Y<47;Y++)for(int X=1;X<47;X++){if(lab[X,Y]<0||ed[X,Y])continue;var cnt=new Dictionary<int,int>();
+   foreach(var d in new[]{new[]{1,0},new[]{-1,0},new[]{0,1},new[]{0,-1}}){int v=lab[X+d[0],Y+d[1]];if(v<0||ed[X+d[0],Y+d[1]])continue;cnt[v]=cnt.ContainsKey(v)?cnt[v]+1:1;}
+   if(cnt.Count>0){var best=cnt.OrderByDescending(kv=>kv.Value).First();if(best.Value>=3&&!cnt.ContainsKey(lab[X,Y]))l2[X,Y]=best.Key;}}
+  // the edge tone: the darkest body colour, a step darker
+  var dark=cen.OrderBy(c=>c[0]+c[1]+c[2]).First();var Edge=Color.FromArgb((int)(dark[0]*0.88),(int)(dark[1]*0.8),(int)(dark[2]*0.75));
+  for(int Y=0;Y<48;Y++)for(int X=0;X<48;X++){if(l2[X,Y]<0)continue;var c=cen[l2[X,Y]];o[X,Y]=Color.FromArgb((int)c[0],(int)c[1],(int)c[2]);
+   bool sil=X==0||Y==0||X==47||Y==47||l2[X-1,Y]<0||l2[X+1,Y]<0||l2[X,Y-1]<0||l2[X,Y+1]<0;bool eye=(X>=16&&X<=19&&Y>=11&&Y<=17)||(X>=24&&X<=27&&Y>=10&&Y<=16);if(ed[X,Y]&&!sil&&!eye)o[X,Y]=Color.FromArgb((int)(c[0]*0.8),(int)(c[1]*0.7),(int)(c[2]*0.64));}
+  return o;}
+ public static void Eyes(Color[,] o){Color G1=ColorTranslator.FromHtml("#00b862"),G2=ColorTranslator.FromHtml("#2bbd7a"),G3=ColorTranslator.FromHtml("#4cbf96");
+  foreach(var e in new[]{new[]{17,12},new[]{25,11}}){for(int j=0;j<5;j++)for(int i=0;i<2;i++)o[e[0]+i,e[1]+j]=j<2?G1:j<4?G2:G3;o[e[0]+1,e[1]+3]=Color.White;}}
+ public static void Put(Color[,] o,int x,int y,string h){o[x,y]=ColorTranslator.FromHtml(h);}
+}

@@ -1,0 +1,32 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// Colour patches on the fire dog's fur so the body reads: crimson socks, a crimson saddle along the back,
+// a crimson belly line, lighter red on the haunch, shoulder and cheek, a light rim on top edges.
+// Only fur colours that show are changed; flames, face and horns are not touched.
+public class FdPatch {
+ static Color C(string h){return ColorTranslator.FromHtml(h);}
+ static bool In(int x,int y,double cx,double cy,double rx,double ry){double a=(x-cx)/rx,b=(y-cy)/ry;return a*a+b*b<=1;}
+ public static Frame Run(Frame b){
+  var f=b.Copy();var flat=b.Flat();
+  var fur=new HashSet<int>{C("#c23b3b").ToArgb(),C("#ac3232").ToArgb(),C("#9e3030").ToArgb()};
+  Color Light=C("#d65050"),Rim=C("#e46a5a"),Crim=C("#8a1f33"),Crim2=C("#6e1828"),Sock=C("#7c1c2f");
+  string[] legs={"Left Leg","Right Leg","Left Back Leg","Right Back Leg"};
+  foreach(var name in b.Order){if(name.Contains("Flames")||name=="Facial Features"||name=="Horns")continue;var L=b.L[name];
+   int bottom=0;for(int y=0;y<48;y++)for(int x=0;x<48;x++)if(L[x,y].A>0)bottom=y;
+   for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=L[x,y];if(c.A==0||!fur.Contains(c.ToArgb())||flat[x,y].ToArgb()!=c.ToArgb())continue;
+    Color? to=null;
+    bool up=y==0||flat[x,y-1].A==0, down=y>=46||flat[x,y+1].A==0||flat[x,y+2].A==0;
+    if(Array.IndexOf(legs,name)>=0&&y>=bottom-6)to=Sock;                       // crimson socks
+    else if(name=="Back"||name=="Tail")to=Crim;                                 // saddle and tail
+    else if(name=="Body"&&y>=33)to=Crim;                                        // belly line
+    else if(down)to=Crim;                                                       // underside of everything
+    else if(name=="Body"&&In(x,y,36,27,4.5,3.5))to=Light;                       // haunch
+    else if(name=="Left Leg"&&In(x,y,23,31,3.5,3))to=Light;                     // near shoulder
+    else if(name=="Left Back Leg"&&In(x,y,40,30,2.5,3))to=Light;                // near thigh
+    else if(name=="Head"&&In(x,y,6,26,3,2))to=Light;                            // cheek
+    else if(name=="Head"&&In(x,y,19,30,6,1.5))to=Crim;                          // under the jaw
+    if(up&&to==null)to=Rim;
+    if(to!=null)f.Put(name,x,y,to.Value);}}
+  // far legs darker so they sit behind
+  foreach(var name in new[]{"Right Leg","Right Back Leg"}){var L=f.L[name];for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=L[x,y];if(c.A>0)L[x,y]=Color.FromArgb(c.A,(int)(c.R*0.84),(int)(c.G*0.84),(int)(c.B*0.84));}}
+  return f;}
+}

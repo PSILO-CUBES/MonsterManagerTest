@@ -195,6 +195,62 @@ const MONSTERS := {
 		"stats": {"hp": 44, "mp": 26, "atk": 6, "def": 4, "int": 14, "wis": 4, "speed": 9},
 		"stamina": 10, "bond": 8, "attack": "mind_shot", "special": "light_burst",
 	},
+	# The common ones. Names but Seraph are working names, and moves are borrowed.
+	"bird_knight": {
+		"name": "Bird Knight", "color": Color("4a9b6e"),
+		"stats": {"hp": 66, "mp": 20, "atk": 9, "def": 14, "int": 5, "wis": 9, "speed": 5},
+		"stamina": 10, "bond": 8, "attack": "stomp", "special": "iron_guard",
+	},
+	"fire_dog": {
+		"name": "Fire Dog", "color": Color("ac3232"),
+		"stats": {"hp": 48, "mp": 18, "atk": 14, "def": 6, "int": 8, "wis": 6, "speed": 14},
+		"stamina": 10, "bond": 8, "attack": "swipe", "special": "fire_rush",
+	},
+	"seraph": {
+		"name": "Seraph", "color": Color("fbd96b"),
+		"stats": {"hp": 44, "mp": 38, "atk": 6, "def": 6, "int": 10, "wis": 14, "speed": 8},
+		"stamina": 10, "bond": 8, "attack": "mind_shot", "special": "moonlight",
+	},
+	"drillop": {
+		"name": "Drillop", "color": Color("e8e8ee"),
+		"stats": {"hp": 70, "mp": 18, "atk": 14, "def": 8, "int": 4, "wis": 5, "speed": 6},
+		"stamina": 10, "bond": 8, "attack": "swipe", "special": "double_kick",
+	},
+	"ice_mage": {
+		"name": "Ice Mage", "color": Color("1b35e0"),
+		"stats": {"hp": 44, "mp": 40, "atk": 4, "def": 6, "int": 14, "wis": 9, "speed": 7},
+		"stamina": 10, "bond": 8, "attack": "mind_shot", "special": "mind_wave",
+	},
+	"mermaid": {
+		"name": "Mermaid", "color": Color("d98a3a"),
+		"stats": {"hp": 68, "mp": 30, "atk": 5, "def": 8, "int": 7, "wis": 14, "speed": 6},
+		"stamina": 10, "bond": 8, "attack": "bubble", "special": "moonlight",
+	},
+	"fire_cannonier": {
+		"name": "Fire Cannonier", "color": Color("c0301c"),
+		"stats": {"hp": 42, "mp": 28, "atk": 8, "def": 5, "int": 13, "wis": 6, "speed": 13},
+		"stamina": 10, "bond": 8, "attack": "bolt", "special": "flare",
+	},
+	"holy_snake": {
+		"name": "Holy Snake", "color": Color("bf98d0"),
+		"stats": {"hp": 52, "mp": 38, "atk": 5, "def": 9, "int": 11, "wis": 13, "speed": 9},
+		"stamina": 10, "bond": 8, "attack": "mind_shot", "special": "light_burst",
+	},
+	"mach": {
+		"name": "Mach", "color": Color("639bff"),
+		"stats": {"hp": 48, "mp": 20, "atk": 11, "def": 6, "int": 6, "wis": 7, "speed": 18},
+		"stamina": 10, "bond": 8, "attack": "swipe", "special": "rush",
+	},
+	"brainoscope": {
+		"name": "Brainoscope", "color": Color("b8c4c0"),
+		"stats": {"hp": 54, "mp": 32, "atk": 4, "def": 14, "int": 13, "wis": 7, "speed": 5},
+		"stamina": 10, "bond": 8, "attack": "mind_shot", "special": "iron_guard",
+	},
+	"prophecy": {
+		"name": "Prophecy", "color": Color("26224a"),
+		"stats": {"hp": 55, "mp": 30, "atk": 9, "def": 9, "int": 9, "wis": 9, "speed": 9},
+		"stamina": 10, "bond": 8, "attack": "mind_shot", "special": "light_burst",
+	},
 	# --- The combat demo's team ---
 	"ember": {
 		"name": "Ember", "color": Color(0.95, 0.55, 0.15),

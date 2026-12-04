@@ -1,0 +1,37 @@
+using System; using System.IO; using System.Drawing; using System.Drawing.Imaging; using System.Collections.Generic; using System.Text;
+// The Seraph with its wings spread: each wing rises from the side of the ball to a tip up and out,
+// with a scalloped feather edge underneath and two darker feather lines. The left one is the back wing
+// (behind the ball), the right one its mirror, the front wing (over the ball's edge).
+// The grey rim shade that sat in the Front Wing layer moves to the Core, as it shades the ball.
+public class Seraph {
+ static Color Gold=ColorTranslator.FromHtml("#ffe08f"), Line=ColorTranslator.FromHtml("#f2c862"), Light=ColorTranslator.FromHtml("#fff0bf");
+ static void Wing(Color[,] L,bool mirror){
+  // x 0 is the outer tip, x 13 the root at the side of the ball
+  for(int x=0;x<=13;x++){double u=x/13.0;
+   int top=(int)Math.Round(3+13*Math.Pow(u,1.6));
+   int bas=(int)Math.Round(21+10*u);
+   int notch=new[]{0,1,3}[x%3];int bot=Math.Min(bas-notch,(int)(4+x*4.5)); // the outer edge slants in to a point at the tip
+   int covert=top+(int)Math.Round((bas-top)*0.42);
+   for(int y=top;y<=bot;y++){int X=mirror?46-x:x;Color c=Gold;
+    if(y==top||(y==top+1&&x<3))c=Light;
+    if(y==covert&&x<12)c=Line;                       // edge of the small feathers over the long ones
+    if(y>covert&&x%3==0&&x<12&&y>bot-7)c=Line;       // gaps between the long feathers
+    L[X,y]=c;}}} public static Frame Build(Frame b){
+  var f=b.Copy();
+  var grey=ColorTranslator.FromHtml("#dfdfdf").ToArgb();
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=b.L["Front Wing"][x,y];if(c.A>0&&c.ToArgb()==grey)f.L["Core"][x,y]=c;}
+  f.Clear("Back Wing",0,0,47,47);f.Clear("Front Wing",0,0,47,47);
+  Wing(f.L["Back Wing"],false);Wing(f.L["Front Wing"],true);
+  return f;}
+ static void Chunk(BinaryWriter w,ushort type,Action<BinaryWriter> fn){var ms=new MemoryStream();var b=new BinaryWriter(ms);fn(b);w.Write((uint)(6+ms.Length));w.Write(type);w.Write(ms.ToArray());}
+ static void Str(BinaryWriter w,string s){var b=Encoding.UTF8.GetBytes(s);w.Write((ushort)b.Length);w.Write(b);}
+ // frames with the same layers, no tags
+ public static void Ase(List<Frame> fr,string file){int n=fr[0].N;var order=fr[0].Order;var body=new MemoryStream();var w=new BinaryWriter(body);
+  for(int fi=0;fi<fr.Count;fi++){var ms=new MemoryStream();var b=new BinaryWriter(ms);int chunks=0;
+   if(fi==0)foreach(var name in order){Chunk(b,0x2004,q=>{q.Write((ushort)3);q.Write((ushort)0);q.Write((ushort)0);q.Write((ushort)0);q.Write((ushort)0);q.Write((ushort)0);q.Write((byte)255);q.Write(new byte[3]);Str(q,name);});chunks++;}
+   for(int li=0;li<order.Count;li++){var L=fr[fi].L[order[li]];int idx=li;Chunk(b,0x2005,q=>{q.Write((ushort)idx);q.Write((short)0);q.Write((short)0);q.Write((byte)255);q.Write((ushort)0);q.Write((short)0);q.Write(new byte[5]);q.Write((ushort)n);q.Write((ushort)n);
+     for(int y=0;y<n;y++)for(int x=0;x<n;x++){var c=L[x,y];if(c.A==0)q.Write(0);else{q.Write(c.R);q.Write(c.G);q.Write(c.B);q.Write(c.A);}}});chunks++;}
+   w.Write((uint)(16+ms.Length));w.Write((ushort)0xF1FA);w.Write((ushort)chunks);w.Write((ushort)300);w.Write(new byte[2]);w.Write((uint)chunks);w.Write(ms.ToArray());}
+  var fs=new MemoryStream();w=new BinaryWriter(fs);w.Write((uint)(128+body.Length));w.Write((ushort)0xA5E0);w.Write((ushort)fr.Count);w.Write((ushort)n);w.Write((ushort)n);w.Write((ushort)32);w.Write((uint)1);w.Write((ushort)300);w.Write((uint)0);w.Write((uint)0);w.Write((byte)0);w.Write(new byte[3]);w.Write((ushort)0);w.Write((byte)1);w.Write((byte)1);w.Write(new byte[128-(int)fs.Position]);w.Write(body.ToArray());
+  File.WriteAllBytes(file,fs.ToArray());}
+}

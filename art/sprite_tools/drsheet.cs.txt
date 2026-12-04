@@ -1,0 +1,38 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// The Drillop's nine frames in the standard order, from the user's raw layered file. The drills are shaded
+// by Drills.Run with a spiral phase per frame, so they spin through the walk. Attack is DrAttack (approved).
+public class DrSheet {
+ static Color K=ColorTranslator.FromHtml("#3d3d3d"), Wt=Color.White, Peb=ColorTranslator.FromHtml("#867d89"), Peb2=ColorTranslator.FromHtml("#a69da8");
+ static string[] Upper={"Back Ear","Back Arm","Body","Belly","Front Arm","Face","Front Ear"};
+ static void Mv(Frame f,string[] g,int dx,int dy){foreach(var n in g)f.Shift(n,dx,dy);}
+ static void ClearEyes(Frame f,int dy){f.Clear("Face",20,11+dy,25,15+dy);f.Clear("Face",30,11+dy,35,15+dy);
+  for(int y=11+dy;y<=15+dy;y++)foreach(var r in new[]{new[]{20,25},new[]{30,35}})for(int x=r[0];x<=r[1];x++)if(y>=0&&y<48&&f.L["Body"][x,y].A==0&&f.L["Front Ear"][x,y].A==0&&f.L["Back Ear"][x,y].A==0)f.Put("Body",x,y,Wt);}
+ static void Eyes(Frame f,int dy,params string[] s){ClearEyes(f,dy);f.Draw("Face",21,12+dy,K,s);f.Draw("Face",31,12+dy,K,s);}
+ static Frame Fin(Frame raw,Frame f,int phase){var o=Drills.Run(f,phase);var b0=raw.Flat();var fl=o.Flat();
+  for(int y=1;y<47;y++)for(int x=1;x<47;x++){if(fl[x,y].A>0||b0[x,y].A==0)continue;
+   if(fl[x-1,y].A>0&&fl[x+1,y].A>0)o.Put("Body",x,y,fl[x-1,y]);else if(fl[x,y-1].A>0&&fl[x,y+1].A>0)o.Put("Body",x,y,fl[x,y-1]);}
+  return o;}
+ public static List<Frame> Build(Frame raw){
+  string[] all=raw.Order.ToArray();
+  var fr=new List<Frame>();
+  // walk: a leg lifts while the body dips, the drills spin
+  var w1=raw.Copy();
+  var w2=raw.Copy();w2.Shift("Front Leg",0,-2);Mv(w2,Upper,0,1);
+  var w3=raw.Copy();Mv(w3,Upper,0,-1);
+  var w4=raw.Copy();w4.Shift("Back Leg",0,-2);Mv(w4,Upper,0,1);
+  fr.Add(Fin(raw,w1,0));fr.Add(Fin(raw,w2,1));fr.Add(Fin(raw,w3,2));fr.Add(Fin(raw,w4,0));
+  // happy: a hop, ears up, eyes shut in arcs
+  var h=raw.Copy();Eyes(h,0,".##.","#..#");Mv(h,all,0,-2);h.Shift("Front Ear",0,-1);h.Shift("Back Ear",0,-1);fr.Add(Fin(raw,h,0));
+  // sleep: sunk down, ears drooping, eyes shut, drills still
+  var s=raw.Copy();Eyes(s,0,"","#..#",".##.");s.Squash(all,46,2);s.Shift("Front Ear",-1,1);s.Shift("Back Ear",1,1);fr.Add(Fin(raw,s,0));
+  // attack: approved pose
+  fr.Add(DrAttack.Build(raw,1));
+  // cast: both drills up and spinning, digging up stones around it
+  var c=raw.Copy();c.Shift("Front Arm",0,-3);c.Shift("Back Arm",0,-3);c.Shift("Front Ear",0,-1);c.Shift("Back Ear",0,-1);
+  var co=Fin(raw,c,2);
+  foreach(var p in new[]{new[]{4,40},new[]{41,38},new[]{2,28},new[]{44,44},new[]{25,2}}){co.Draw("Front Ear",p[0],p[1],Peb,"##","##");co.Put("Front Ear",p[0],p[1],Peb2);}
+  fr.Add(co);
+  // faint: collapsed, ears flopped, X eyes
+  var t=raw.Copy();Eyes(t,0,"#..#",".##.",".##.","#..#");t.Squash(all,46,5);t.Shift("Front Ear",-2,2);t.Shift("Back Ear",2,2);fr.Add(Fin(raw,t,0));
+  return fr;}
+}

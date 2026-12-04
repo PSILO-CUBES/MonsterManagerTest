@@ -1,0 +1,32 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// Redraws the two drills of the Drillop inside their own silhouettes (the grey pixels of the arm layers),
+// nothing else changes. Shaded as cones lit from the upper left, with spiral grooves, no outline;
+// pinkish greys to sit with the body. The back drill is one step darker.
+public class Drills {
+ static Color[] P={ColorTranslator.FromHtml("#e6dfe4"),ColorTranslator.FromHtml("#c8bfc7"),ColorTranslator.FromHtml("#a69da8"),
+  ColorTranslator.FromHtml("#867d89"),ColorTranslator.FromHtml("#686170"),ColorTranslator.FromHtml("#4e4856")};
+ static void One(Color[,] L,int back,int phase){
+  var px=new List<int[]>();for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=L[x,y];if(c.A>0&&c.R<200)px.Add(new[]{x,y});}
+  if(px.Count==0)return;
+  // base: drill pixels touching the white of the arm; tip: the drill pixel farthest from the base
+  double bx=0,by=0;int bn=0;
+  foreach(var p in px){bool w=false;for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){int X=p[0]+dx,Y=p[1]+dy;if(X>=0&&Y>=0&&X<48&&Y<48&&L[X,Y].A>0&&L[X,Y].R>=200)w=true;}if(w){bx+=p[0];by+=p[1];bn++;}}
+  bx/=bn;by/=bn;double tx=bx,ty=by,best=-1;foreach(var p in px){double d=(p[0]-bx)*(p[0]-bx)+(p[1]-by)*(p[1]-by);if(d>best){best=d;tx=p[0];ty=p[1];}}
+  double ax=tx-bx,ay=ty-by,len=Math.Sqrt(ax*ax+ay*ay);ax/=len;ay/=len;
+  double nx=-ay,ny=ax;if(nx>0||(nx==0&&ny>0)){nx=-nx;ny=-ny;}   // the normal points to the lit side (left/up)
+  var smin=new Dictionary<int,double>();var smax=new Dictionary<int,double>();
+  foreach(var p in px){double t=(p[0]-bx)*ax+(p[1]-by)*ay,s=(p[0]-bx)*nx+(p[1]-by)*ny;int k=(int)Math.Round(t);
+   if(!smin.ContainsKey(k)||s<smin[k])smin[k]=s;if(!smax.ContainsKey(k)||s>smax[k])smax[k]=s;}
+  foreach(var p in px){double t=(p[0]-bx)*ax+(p[1]-by)*ay,s=(p[0]-bx)*nx+(p[1]-by)*ny;int k=(int)Math.Round(t);
+   double w=smax[k]-smin[k];double u=w<0.5?0.5:(smax[k]-s)/w;            // 0 on the lit side, 1 on the dark side
+   // three bands across the cone: lit, middle, shade
+   int tone=u<0.36?1:u<0.7?2:3;
+   // spiral thread: a diagonal groove every 3 pixels along the cone, one step darker; the lit band shines between grooves
+   int g=((int)Math.Floor(t+u*2.5)+phase)%3;if(g<0)g+=3;
+   if(g==0)tone+=1;else if(g==2&&tone==1)tone=0;
+   if(t>len-1.2)tone+=1;   tone+=back;tone=Math.Max(0,Math.Min(5,tone));
+   L[p[0],p[1]]=P[tone];}}
+ public static Frame Run(Frame b){return Run(b,0);}
+ // phase turns the spiral: 1 and 2 are the drill a third and two thirds of a turn on
+ public static Frame Run(Frame b,int phase){var f=b.Copy();One(f.L["Front Arm"],0,phase);One(f.L["Back Arm"],1,phase);return f;}
+}

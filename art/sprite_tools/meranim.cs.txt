@@ -1,0 +1,43 @@
+using System; using System.Drawing; using System.Drawing.Imaging; using System.Collections.Generic; using System.Linq;
+// The mermaid's nine frames in the standard order, from the greenlit pixel sprite (one layer), split into parts:
+//  Head (y<=20), Left Fin (x<=26, 26<=y<=31), Right Fin (x>=29, 24<=y<=34, not the tail colour #c87530 below y33),
+//  Tail Fin (x<=20 and y>=30, or x<=19 and y>=42), Body (the rest: neck, chest, tail).
+// The red cut at (26,27) is on the chest, on its own layer over the fins so it shows in every frame. Eyes: left x17-18 y12-16, right x25-26 y11-15.
+// A swimmer: the "walk" is a bob with the tail fin and side fins sculling.
+public class MerAnim {
+ static Color G1=ColorTranslator.FromHtml("#00b862"),Br=ColorTranslator.FromHtml("#a0511e"),Sp=ColorTranslator.FromHtml("#fff2c8"),Sp2=ColorTranslator.FromHtml("#ffe08a");
+ static int Cut=ColorTranslator.FromHtml("#8c0000").ToArgb(),TailC=ColorTranslator.FromHtml("#c87530").ToArgb();
+ static bool IsEye(Color c){return c.A>0&&((c.G>c.R+30)||(c.R==255&&c.G==255&&c.B==255));}
+ public static Frame Split(string png){var b=new Bitmap(png);var f=new Frame(48,new List<string>{"Tail Fin","Body","Head","Left Fin","Right Fin","Cut","Fx"});
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=b.GetPixel(x,y);if(c.A==0)continue;string n;
+   if(y<=20)n="Head";else if(c.ToArgb()==Cut)n="Cut";
+   else if(x<=26&&y>=26&&y<=31)n="Left Fin";
+   else if(x>=29&&y>=24&&y<=34&&!(y>=33&&c.ToArgb()==TailC))n="Right Fin";
+   else if((x<=20&&y>=30)||(x<=19&&y>=42))n="Tail Fin";else n="Body";
+   f.L[n][x,y]=c;}
+  return f;}
+ static void Mv(Frame f,IEnumerable<string> g,int dx,int dy){foreach(var n in g)f.Shift(n,dx,dy);}
+ // paint the eyes out with the face colour beside them, then draw new ones (x0 = left column of each eye box)
+ static void Eyes(Frame f,int dy,Color c,string[] l,string[] r){var H=f.L["Head"];
+  for(int y=9;y<=19;y++)for(int x=14;x<=29;x++){if(!IsEye(H[x,y]))continue;Color s=new Color();for(int k=1;k<6&&s.A==0;k++){if(x-k>=0&&H[x-k,y].A>0&&!IsEye(H[x-k,y]))s=H[x-k,y];}H[x,y]=s;}
+  f.Draw("Head",16,12+dy,c,l);f.Draw("Head",24,11+dy,c,r);}
+ static void Spark(Frame f,int x,int y,Color c){f.Draw("Fx",x-1,y-1,c,".#.","###",".#.");}
+ public static List<Frame> Build(Frame b){string[] all=b.Order.ToArray();var fr=new List<Frame>();
+  int[] bob={0,-1,-2,-1},tail={0,1,0,-1},fin={0,-1,0,1};
+  for(int i=0;i<4;i++){var w=b.Copy();Mv(w,all,0,bob[i]);w.Shift("Tail Fin",0,tail[i]);w.Shift("Left Fin",0,fin[i]);w.Shift("Right Fin",0,-fin[i]);fr.Add(w);}
+  // happy: a leap, eyes as arcs, fins and tail fin up
+  var h=b.Copy();Eyes(h,0,G1,new[]{"",".#.","#.#"},new[]{"",".#.","#.#"});h.Shift("Left Fin",0,-1);h.Shift("Right Fin",0,-1);h.Shift("Tail Fin",0,-1);Mv(h,all,0,-3);fr.Add(h);
+  // sleep: sunk low, eyes shut, fins drooping
+  var s=b.Copy();Eyes(s,0,G1,new[]{"","","","###"},new[]{"","","","###"});s.Shift("Left Fin",0,1);s.Shift("Right Fin",0,1);Mv(s,all,0,1);fr.Add(s);
+  // attack: a tail slap, the tail fin swung up hard with a swish, eyes narrowed, leaning in
+  var a=b.Copy();Eyes(a,0,G1,new[]{"","##.","###",".##"},new[]{"",".##","###","##."});a.Shift("Tail Fin",1,-3);Mv(a,new[]{"Head"},-1,0);
+  a.Draw("Fx",7,28,Sp,"..#","#..",".#.");a.Draw("Fx",6,35,Sp,"#",".#","..#");fr.Add(a);
+  // cast: rising, fins spread up, sparkles all round, eyes shining
+  var c=b.Copy();c.Shift("Left Fin",-1,-2);c.Shift("Right Fin",1,-2);Mv(c,all,0,-1);Spark(c,8,6,Sp2);Spark(c,40,4,Sp2);Spark(c,42,22,Sp);Spark(c,6,22,Sp);Spark(c,24,0+1,Sp);fr.Add(c);
+  // faint: sunk to the bottom, X eyes, fins and tail fin limp
+  var t=b.Copy();Eyes(t,0,Br,new[]{"#.#",".#.","#.#"},new[]{"#.#",".#.","#.#"});t.Shift("Left Fin",0,2);t.Shift("Right Fin",0,2);t.Shift("Tail Fin",0,1);Mv(t,new[]{"Head","Left Fin","Right Fin"},0,3);fr.Add(t);
+  var base0=b.Flat();foreach(var f in fr)Fill(f,base0);
+  return fr;}
+ static void Fill(Frame f,Color[,] base0){var o=f.Flat();for(int y=1;y<47;y++)for(int x=1;x<47;x++){if(Frame.On(o[x,y])||!Frame.On(base0[x,y]))continue;
+   if(Frame.On(o[x-1,y])&&Frame.On(o[x+1,y]))f.Put("Body",x,y,o[x-1,y]);else if(Frame.On(o[x,y-1])&&Frame.On(o[x,y+1]))f.Put("Body",x,y,o[x,y-1]);}}
+}

@@ -1,0 +1,57 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// Polish for the fire cannonier, light from the upper left, no outline. Smoke and face are not touched.
+//  Body red: round form (lit upper left, shade right, deep along the bottom right), warm glow where flames touch it.
+//  Cannon: a lit top row, shaded underside, dark bore centre, shade where it meets the body.
+//  Flames (Lower Body, Body flames, Chest, Head Decorations, Cannon Fire): hot pale cores inside the yellow.
+public class FcPolish {
+ static Color C(string h){return ColorTranslator.FromHtml(h);}
+ static bool On(Color[,] L,int x,int y){return x>=0&&y>=0&&x<48&&y<48&&L[x,y].A>0;}
+ static int V(Color[,] L,int x,int y){return On(L,x,y)?L[x,y].ToArgb():0;}
+ static int Red=C("#ac3232").ToArgb(),Or=C("#db560a").ToArgb(),Ye=C("#ffb900").ToArgb(),Bore=C("#7d2020").ToArgb();
+ static Color RHi=C("#c94a3e"),RHi2=C("#cf5446"),RSh=C("#8e2828"),RDeep=C("#6c1c1c"),RGlow=C("#c8463a");
+ static Color Core1=C("#ffd84a"),Core2=C("#fff1a8");
+ static void Cores(Color[,] L,Color[,] o){
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){if(V(L,x,y)!=Ye)continue;
+   int d=9;for(int r=1;r<=2&&d==9;r++)for(int j=-r;j<=r;j++)for(int i=-r;i<=r;i++){if(Math.Abs(i)!=r&&Math.Abs(j)!=r)continue;if(V(L,x+i,y+j)!=Ye){d=r;}}
+   if(d>=3)o[x,y]=Core2;else if(d==2)o[x,y]=Core1;}}
+ public static Frame Run(Frame b){
+  var f=b.Copy();
+  foreach(var n in new[]{"Lower Body","Chest","Head Decorations","Cannon Fire","Body"})Cores(b.L[n],f.L[n]);
+  // body red: form across each row, then edges
+  var B=b.L["Body"];var all=b.Flat();
+  for(int y=0;y<48;y++){int x0=-1,x1=-1;for(int x=0;x<48;x++)if(V(B,x,y)==Red){if(x0<0)x0=x;x1=x;}if(x0<0)continue;
+   for(int x=x0;x<=x1;x++){if(V(B,x,y)!=Red)continue;double u=x1>x0?(double)(x-x0)/(x1-x0):0.5;
+    bool top=V(B,x,y-1)!=Red, left=V(B,x-1,y)!=Red, bot=V(B,x,y+1)!=Red, right=V(B,x+1,y)!=Red;
+    double hx=(x-21)/3.2,hy=(y-11)/2.6;
+    Color? to=null;
+    if(u>0.8||right)to=RSh;
+    if(right&&(bot||y>14))to=RDeep;
+    if(bot&&y>=30)to=RDeep;
+    if(to==null&&(top||left)&&u<0.6)to=RHi;
+    if(to==null&&u<0.18)to=RHi;
+    if(to==null&&hx*hx+hy*hy<=1)to=RHi;
+    if(hx*hx+hy*hy<=0.3)to=RHi2;
+    // flame light on the red where a flame touches it on the left
+    if(u<0.5){foreach(var p in new[]{new[]{-1,0},new[]{0,-1},new[]{0,1}}){int i=p[0],j=p[1];int v=V(all,x+i,y+j);if((v==Or||v==Ye)&&V(b.L["Face"],x,y)==0)to=RGlow;}}
+    bool nearFace=false;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)if(V(b.L["Face"],x+i,y+j)!=0)nearFace=true;
+    if(nearFace&&to!=null&&(to.Value.ToArgb()==RDeep.ToArgb()||to.Value.ToArgb()==RSh.ToArgb()))to=null;
+    if(to!=null)f.L["Body"][x,y]=to.Value;}}
+  // cannon
+  var K=b.L["Cannon"];Color CHi=C("#c94a3e"),CSh=C("#8e2828"),CDeep=C("#6c1c1c"),BoreIn=C("#561616");
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){int v=V(K,x,y);if(v==0)continue;
+   if(v==Bore){bool inner=V(K,x-1,y)==Bore&&V(K,x+1,y)==Bore&&V(K,x,y-1)==Bore&&V(K,x,y+1)==Bore;if(inner)f.L["Cannon"][x,y]=BoreIn;continue;}
+   bool top=!On(K,x,y-1), bot=!On(K,x,y+1), bot2=!On(K,x,y+2);
+   if(top)f.L["Cannon"][x,y]=CHi;else if(bot)f.L["Cannon"][x,y]=CDeep;else if(bot2)f.L["Cannon"][x,y]=CSh;
+   else if(x<=33)f.L["Cannon"][x,y]=CSh;            // where it joins the shoulder
+   else if(y==25||y==26)f.L["Cannon"][x,y]=V(K,x,y-1)!=0&&y==26?C("#b83c36"):CHi;}
+  return f;}
+}
+// The smoke (grey #514c4c, any alpha) moved from every layer into a Smoke layer at the bottom, alphas kept,
+// so it never covers the body or the flames.
+public class FcSmoke {
+ public static Frame Run(Frame b){var order=new List<string>{"Smoke"};order.AddRange(b.Order);var f=new Frame(48,order);
+  foreach(var n in b.Order)f.L[n]=(Color[,])b.L[n].Clone();
+  foreach(var n in b.Order)for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=f.L[n][x,y];if(c.A==0)continue;
+   if(c.R==0x51&&c.G==0x4c&&c.B==0x4c){if(f.L["Smoke"][x,y].A==0)f.L["Smoke"][x,y]=c;f.L[n][x,y]=new Color();}}
+  return f;}
+}

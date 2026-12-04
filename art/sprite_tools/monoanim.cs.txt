@@ -1,0 +1,56 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// The space monolith's nine frames in the standard order. The slab is drawn by Slab(), the same way as the greenlit idle
+// (front x16-37 y9-46, side 3 columns on the left, stepped lid on top), with options for its position, light level,
+// where the gloss band sits, which stars twinkle, and the size of the centre star.
+public class MonoAnim {
+ static Color C(string h){return ColorTranslator.FromHtml(h);}
+ static Color Dim(Color c,double k){return Color.FromArgb(c.A,(int)(c.R*k),(int)(c.G*k),(int)(c.B*k));}
+ static Color Lit(Color c,double k){return Color.FromArgb(c.A,Math.Min(255,(int)(c.R+(255-c.R)*k)),Math.Min(255,(int)(c.G+(255-c.G)*k)),Math.Min(255,(int)(c.B+(255-c.B)*k)));}
+ static int[,] St={{19,13},{26,11},{33,14},{21,20},{35,21},{18,30},{31,29},{36,33},{20,37},{28,36},{34,41},{18,43},{25,42},{23,16},{30,19},{33,26},{22,33}};
+ static Frame New(){return new Frame(48,new List<string>{"Side","Front","Stars","Sheen","Top","Fx"});}
+ // dx,dy: offset; k: light (1 normal, <1 dim, >1 glowing); gl: gloss offset; tw: twinkle phase (-1 none); big: centre star size 0..2
+ static Frame Slab(int dx,int dy,double k,int gl,int tw,int big){var f=New();int x0=16+dx,x1=37+dx,y0=9+dy,y1=46+dy;
+  Func<Color,Color> T=c=>k<1?Dim(c,k):k>1?Lit(c,k-1):c;
+  for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){double v=(double)(y-y0)/(y1-y0);
+   Color c=v<0.35?C("#1a1a36"):v<0.7?C("#141430"):C("#0e0e24");double nx=(x-27-dx)/6.0,ny=(y-26-dy)/6.0;if(nx*nx+ny*ny<1)c=nx*nx+ny*ny<0.35?C("#2c2056"):C("#221a46");
+   f.Put("Front",x,y,T(c));}
+  for(int i=0;i<3;i++)for(int y=y0-1-i;y<=y1;y++){Color c=i==2?C("#5a5a92"):i==1?C("#3c3c6c"):C("#2c2c56");if(y>y0+26)c=i==2?C("#44447a"):i==1?C("#30305c"):C("#24244a");f.Put("Side",x0-1-i,y,T(c));}
+  for(int j=0;j<3;j++)for(int x=x0-j;x<=x1-1-j;x++)f.Put("Top",x,y0-1-j,T(j==2?C("#5a5a92"):C("#3a3a66")));
+  foreach(int x in new[]{x0+1,x0+2,x0-3})f.Put("Top",x,y0-3,T(C("#9a9ad0")));
+  var W=Color.White;var B=C("#b8d0ff");var V=C("#c8a0ff");
+  for(int i=0;i<St.GetLength(0);i++){Color c=i%3==0?W:i%3==1?B:V;int x=St[i,0]+dx,y=St[i,1]+dy;
+   if(tw>=0&&i%4==tw){f.Draw("Stars",x-1,y-1,T(c),".#.","#.#",".#.");continue;}   // a twinkling star flares into a small cross
+   if(tw>=0&&i%4==(tw+2)%4)continue;                                              // and another goes out
+   f.Put("Stars",x,y,k<1?Dim(c,Math.Max(0.35,k)):c);}
+  int cx=27+dx,cy=26+dy;Color sw=k<1?Dim(W,Math.Max(0.4,k)):W;
+  if(big==0){f.Put("Stars",cx,cy,sw);}
+  else if(big==1){f.Draw("Stars",cx-1,cy-1,sw,".#.","###",".#.");f.Put("Stars",cx,cy,C("#fff6c8"));}
+  else{f.Draw("Stars",cx-2,cy-2,sw,"..#..",".###.","#####",".###.","..#..");f.Put("Stars",cx,cy,C("#fff6c8"));f.Draw("Stars",cx-3,cy-3,C("#c8a0ff"),"#.....#",".......",".......",".......",".......",".......","#.....#");}
+  if(gl>=-50)for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){int d=(x-x0)+(y-y0)-gl;if(d>=9&&d<=12)f.Put("Sheen",x,y,T(d==10||d==11?C("#34346a"):C("#28284e")));else if(d==15)f.Put("Sheen",x,y,T(C("#26264a")));}
+  return f;}
+ // the slab fallen on its side: front x4-43, y37-46, the side now on top, a crack across it, the stars dim
+ static Frame Fallen(){var f=New();int x0=4,x1=43,y0=37,y1=46;
+  for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){double nx=(x-22)/7.0,ny=(y-41)/4.0;Color c=nx*nx+ny*ny<1?C("#1a1530"):C("#0e0e22");f.Put("Front",x,y,c);}
+  for(int i=0;i<3;i++)for(int x=x0+1+i;x<=x1+1+i&&x<48;x++)f.Put("Side",x,y0-1-i,i==2?C("#44447a"):i==1?C("#30305c"):C("#24244a"));
+  for(int j=0;j<3;j++)for(int y=y0-j;y<=y1-1-j;y++)if(x1+1+j<48)f.Put("Top",x1+1+j,y,C("#2a2a50"));
+  var S=C("#5a5a80");int[,] st={{8,40},{14,44},{19,39},{27,43},{33,40},{39,44},{24,41}};for(int i=0;i<st.GetLength(0);i++)f.Put("Stars",st[i,0],st[i,1],S);
+  f.Draw("Fx",29,37,C("#06060c"),"#..","##.",".#.",".##","..#","..#",".#.",".#.","#..","#..");
+  return f;}
+ static void Ring(Frame f,double cx,double cy,double r,Color c,int step){for(int y=0;y<48;y++)for(int x=0;x<48;x++){double d=Math.Sqrt((x-cx)*(x-cx)+(y-cy)*(y-cy));if(Math.Abs(d-r)<0.5&&(x+y)%step==0&&f.L["Front"][x,y].A==0&&f.L["Side"][x,y].A==0&&f.L["Top"][x,y].A==0)f.Put("Fx",x,y,c);}}
+ static void Spark(Frame f,int x,int y,Color c){f.Draw("Fx",x-1,y-1,c,".#.","###",".#.");}
+ public static List<Frame> Build(){var fr=new List<Frame>();
+  // walk: a slow hover, the gloss sweeping across, stars twinkling
+  int[] bob={0,-1,-2,-1};for(int i=0;i<4;i++)fr.Add(Slab(0,bob[i],1,i*4,i,1));
+  // happy: a hop, glowing a little, the centre star wide open, sparkles
+  var h=Slab(0,-3,1,6,1,2);Spark(h,8,6,Color.White);Spark(h,44,10,C("#c8a0ff"));fr.Add(h);
+  // sleep: dimmed, the stars faint, no gloss
+  fr.Add(Slab(0,0,0.6,-99,-1,0));
+  // attack: leaning in to the right, the centre star flaring, a pulse of light thrown out to the right
+  var a=Slab(2,0,1,2,2,2);for(int y=14;y<=40;y++){int x=43+Math.Abs(y-27)/6;if(x<48&&(y%2==0))a.Put("Fx",x,y,C("#c8a0ff"));if(x+2<48&&y%3==0)a.Put("Fx",x+2,y,Color.White);}
+  for(int x=41;x<48;x++)a.Put("Fx",x,26,Color.White);fr.Add(a);
+  // cast: glowing, rings of starlight round it, sparks
+  var c=Slab(0,-1,1.05,10,3,2);Ring(c,27,25,22,C("#c8a0ff"),2);Ring(c,27,25,19,C("#b8d0ff"),3);Spark(c,6,4,Color.White);Spark(c,44,38,Color.White);fr.Add(c);
+  // faint: toppled onto its side, cracked, the stars gone dim
+  fr.Add(Fallen());
+  return fr;}
+}

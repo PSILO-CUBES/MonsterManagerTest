@@ -1,0 +1,51 @@
+using System; using System.Drawing; using System.Collections.Generic; using System.Linq;
+// The fire cannonier's nine frames in the standard order, from the breath version.
+// Legs (Lower Body, and the Body layer below y37) are split left/right at x24 so they can step.
+// Eyes in Face: left 4x4 at (20,14), right 4x4 at (29,13); mouth slits x24,27,30 y20-22. Cannon bore ends at x45, centre y29.
+public class FcAnim {
+ static Color K=ColorTranslator.FromHtml("#410e0e"),Y=ColorTranslator.FromHtml("#ffb900"),O=ColorTranslator.FromHtml("#db560a"),R=ColorTranslator.FromHtml("#ff0000"),P=ColorTranslator.FromHtml("#fff1a8");
+ static Frame Split(Frame b){
+  var order=new List<string>{"Smoke","Lower L","Lower R","Body L","Body R","Body","Chest","Cannon","Cannon Fire","Face","Head Decorations","Breath"};
+  var f=new Frame(48,order);foreach(var n in b.Order)if(n!="Lower Body"&&n!="Body")f.L[n]=(Color[,])b.L[n].Clone();
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=b.L["Lower Body"][x,y];if(c.A>0)f.L[x<24?"Lower L":"Lower R"][x,y]=c;
+   c=b.L["Body"][x,y];if(c.A>0)f.L[y>=37?(x<24?"Body L":"Body R"):"Body"][x,y]=c;}
+  return f;}
+ static void Mv(Frame f,IEnumerable<string> g,int dx,int dy){foreach(var n in g)f.Shift(n,dx,dy);}
+ static void Eyes(Frame f,int dy,string[] l,string[] r){f.Clear("Face",19,12+dy,24,18+dy);f.Clear("Face",28,11+dy,33,17+dy);f.Draw("Face",20,14+dy,K,l);f.Draw("Face",29,13+dy,K,r);}
+ static void Spark(Frame f,int x,int y){f.Draw("Breath",x-1,y-1,Y,".#.","###",".#.");}
+ static void Dim(Frame f,string n){var L=f.L[n];for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=L[x,y];if(c.A==0)continue;
+   L[x,y]=Color.FromArgb(c.A,(int)(c.R*0.62),(int)(c.G*0.45),(int)(c.B*0.45));}}
+ public static List<Frame> Build(Frame src){
+  var b=Split(src);string[] all=b.Order.ToArray();
+  string[] up={"Body","Chest","Cannon","Cannon Fire","Face","Head Decorations","Breath"};
+  string[] legL={"Lower L","Body L"},legR={"Lower R","Body R"};
+  var fr=new List<Frame>();
+  // walk: a stomp, the body bobbing, the flames and smoke flickering up
+  var w1=b.Copy();
+  var w2=b.Copy();Mv(w2,up,0,1);Mv(w2,legL,0,-1);w2.Shift("Cannon Fire",1,-1);w2.Shift("Smoke",0,-1);w2.Shift("Breath",0,1);
+  var w3=b.Copy();Mv(w3,up,0,-1);w3.Shift("Smoke",0,-2);w3.Shift("Head Decorations",0,-1);
+  var w4=b.Copy();Mv(w4,up,0,1);Mv(w4,legR,0,-1);w4.Shift("Cannon Fire",1,-1);w4.Shift("Smoke",0,-1);w4.Shift("Breath",0,1);
+  fr.Add(w1);fr.Add(w2);fr.Add(w3);fr.Add(w4);
+  // happy: a hop, eyes in arcs, a bigger puff of fire
+  var h=b.Copy();Eyes(h,0,new[]{"",".##.","#..#"},new[]{"",".##.","#..#"});
+  h.Draw("Breath",23,23,Y,"#..#..#","##.###.##"," #.#.#.#");Mv(h,all,0,-2);h.Shift("Head Decorations",0,-1);fr.Add(h);
+  // sleep: sunk down, eyes shut, no breath fire, the cannon cold, only smoke from the mouth
+  var s=b.Copy();Eyes(s,0,new[]{"","","####"},new[]{"","","####"});s.Clear("Breath",0,0,47,47);s.Clear("Cannon Fire",0,0,47,47);
+  var S=Color.FromArgb(175,0x51,0x4c,0x4c);s.Put("Breath",28,19,S);s.Put("Breath",29,18,S);s.Put("Breath",30,17,S);
+  s.Squash(all,46,2);fr.Add(s);
+  // attack: the cannon fires, kicking back, a blast at the muzzle, eyes narrowed
+  var a=b.Copy();Eyes(a,0,new[]{"#...",".##.",".###"},new[]{"...#",".##.","###."});Mv(a,new[]{"Cannon","Cannon Fire"},-2,0);
+  for(int y=22;y<=36;y++)for(int x=42;x<48;x++){double d=Math.Sqrt((x-45.5)*(x-45.5)+(y-29)*(y-29)*0.55);Color? q=d<=1.3?P:d<=2.4?Y:d<=3.5?O:(d<=4.4&&(x+y)%2==0)?R:(Color?)null;if(q!=null)a.Put("Breath",x,y,q.Value);}
+  fr.Add(a);
+  // cast: a long breath of fire pouring from the mouth, the mohawk blazing up, sparks
+  var c=b.Copy();c.Shift("Head Decorations",0,-1);
+  c.Draw("Breath",23,23,O,"###.###.##","###.###.###",".#######..",".#.####.#.","...#.#.#");c.Draw("Breath",24,23,Y,"#..#..#","#..#..#",".#####","..###");c.Put("Breath",26,24,P);c.Put("Breath",27,25,P);
+  Spark(c,9,10);Spark(c,38,4);Spark(c,6,30);fr.Add(c);
+  // faint: collapsed, X eyes, the fire out: flames dimmed, cannon cold, smoke rising
+  var t=b.Copy();Eyes(t,0,new[]{"#..#",".##.",".##.","#..#"},new[]{"#..#",".##.",".##.","#..#"});t.Clear("Breath",0,0,47,47);t.Clear("Cannon Fire",0,0,47,47);
+  Dim(t,"Head Decorations");t.Squash(all,46,5);t.Shift("Smoke",0,-2);fr.Add(t);
+  var base0=b.Flat();foreach(var f in fr)Fill(f,base0);
+  return fr;}
+ static void Fill(Frame f,Color[,] base0){var o=f.Flat();for(int y=1;y<47;y++)for(int x=1;x<47;x++){if(Frame.On(o[x,y])||!Frame.On(base0[x,y])||base0[x,y].A<250)continue;
+   if(Frame.On(o[x-1,y])&&Frame.On(o[x+1,y])&&o[x-1,y].A==255)f.Put("Body",x,y,o[x-1,y]);else if(Frame.On(o[x,y-1])&&Frame.On(o[x,y+1])&&o[x,y-1].A==255)f.Put("Body",x,y,o[x,y-1]);}}
+}

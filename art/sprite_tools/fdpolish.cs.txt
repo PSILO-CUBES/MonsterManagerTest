@@ -1,0 +1,32 @@
+using System; using System.IO; using System.Drawing; using System.Drawing.Imaging; using System.Collections.Generic; using System.Text;
+// Polish pass on the user's fire dog, layer by layer: light on the top edges of the fur, shade on the
+// bottom edges, and the two far legs a little darker so they sit behind. Flames and face are not touched.
+public class FdPolish {
+ static Color Mul(Color c,double k){return Color.FromArgb(c.A,(int)(c.R*k),(int)(c.G*k),(int)(c.B*k));}
+ public static Frame Run(Frame b){
+  var f=b.Copy();var flat=b.Flat();
+  Color H=ColorTranslator.FromHtml("#c23b3b"),N=ColorTranslator.FromHtml("#ac3232"),D=ColorTranslator.FromHtml("#9e3030");
+  Color HL=ColorTranslator.FromHtml("#d34d4d"),NL=ColorTranslator.FromHtml("#bd3f3f"),DL=ColorTranslator.FromHtml("#b03a3a");
+  Color HS=ColorTranslator.FromHtml("#a53030"),NS=ColorTranslator.FromHtml("#922a2a");
+  string[] fur={"Back","Right Back Leg","Tail","Body","Left Leg","Right Leg","Left Back Leg","Head"};
+  foreach(var name in fur){var L=b.L[name];
+   for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=L[x,y];if(c.A==0)continue;int v=c.ToArgb();
+    bool openUp=y==0||flat[x,y-1].A==0, openDown=y==47||flat[x,y+1].A==0;
+    // only where this layer is what shows
+    if(flat[x,y].ToArgb()!=v)continue;
+    if(openUp){if(v==H.ToArgb())f.Put(name,x,y,HL);else if(v==N.ToArgb())f.Put(name,x,y,NL);else if(v==D.ToArgb())f.Put(name,x,y,DL);}
+    else if(openDown){if(v==H.ToArgb())f.Put(name,x,y,HS);else if(v==N.ToArgb())f.Put(name,x,y,NS);}}}
+  foreach(var name in new[]{"Right Leg","Right Back Leg"}){var L=f.L[name];for(int y=0;y<48;y++)for(int x=0;x<48;x++)if(L[x,y].A>0)L[x,y]=Mul(L[x,y],0.86);}
+  return f;}
+ static void Chunk(BinaryWriter w,ushort type,Action<BinaryWriter> fn){var ms=new MemoryStream();var b=new BinaryWriter(ms);fn(b);w.Write((uint)(6+ms.Length));w.Write(type);w.Write(ms.ToArray());}
+ static void Str(BinaryWriter w,string s){var b=Encoding.UTF8.GetBytes(s);w.Write((ushort)b.Length);w.Write(b);}
+ // one frame, the same layers in the same order
+ public static void Ase(Frame fr,string file){int n=fr.N;var ms=new MemoryStream();var b=new BinaryWriter(ms);int chunks=0;
+  foreach(var name in fr.Order){Chunk(b,0x2004,q=>{q.Write((ushort)3);q.Write((ushort)0);q.Write((ushort)0);q.Write((ushort)0);q.Write((ushort)0);q.Write((ushort)0);q.Write((byte)255);q.Write(new byte[3]);Str(q,name);});chunks++;}
+  for(int li=0;li<fr.Order.Count;li++){var L=fr.L[fr.Order[li]];int idx=li;Chunk(b,0x2005,q=>{q.Write((ushort)idx);q.Write((short)0);q.Write((short)0);q.Write((byte)255);q.Write((ushort)0);q.Write((short)0);q.Write(new byte[5]);q.Write((ushort)n);q.Write((ushort)n);
+    for(int y=0;y<n;y++)for(int x=0;x<n;x++){var c=L[x,y];if(c.A==0)q.Write(0);else{q.Write(c.R);q.Write(c.G);q.Write(c.B);q.Write(c.A);}}});chunks++;}
+  var body=new MemoryStream();var w=new BinaryWriter(body);w.Write((uint)(16+ms.Length));w.Write((ushort)0xF1FA);w.Write((ushort)chunks);w.Write((ushort)100);w.Write(new byte[2]);w.Write((uint)chunks);w.Write(ms.ToArray());
+  var fs=new MemoryStream();w=new BinaryWriter(fs);w.Write((uint)(128+body.Length));w.Write((ushort)0xA5E0);w.Write((ushort)1);w.Write((ushort)n);w.Write((ushort)n);w.Write((ushort)32);w.Write((uint)1);w.Write((ushort)100);w.Write((uint)0);w.Write((uint)0);w.Write((byte)0);w.Write(new byte[3]);w.Write((ushort)0);w.Write((byte)1);w.Write((byte)1);w.Write(new byte[128-(int)fs.Position]);w.Write(body.ToArray());
+  File.WriteAllBytes(file,fs.ToArray());}
+ public static void Png(Color[,] img,string file,int k){int n=img.GetLength(0);var o=new Bitmap(n*k,n*k);for(int y=0;y<n;y++)for(int x=0;x<n;x++)if(img[x,y].A>0)for(int a=0;a<k;a++)for(int e=0;e<k;e++)o.SetPixel(x*k+a,y*k+e,img[x,y]);o.Save(file,ImageFormat.Png);}
+}

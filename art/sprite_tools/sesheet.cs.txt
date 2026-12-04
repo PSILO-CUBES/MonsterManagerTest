@@ -1,0 +1,36 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// The Seraph's nine frames in the standard order. It floats: the walk is a wing beat with the ball bobbing.
+// Frames come from the tucked file (b) and the spread one (s). The eye is the Pupil layer, centred near (18,26).
+public class SeSheet {
+ static Color Gold=ColorTranslator.FromHtml("#ffe08f"), Deep=ColorTranslator.FromHtml("#f2c862"), Glow=ColorTranslator.FromHtml("#fff6c8"), W=Color.White;
+ static string[] Ball={"Core","Pupil"};
+ static string[] Wings={"Back Wing","Front Wing"};
+ static void Mv(Frame f,string[] g,int dx,int dy){foreach(var n in g)f.Shift(n,dx,dy);}
+ static void Eye(Frame f,int x,int y,Color c,params string[] rows){f.Clear("Pupil",0,0,47,47);f.Draw("Pupil",x,y,c,rows);}
+ static void Spark(Frame f,int x,int y){f.Draw("Front Wing",x-1,y-1,W,".#.","###",".#.");}
+ // the wing layer turned by deg degrees about its root (rx,ry) and shortened by k, from the spread pose
+ static void Swing(Frame f,Frame s,string n,double rx,double ry,double deg,double k){var src=s.L[n];var o=new Color[48,48];double a=-deg*Math.PI/180,ca=Math.Cos(a),sa=Math.Sin(a);
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){double dx=(x-rx)/k,dy=(y-ry)/k;int sx=(int)Math.Round(rx+dx*ca-dy*sa),sy=(int)Math.Round(ry+dx*sa+dy*ca);if(sx>=0&&sy>=0&&sx<48&&sy<48&&src[sx,sy].A>0)o[x,y]=src[sx,sy];}f.L[n]=o;}
+ public static List<Frame> Build(Frame b,Frame s){
+  var fr=new List<Frame>();
+  // walk: a full wing beat. The wings swing about their roots from up, through out to the side, to down,
+  // shorter as they come round toward us; the ball rises on the downstroke.
+  double[] ang={0,50,95,50}, sc={1,0.8,0.62,0.8}; int[] bd={1,0,-1,0};
+  for(int i=0;i<4;i++){var w=s.Copy();Swing(w,s,"Back Wing",13,24,-ang[i],sc[i]);Swing(w,s,"Front Wing",33,24,ang[i],sc[i]);
+   Mv(w,Ball,0,bd[i]);Mv(w,Wings,0,bd[i]);fr.Add(w);}
+  // happy: up high, wings raised, eye smiling
+  var h=s.Copy();Mv(h,Ball,0,-2);Mv(h,Wings,0,-3);Eye(h,14,23,Gold,"..#####..",".#######.","##.....##","#.......#");fr.Add(h);
+  // sleep: wings tucked, sunk low, eye shut
+  var z=b.Copy();Mv(z,Ball,0,3);Mv(z,Wings,0,3);Eye(z,13,29,Gold,"#.......#","##.....##",".#######.");fr.Add(z);
+  // attack: darts forward (left), wings swept up behind, eye narrowed under a lid
+  var a=s.Copy();Mv(a,Ball,-2,0);Mv(a,Wings,-1,-2);
+  a.Clear("Pupil",0,0,47,22);a.Draw("Pupil",10,22,Deep,"###############");a.Draw("Pupil",11,23,Deep,"#.............#");fr.Add(a);
+  // cast: wings wide, a halo above, the eye glowing, sparkles
+  var c=s.Copy();Mv(c,Ball,0,-1);Mv(c,Wings,0,-2);
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++)if(c.L["Pupil"][x,y].A>0)c.Put("Pupil",x,y,Glow);
+  c.Draw("Front Wing",17,4,Color.FromArgb(230,0xff,0xe0,0x8f),"..########..",".##......##.","..########..");
+  Spark(c,8,32);Spark(c,39,32);Spark(c,23,41);fr.Add(c);
+  // faint: fallen to the ground, wings tucked and limp, X eye
+  var t=b.Copy();Mv(t,Ball,0,8);Mv(t,Wings,0,9);Eye(t,15,31,Gold,"##...##",".##.##.","..###..",".##.##.","##...##");fr.Add(t);
+  return fr;}
+}

@@ -1,0 +1,12 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// The Seraph with its halo in every frame, eight pixels above the top of the ball wherever the ball is.
+// Cast already has one; in the faint the halo has slipped and hangs tilted.
+public class SeHalo {
+ static Color Gold=Color.FromArgb(230,0xff,0xe0,0x8f); // the halo at 0.9 opacity (user)
+ public static void Add(List<Frame> fr){
+  for(int i=0;i<fr.Count;i++){if(i==7)continue;var f=fr[i];int top=48,cx=0,n=0;
+   for(int y=0;y<48;y++)for(int x=0;x<48;x++)if(f.L["Core"][x,y].A>0){if(y<top)top=y;}
+   for(int x=0;x<48;x++)if(f.L["Core"][x,top].A>0){cx+=x;n++;}cx=n>0?cx/n:23;
+   if(i==8)f.Draw("Front Wing",cx-5,top-6,Gold,"..####......","##....##....","..######.....");
+   else f.Draw("Front Wing",cx-6,top-8,Gold,"..########..",".##......##.","..########..");}}
+}

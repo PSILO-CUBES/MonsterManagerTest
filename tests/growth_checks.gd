@@ -137,6 +137,10 @@ func _run() -> void:
 	_days(old, 3.0)
 	old.grow_up()
 	_check(old.stage == "rookie", "evolved first")
+	# One with nothing to grow into.
+	old.sprite = "bird_knight"
+	old.species_id = "bird_knight"
+	old.nickname = "Bird Knight"
 	_days(old, 9.9)
 	_check(old.grow_up() == "", "a rookie stays until day 10 of the tier")
 	_days(old, 10.0)
@@ -160,8 +164,8 @@ func _run() -> void:
 	for stat: String in MonsterData.STAT_NAMES:
 		cap.iv[stat] = RanchData.IV_MAX - 1
 	cap.root = "zygot"
-	cap.sprite = "embereen"
-	cap.species_id = "embereen"
+	cap.sprite = "bird_knight"
+	cap.species_id = "bird_knight"
 	cap.stage = "rookie"
 	_days(cap, 10.0)
 	cap.grow_up()

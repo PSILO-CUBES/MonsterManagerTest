@@ -1,0 +1,37 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// Polish for the holy snake, light from above-left, no outline:
+//  each body layer shaded as a tube: light along its top edge, shade along its bottom and right edges;
+//  the core keeps its transparency, with a brighter middle and a light rim on the upper left.
+//  The face is not touched.
+public class HsPolish {
+ static Color C(string h){return ColorTranslator.FromHtml(h);}
+ static bool On(Color[,] L,int x,int y){return x>=0&&y>=0&&x<48&&y<48&&L[x,y].A>0;}
+ static void Tube(Color[,] mask,Color[,] src,Color[,] dst){
+  Color Hi=C("#e3cdeb"),Hi2=C("#d0b0dc"),Sh=C("#a988b8"),Sh2=C("#b49ac2"),Deep=C("#8f6fa0");int A=C("#bf96ce").ToArgb();
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){if(!On(src,x,y)||src[x,y].ToArgb()!=A)continue;var m=mask;
+   Color? to=null;
+   if(!On(m,x,y+1))to=Deep;
+   else if(!On(m,x,y+2)||!On(m,x+1,y))to=Sh;
+   else if(!On(m,x,y-1))to=Hi;
+   else if(!On(m,x,y-2)||!On(m,x-1,y))to=Hi2;
+   else if(!On(m,x,y+3)||!On(m,x+2,y))to=Sh2;
+   if(to!=null)dst[x,y]=to.Value;}}
+ public static Frame Run(Frame b){
+  var f=b.Copy();var bg=b.L["Body Background"];var fg=b.L["Body Foreground"];
+  // the coil is shaded as one shape (both layers together), so the cuts between the layers do not show
+  var all=new Color[48,48];for(int y=0;y<48;y++)for(int x=0;x<48;x++)if(On(bg,x,y)||On(fg,x,y))all[x,y]=Color.White;
+  Tube(all,bg,f.L["Body Background"]);Tube(all,fg,f.L["Body Foreground"]);
+  // core: a glow that is brighter toward the middle and lit on the upper left; its alpha stays
+  var core=b.L["Core"];int x0=48,x1=0,y0=48,y1=0;
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++)if(On(core,x,y)){x0=Math.Min(x0,x);x1=Math.Max(x1,x);y0=Math.Min(y0,y);y1=Math.Max(y1,y);}
+  double cx=(x0+x1)/2.0,cy=(y0+y1)/2.0,r=(x1-x0)/2.0;
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=core[x,y];if(c.A==0)continue;
+   double d=Math.Sqrt((x-cx)*(x-cx)+(y-cy)*(y-cy))/r;double lx=(x-(cx-r*0.4))/(r*0.17),ly=(y-(cy-r*0.4))/(r*0.12);
+   Color to=c;
+   if(d<0.3)to=Color.FromArgb(c.A,0x52,0xe4,0xea);
+   else if(d<0.6)to=Color.FromArgb(c.A,0x33,0xd8,0xe6);
+   else if(d>0.9&&(x-cx)+(y-cy)>0)to=Color.FromArgb(c.A,0x15,0xa8,0xbe);
+   if(lx*lx+ly*ly<=1)to=Color.FromArgb(Math.Min(255,c.A+40),0xd8,0xff,0xff);
+   f.L["Core"][x,y]=to;}
+  return f;}
+}

@@ -1,0 +1,43 @@
+const fs=require('fs'),zlib=require('zlib');
+const b=fs.readFileSync(process.argv[2]);
+const W=b.readUInt16LE(8),H=b.readUInt16LE(10),depth=b.readUInt16LE(12);
+let o=128;const layers=[],cels={},pal=[];
+const n=b.readUInt16LE(o+6);let m=b.readUInt32LE(o+12)||n;let p=o+16;
+for(let i=0;i<m;i++){const size=b.readUInt32LE(p),type=b.readUInt16LE(p+4),d=p+6;
+ if(type===0x2004){const len=b.readUInt16LE(d+16);layers.push({name:b.slice(d+18,d+18+len).toString(),visible:b.readUInt16LE(d)&1,op:b[d+12]})}
+ if(type===0x2005){const li=b.readUInt16LE(d),x=b.readInt16LE(d+2),y=b.readInt16LE(d+4),t=b.readUInt16LE(d+7),w=b.readUInt16LE(d+16),h=b.readUInt16LE(d+18);
+  const raw=t===2?zlib.inflateSync(b.slice(d+20,p+size)):b.slice(d+20,p+size);cels[li]={x,y,w,h,raw}}
+ if(type===0x2019){const first=b.readUInt32LE(d+4),last=b.readUInt32LE(d+8);let q=d+20;for(let k=first;k<=last;k++){const f=b.readUInt16LE(q);pal[k]=[b[q+2],b[q+3],b[q+4],b[q+5]];q+=6;if(f&1){q+=2+b.readUInt16LE(q)}}}
+ p+=size;}
+const N=48;
+const L=layers.map((l,i)=>{const c=cels[i],g=[...Array(N)].map(()=>Array(N).fill(null));
+ for(let y=0;y<c.h;y++)for(let x=0;x<c.w;x++){const k=(y*c.w+x)*4;if(c.raw[k+3]&&g[c.y+y])g[c.y+y][c.x+x]=c.raw.slice(k,k+3).toString('hex')}
+ return {name:l.name,g}});
+const old=[...Array(N)].map(()=>Array(N).fill(null));
+L.forEach(l=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(l.g[y][x])old[y][x]=l.g[y][x]});
+// the body ends flat, and the legs are big bunny haunches with long feet
+L.forEach(l=>{if(l.name==='Body')for(let y=37;y<N;y++)l.g[y].fill(null)});
+const bunny={'Front Leg':[[18,35,6.5,6],[22,43,9,3.4]],'Back Leg':[[31,35,5,5],[35,42,7,2.8]]};
+L.forEach(l=>{const e=bunny[l.name];if(!e)return;for(let y=0;y<N;y++)for(let x=0;x<N;x++)l.g[y][x]=e.some(([cx,cy,rx,ry])=>((x-cx)/rx)**2+((y-cy)/ry)**2<=1)?'f7f7f7':null});
+const has=(g,x,y)=>!!(g[y]&&g[y][x]);
+const flat=[...Array(N)].map(()=>Array(N).fill(null)),top=flat.map(r=>r.slice());
+L.forEach((l,i)=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(l.g[y][x])top[y][x]=i});
+const white=['ffffff','f3f0f2','dcd7e0','bdb7c6','9a93a6'];
+const base={'Back Ear':2,'Back Arm':2,'Back Leg':2,'Body':1,'Front Leg':1,'Front Arm':1,'Front Ear':1};
+L.forEach((l,i)=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++){const g=l.g,v=g[y][x],name=l.name;if(!v||top[y][x]!==i)continue;
+ if(name==='Face'){flat[y][x]=v==='e7e7e7'?'ffffff':'222034';continue}
+ if(name==='Belly'){flat[y][x]=(!has(g,x-1,y)||!has(g,x,y+1))?'dcd7e0':(!has(g,x,y-1)||!has(g,x+1,y))?'ffffff':'f3f0f2';continue}
+ if(name.includes('Arm')&&parseInt(v.slice(0,2),16)<200){const band=(x+y*2)%6;
+  let c=band<2?'545456':band<4?'c4c8d2':'87899a';
+  if(name==='Back Arm'&&c==='c4c8d2')c='a4a8b4';flat[y][x]=c;continue}
+ let t=base[name];
+ if(!has(g,x,y-1)||!has(g,x,y-2))t-=1;
+ if(!has(g,x,y+1)||!has(g,x,y+2)||!has(g,x-1,y))t+=1;
+ flat[y][x]=white[Math.max(0,Math.min(4,t))];}});
+function png(w,h,px,file){const crc=b=>{let c,r=0xffffffff;for(const v of b){c=(r^v)&255;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;r=c^(r>>>8)}return (r^0xffffffff)>>>0};
+ const chunk=(t,d)=>{const b=Buffer.concat([Buffer.from(t),d]),o=Buffer.alloc(b.length+8);o.writeUInt32BE(d.length,0);b.copy(o,4);o.writeUInt32BE(crc(b),o.length-4);return o};
+ const raw=Buffer.alloc((w*4+1)*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=px(x,y);if(v){Buffer.from(v+'ff','hex').copy(raw,y*(w*4+1)+1+x*4)}}
+ const hd=Buffer.alloc(13);hd.writeUInt32BE(w,0);hd.writeUInt32BE(h,4);hd[8]=8;hd[9]=6;
+ fs.writeFileSync(file,Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',hd),chunk('IDAT',zlib.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]))}
+png(48,48,(x,y)=>flat[y][x],'art_preview/drillop_idle.png');
+const K=10;png(48*K*2,48*K,(x,y)=>{const left=x<48*K;const a=Math.floor((left?x:x-48*K)/K),b=Math.floor(y/K);return (left?old:flat)[b][a]||'508a3c'},'art_preview/preview_drillop.png');

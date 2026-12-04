@@ -1,0 +1,52 @@
+using System; using System.Drawing; using System.Collections.Generic; using System.Linq;
+// The ice mage's nine frames in the standard order, from the polished file. Its layers are split into parts first:
+//  Layer 6 -> Hat Back (y<=23) / Robe Back;  Layer 3 -> Arm L (x<=13,y<=30), Arm R (x>=38,y<=33),
+//  Tent L (x<=15,y>=34), Tent R (x>=29,y>=36), Head (the rest);  Layer 1 -> Hat (y<=21) / Robe;
+//  Layer 5 -> Orb (the glow at the left hand, x<=13, 14<=y<=29) / Ice (the loose particles).
+// Eyes (Layer 4): left x17-20 y16-19, right x29-32 y17-20, black.
+public class ImAnim {
+ static Color K=Color.Black, Ice=Color.FromArgb(235,0x83,0xff,0xff), Wt=Color.FromArgb(240,0xe8,0xff,0xff);
+ static Frame Split(Frame b){
+  var order=new List<string>{"Hat Back","Robe Back","Tent L","Tent R","Arm L","Arm R","Head","Layer 4","Robe","Hat","Orb","Ice"};
+  var f=new Frame(48,order);
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){
+   var c=b.L["Layer 6"][x,y];if(c.A>0)f.L[y<=23?"Hat Back":"Robe Back"][x,y]=c;
+   c=b.L["Layer 3"][x,y];if(c.A>0){string n=x<=13&&y<=30?"Arm L":x>=38&&y<=33?"Arm R":x<=15&&y>=34?"Tent L":x>=29&&y>=36?"Tent R":"Head";f.L[n][x,y]=c;}
+   c=b.L["Layer 4"][x,y];if(c.A>0)f.L["Layer 4"][x,y]=c;
+   c=b.L["Layer 1"][x,y];if(c.A>0)f.L[y<=21?"Hat":"Robe"][x,y]=c;
+   c=b.L["Layer 5"][x,y];if(c.A>0)f.L[x<=13&&y>=14&&y<=29?"Orb":"Ice"][x,y]=c;}
+  return f;}
+ static void Mv(Frame f,IEnumerable<string> g,int dx,int dy){foreach(var n in g)f.Shift(n,dx,dy);}
+ static void Eyes(Frame f,int dy,string[] l,string[] r){f.Clear("Layer 4",16,15+dy,21,20+dy);f.Clear("Layer 4",28,16+dy,33,21+dy);f.Draw("Layer 4",17,16+dy,K,l);f.Draw("Layer 4",29,17+dy,K,r);}
+ static void Shard(Frame f,int x,int y){f.Draw("Ice",x-1,y-1,Wt,".#.","###",".#.");}
+ public static List<Frame> Build(Frame src){
+  var b=Split(src);
+  string[] upper={"Hat Back","Robe Back","Arm L","Arm R","Head","Layer 4","Robe","Hat","Orb"};
+  string[] all=b.Order.ToArray();
+  var fr=new List<Frame>();
+  // walk: a waddle on the two lower tentacles, body bobbing, the ice drifting up
+  var w1=b.Copy();
+  var w2=b.Copy();Mv(w2,upper,0,1);Mv(w2,new[]{"Tent L"},-1,-2);w2.Shift("Ice",0,-1);
+  var w3=b.Copy();Mv(w3,upper,0,-1);w3.Shift("Ice",1,-2);
+  var w4=b.Copy();Mv(w4,upper,0,1);Mv(w4,new[]{"Tent R"},1,-2);w4.Shift("Ice",0,-1);
+  fr.Add(w1);fr.Add(w2);fr.Add(w3);fr.Add(w4);
+  // happy: a hop, arms up, eyes shut in arcs
+  var h=b.Copy();Eyes(h,0,new[]{"","",".##.","#..#"},new[]{"","",".##.","#..#"});Mv(h,all,0,-2);Mv(h,new[]{"Arm L","Orb","Arm R"},0,-2);fr.Add(h);
+  // sleep: sunk down, hat slipping over one eye, eyes shut, the orb out
+  var s=b.Copy();Eyes(s,0,new[]{"","","####"},new[]{"","","####"});s.Clear("Orb",0,0,47,47);s.Squash(all,46,2);Mv(s,new[]{"Hat","Hat Back"},1,1);fr.Add(s);
+  // attack: the orb thrust up and out, eyes narrowed, shards flying from it
+  var a=b.Copy();Eyes(a,0,new[]{"","####","#..#",".##."},new[]{"","####","#..#",".##."});Mv(a,new[]{"Arm L","Orb"},-1,-3);Mv(a,new[]{"Arm R"},1,1);
+  Shard(a,3,9);Shard(a,9,6);Shard(a,2,15);fr.Add(a);
+  // cast: both arms up, the orb flaring into a ring of light, ice rising all round
+  var c=b.Copy();Mv(c,new[]{"Arm L","Orb"},0,-3);Mv(c,new[]{"Arm R"},0,-3);c.Shift("Ice",0,-2);
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){double d=Math.Sqrt((x-7)*(x-7)+(y-18)*(y-18));if(d>=6.5&&d<7.5)c.Put("Orb",x,y,Ice);}
+  Shard(c,7,10);Shard(c,40,8);Shard(c,44,20);fr.Add(c);
+  // faint: collapsed, X eyes, hat knocked off to the side, the orb out, the ice gone
+  var t=b.Copy();Eyes(t,0,new[]{"#..#",".##.",".##.","#..#"},new[]{"#..#",".##.",".##.","#..#"});t.Clear("Orb",0,0,47,47);t.Clear("Ice",0,0,47,47);
+  t.Squash(all,46,5);Mv(t,new[]{"Hat","Hat Back"},4,3);fr.Add(t);
+  var base0=b.Flat();foreach(var f in fr)Fill(f,base0);
+  return fr;}
+ // close one-pixel gaps that moving parts open inside the figure, with the colour beside them
+ static void Fill(Frame f,Color[,] base0){var o=f.Flat();for(int y=1;y<47;y++)for(int x=1;x<47;x++){if(Frame.On(o[x,y])||!Frame.On(base0[x,y])||base0[x,y].A<250)continue;
+   if(Frame.On(o[x-1,y])&&Frame.On(o[x+1,y])&&o[x-1,y].A==255)f.Put("Head",x,y,o[x-1,y]);else if(Frame.On(o[x,y-1])&&Frame.On(o[x,y+1])&&o[x,y-1].A==255)f.Put("Head",x,y,o[x,y-1]);}}
+}

@@ -9,6 +9,7 @@ extends RefCounted
 ##   "top"      the stat it trained most (clearly ahead of the rest) is one of these
 ##   "iv"       with "top": that stat's individual value is at least this, or no luck:
 ##              it gets the branch for when no other fits
+##   "max_battles"  it has fought no more than this
 ##   "min"      stats it has at least this much of, with "battles" fought
 ## A branch with neither is what it grows into when no other fits. A tree without one
 ## takes the best "top" branch even without a clear lead (the first of equals).
@@ -132,11 +133,90 @@ const TREES := {
 
 
 ## What rookies grow into, keyed and laid out like TREES. A rookie with no tree is
-## reincarnated instead. So far only the neglect rookies have one, with their dead end.
+## reincarnated instead. The neglect rookies have
+## their dead end, and some others a common challenger that several of them share.
 const ROOKIE_TREES := {
+	"keewee": {"name": "Keewee", "species": "keewee", "into": [
+		{"sprite": "bird_knight", "name": "Bird Knight", "hint": "Stands guard",
+				"needs": "Top stat: HP/DEF", "top": ["hp", "def"]},
+		{"sprite": "drillop", "name": "Drillop", "hint": "Digs in and keeps going",
+				"needs": "Top stat: ATK", "top": ["atk"]},
+	]},
+	"helmer": {"name": "Helmer", "species": "helmer", "into": [
+		{"sprite": "bird_knight", "name": "Bird Knight", "hint": "Stands guard",
+				"needs": "Top stat: HP/DEF", "top": ["hp", "def"]},
+		{"sprite": "brainoscope", "name": "Brainoscope", "hint": "Walls itself in thought",
+				"needs": "Top stat: INT", "top": ["int"]},
+	]},
+	"steeli": {"name": "Steeli", "species": "steeli", "into": [
+		{"sprite": "bird_knight", "name": "Bird Knight", "hint": "Stands guard",
+				"needs": "Top stat: HP/DEF", "top": ["hp", "def"]},
+	]},
+	"loko": {"name": "Loko", "species": "loko", "into": [
+		{"sprite": "fire_dog", "name": "Fire Dog", "hint": "Runs hot",
+				"needs": "Top stat: ATK/SPEED", "top": ["atk", "speed"]},
+		{"sprite": "drillop", "name": "Drillop", "hint": "Digs in and keeps going",
+				"needs": "Top stat: HP", "top": ["hp"]},
+	]},
+	"teddy": {"name": "Teddy", "species": "teddy", "into": [
+		{"sprite": "fire_dog", "name": "Fire Dog", "hint": "Runs hot",
+				"needs": "Top stat: ATK", "top": ["atk"]},
+		{"sprite": "mach", "name": "Mach", "hint": "Faster than its shadow",
+				"needs": "Top stat: SPEED", "top": ["speed"]},
+	]},
+	"croc": {"name": "Croc", "species": "croc", "into": [
+		{"sprite": "fire_dog", "name": "Fire Dog", "hint": "Runs hot",
+				"needs": "Top stat: ATK/SPEED", "top": ["atk", "speed"]},
+		{"sprite": "drillop", "name": "Drillop", "hint": "Digs in and keeps going",
+				"needs": "Top stat: HP", "top": ["hp"]},
+	]},
+	"embereen": {"name": "Embereen", "species": "embereen", "into": [
+		{"sprite": "fire_dog", "name": "Fire Dog", "hint": "Runs hot",
+				"needs": "Top stat: ATK/SPEED", "top": ["atk", "speed"]},
+		{"sprite": "fire_cannonier", "name": "Fire Cannonier", "hint": "Takes aim and ignites",
+				"needs": "Top stat: INT", "top": ["int"]},
+	]},
+	"sealeon": {"name": "Sealeon", "species": "sealeon", "into": [
+		{"sprite": "seraph", "name": "Seraph", "hint": "Looks up and sees further",
+				"needs": "Top stat: WIS/MP", "top": ["wis", "mp"]},
+		{"sprite": "ice_mage", "name": "Ice Mage", "hint": "Studies something cold",
+				"needs": "Top stat: INT", "top": ["int"]},
+		{"sprite": "mermaid", "name": "Mermaid", "hint": "Answers the tide",
+				"needs": "Top stat: HP", "top": ["hp"]},
+	]},
+	"meggstic": {"name": "Meggstic", "species": "meggstic", "into": [
+		{"sprite": "seraph", "name": "Seraph", "hint": "Looks up and sees further",
+				"needs": "Top stat: WIS/MP", "top": ["wis", "mp"]},
+		{"sprite": "ice_mage", "name": "Ice Mage", "hint": "Studies something cold",
+				"needs": "Top stat: INT", "top": ["int"]},
+	]},
+	"maaph": {"name": "Maaph", "species": "maaph", "into": [
+		{"sprite": "seraph", "name": "Seraph", "hint": "Looks up and sees further",
+				"needs": "Top stat: WIS/MP", "top": ["wis", "mp"]},
+		{"sprite": "ice_mage", "name": "Ice Mage", "hint": "Studies something cold",
+				"needs": "Top stat: INT", "top": ["int"]},
+		{"sprite": "fire_cannonier", "name": "Fire Cannonier", "hint": "Takes aim and ignites",
+				"needs": "Top stat: SPEED", "top": ["speed"]},
+	]},
+	"shroomie": {"name": "Shroomie", "species": "shroomie", "into": [
+		{"sprite": "seraph", "name": "Seraph", "hint": "Looks up and sees further",
+				"needs": "Top stat: WIS/MP", "top": ["wis", "mp"]},
+		{"sprite": "ice_mage", "name": "Ice Mage", "hint": "Studies something cold",
+				"needs": "Top stat: INT", "top": ["int"]},
+	]},
+	"luna": {"name": "Luna", "species": "luna", "into": [
+		{"sprite": "seraph", "name": "Seraph", "hint": "Looks up and sees further",
+				"needs": "Top stat: WIS/MP", "top": ["wis", "mp"]},
+		{"sprite": "mermaid", "name": "Mermaid", "hint": "Answers the tide",
+				"needs": "Top stat: HP", "top": ["hp"]},
+		{"sprite": "holy_snake", "name": "Holy Snake", "hint": "Has never raised a fang",
+				"needs": "Battles: none", "max_battles": 0},
+	]},
 	"sob": {"name": "Sob", "species": "sob", "into": [
 		{"sprite": "mourner", "name": "Mourner", "hint": "The crying never stopped",
 				"needs": "None of the others"},
+		{"sprite": "brainoscope", "name": "Brainoscope", "hint": "Walls itself in thought",
+				"needs": "Top stat: INT/DEF", "top": ["int", "def"]},
 	]},
 	"chubby": {"name": "Chubby", "species": "chubby", "into": [
 		{"sprite": "snoobb", "name": "Snoobb", "hint": "Still waiting, still eating",
@@ -149,6 +229,28 @@ const ROOKIE_TREES := {
 	"skopt": {"name": "Skopt", "species": "skopt", "into": [
 		{"sprite": "abomination", "name": "Abomination", "hint": "Left to twist further",
 				"needs": "None of the others"},
+	]},
+	"jadkin": {"name": "Jadkin", "species": "jadkin", "into": [
+		{"sprite": "drillop", "name": "Drillop", "hint": "Digs in and keeps going",
+				"needs": "Top stat: ATK/HP", "top": ["atk", "hp"]},
+		{"sprite": "fire_cannonier", "name": "Fire Cannonier", "hint": "Takes aim and ignites",
+				"needs": "Top stat: INT/SPEED", "top": ["int", "speed"]},
+	]},
+	"lopper": {"name": "Lopper", "species": "lopper", "into": [
+		{"sprite": "drillop", "name": "Drillop", "hint": "Digs in and keeps going",
+				"needs": "Top stat: ATK/HP", "top": ["atk", "hp"]},
+		{"sprite": "prophecy", "name": "Prophecy", "hint": "Everything in equal measure",
+				"needs": "Top stat lead < 2"},
+	]},
+	"brainy": {"name": "Braindy", "species": "brainy", "into": [
+		{"sprite": "ice_mage", "name": "Ice Mage", "hint": "Studies something cold",
+				"needs": "Top stat: INT/MP", "top": ["int", "mp"]},
+		{"sprite": "brainoscope", "name": "Brainoscope", "hint": "Walls itself in thought",
+				"needs": "Top stat: DEF", "top": ["def"]},
+	]},
+	"shellter": {"name": "Shellter", "species": "shellter", "into": [
+		{"sprite": "brainoscope", "name": "Brainoscope", "hint": "Walls itself in thought",
+				"needs": "Top stat: INT/DEF", "top": ["int", "def"]},
 	]},
 }
 
@@ -211,7 +313,10 @@ static func pick(sprite: String, monster: RaisedMonster) -> Dictionary:
 	var best_stat := ""
 	var gains := monster.trained_gains()
 	for branch: Dictionary in branches:
-		if branch.has("min"):
+		if branch.has("max_battles"):
+			if monster.battles <= branch["max_battles"]:
+				return branch
+		elif branch.has("min"):
 			var ok: bool = monster.battles >= branch["battles"]
 			for stat: String in branch["min"]:
 				ok = ok and monster.stats[stat] >= branch["min"][stat]

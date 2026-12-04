@@ -22,7 +22,7 @@ func _run() -> void:
 	_check(not menu.visible, "closed to begin with")
 	await _key(KEY_M)
 	_check(menu.visible and not ranch.hud.visible, "M opens it, over the ranch")
-	_check(menu.ids.slice(0, 10) == ["zygot", "tidlet", "slimie", "puff", "glow", "lizard", "redhorn", "pibble", "fluff", "egg"] and menu.ids.size() == 34 and menu.selected == 0, "opens on the baby you have")
+	_check(menu.ids.slice(0, 10) == ["zygot", "tidlet", "slimie", "puff", "glow", "lizard", "redhorn", "pibble", "fluff", "egg"] and menu.ids.size() == 45 and menu.selected == 0, "opens on the baby you have")
 	_check(menu.tree()["into"].size() == 4, "four evolutions")
 	await _shot("1_hidden")
 	await _key(KEY_M)
@@ -70,24 +70,31 @@ func _run() -> void:
 	_check(menu.selected == 9 and menu.tree()["into"].size() == 4, "Egg has four")
 	await _shot("3_egg")
 	await _click(menu.right_button.get_global_rect().get_center())
-	_check(menu.selected == 10 and menu.tree()["name"] == "Embereen" and menu.tree()["into"].size() == 2, "then the rookies, each with the babies it grows from")
+	_check(menu.selected == 10 and menu.tree()["name"] == "Embereen" and menu.tree()["before"].size() == 2 and menu.tree()["into"].size() == 2, "then the rookies, with what they grow from and into")
 	await _shot("3_rookie")
 	menu.select(0)
 	await _click(menu._picks[3].get_global_rect().get_center())
 	_check(menu.selected == 3, "clicking a baby in the strip picks it")
 	await _hold(KEY_D, 3)
 	_check(menu.selected == 4, "D moves along it")
-	menu.select(33)
+	menu.select(44)
 	await _hold(KEY_D, 3)
 	_check(menu.selected == 0, "and round to the start")
 	await _hold(KEY_A, 3)
-	_check(menu.selected == 33, "A moves back")
+	_check(menu.selected == 44, "A moves back")
 	menu.select(menu.ids.find("sob"))
-	_check(menu.tree()["into"].size() == 2, "a rookie with a tree still shows its babies")
+	_check(menu.tree()["before"].size() == 2 and menu.tree()["into"].size() == 2, "a rookie shows both ends")
+	await _shot("3_both_ends")
 	menu.select(menu.ids.find("mourner"))
-	_check(menu.tree()["name"] == "Mourner" and menu.tree()["into"][0]["sprite"] == "sob", "a challenger shows its rookie")
+	_check(menu.tree()["name"] == "Mourner" and menu.tree()["before"][0]["sprite"] == "sob" and menu.tree()["into"].is_empty(), "a challenger shows its rookie")
 	await _shot("3_challenger")
-	for pair in [["sob", "mourner"], ["chubby", "snoobb"], ["gablino", "crasher"], ["skopt", "abomination"]]:
+	game.reveal_evolutions = true
+	for look in ["gablino", "luna", "croc", "seraph", "slimie"]:
+		menu.select(menu.ids.find(look))
+		await _shot("6_" + look)
+	game.reveal_evolutions = false
+	for pair in [["sob", "mourner"], ["chubby", "snoobb"], ["gablino", "crasher"], ["skopt", "abomination"],
+			["helmer", "bird_knight"], ["croc", "fire_dog"], ["luna", "holy_snake"]]:
 		var rookie := RaisedMonster.create_grown({"name": pair[0].capitalize(), "sprite": pair[0],
 				"species": pair[0], "stage": "rookie", "color": Color.GRAY})
 		rookie.lived = rookie.stage_since + RanchData.STAGE_DAYS["rookie"] * RanchData.DAY_SECONDS
@@ -132,10 +139,10 @@ func _run() -> void:
 	for i in 3:
 		await process_frame
 	_check(menu._traced == "zygot", "the mouse over a monster traces it")
-	_check(menu._traced_arrows().size() == 4, "pointing at a baby traces its arrows")
+	_check(menu._traced_arrows().size() == 13, "pointing at a baby traces its arrows, and on from them")
 	await _shot("4_trace_baby")
 	menu.trace("keewee")
-	_check(menu._traced_arrows().size() == 2, "and at a shared evolution, both ways to it")
+	_check(menu._traced_arrows().size() == 4, "and at a shared evolution, both ways to it and one on")
 	await _shot("4_trace_shared")
 	menu.trace("")
 	var seen_before: Dictionary = game.evolution_seen.duplicate()

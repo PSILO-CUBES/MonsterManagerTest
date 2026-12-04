@@ -1,0 +1,41 @@
+using System; using System.Drawing; using System.Drawing.Imaging; using System.Collections.Generic; using System.Linq;
+// The ice cat's nine frames in the standard order, from the user's shaded version (unscaled from their picture).
+// Parts: Head ((x>=34,y<=20) or (x>=28,y<=12)), Front Arm (x>=29, 21<=y<=26), Tail Tip (x<=9, y<=22),
+//  Back Leg (y>=35, x<=22), Front Leg (y>=34, x>=23), Body (the rest).
+// Eyes: white with dark rims, x35-38 and x42-45, y9-12; face colour around them #83b2ff. Mouth line y19, teeth y20 x37-45.
+public class IcAnim {
+ static Color Fc=ColorTranslator.FromHtml("#83b2ff"),G=ColorTranslator.FromHtml("#1a1c30"),Wt=ColorTranslator.FromHtml("#ffffff"),Ic=ColorTranslator.FromHtml("#c3d3f6"),Gl=ColorTranslator.FromHtml("#b8f4ff");
+ public static Frame Split(string png){var b=new Bitmap(png);var f=new Frame(48,new List<string>{"Tail Tip","Back Leg","Body","Front Leg","Head","Front Arm","Fx"});
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=b.GetPixel(x,y);if(c.A==0)continue;string n;
+   if((x>=34&&y<=20)||(x>=28&&y<=12))n="Head";else if(x>=29&&y>=21&&y<=26)n="Front Arm";else if(x<=9&&y<=22)n="Tail Tip";
+   else if(y>=35&&x<=22)n="Back Leg";else if(y>=34&&x>=23)n="Front Leg";else n="Body";f.L[n][x,y]=c;}
+  return f;}
+ static void Mv(Frame f,IEnumerable<string> g,int dx,int dy){foreach(var n in g)f.Shift(n,dx,dy);}
+ static void Eyes(Frame f,int dy,Color c,string[] e){f.Clear("Head",35,9+dy,38,12+dy);f.Clear("Head",42,9+dy,45,12+dy);
+  for(int y=9;y<=12;y++)for(int x=0;x<4;x++){f.Put("Head",35+x,y+dy,Fc);f.Put("Head",42+x,y+dy,Fc);}
+  f.Draw("Head",35,9+dy,c,e);f.Draw("Head",42,9+dy,c,e);}
+ static void Spark(Frame f,int x,int y,Color c){f.Draw("Fx",x-1,y-1,c,".#.","###",".#.");}
+ public static List<Frame> Build(Frame b){string[] all=b.Order.ToArray();string[] up={"Tail Tip","Body","Head","Front Arm"};var fr=new List<Frame>();
+  // walk: alternate steps, the body bobbing, the tail tip swaying
+  var w1=b.Copy();
+  var w2=b.Copy();w2.Shift("Back Leg",0,-1);w2.Shift("Tail Tip",-1,0);w2.Shift("Front Arm",1,0);
+  var w3=b.Copy();Mv(w3,up,0,-1);
+  var w4=b.Copy();w4.Shift("Front Leg",0,-1);w4.Shift("Tail Tip",1,0);w4.Shift("Front Arm",0,1);
+  fr.Add(w1);fr.Add(w2);fr.Add(w3);fr.Add(w4);
+  // happy: a hop, eyes in arcs, the tail tip flicked up
+  var h=b.Copy();Eyes(h,0,G,new[]{"",".##.","#..#"});h.Shift("Tail Tip",0,-1);h.Shift("Front Arm",0,-1);Mv(h,all,0,-2);fr.Add(h);
+  // sleep: crouched low, eyes shut, tail tip drooped
+  var s=b.Copy();Eyes(s,0,G,new[]{"","","####"});Mv(s,up,0,2);s.Shift("Tail Tip",1,1);s.Shift("Back Leg",-1,0);s.Shift("Front Leg",1,0);fr.Add(s);
+  // attack: a roar and a claw swipe: jaw dropped, eyes narrowed, the arm thrust out, slash marks
+  var a=b.Copy();Eyes(a,0,G,new[]{"","####","#..#",".##."});for(int x=37;x<=45;x++)a.Put("Head",x,9,Fc);
+  {var t=new Color[48];for(int x=36;x<=46;x++){t[x]=a.L["Head"][x,20];a.Put("Head",x,20,G);}for(int x=36;x<=46;x++)if(t[x].A>0)a.Put("Head",x,21,t[x]);}
+  a.Shift("Front Arm",2,-1);a.Draw("Fx",40,22,Wt,"..#","..#",".#.","#..");a.Draw("Fx",43,23,Wt,"..#",".#.",".#.","#..");a.Draw("Fx",46,24,Wt,".#","#.","#.");fr.Add(a);
+  // cast: ice crystals forming round it, eyes glowing, the arm raised
+  var c=b.Copy();Eyes(c,0,G,new[]{".##.","#..#","#..#",".##."});for(int y=10;y<=11;y++)for(int x=0;x<2;x++){c.Put("Head",36+x,y,Gl);c.Put("Head",43+x,y,Gl);}
+  c.Shift("Front Arm",1,-3);Spark(c,24,4,Wt);Spark(c,14,2,Ic);Spark(c,42,30,Ic);Spark(c,40,40,Wt);Spark(c,4,40,Ic);fr.Add(c);
+  // faint: slumped, X eyes, legs splayed, the tail tip down
+  var t2=b.Copy();Eyes(t2,0,G,new[]{"#..#",".##.",".##.","#..#"});Mv(t2,up,0,4);t2.Shift("Back Leg",-2,0);t2.Shift("Front Leg",2,0);t2.Shift("Tail Tip",0,2);fr.Add(t2);
+  var base0=b.Flat();foreach(var f in fr)Fill(f,base0);return fr;}
+ static void Fill(Frame f,Color[,] base0){var o=f.Flat();for(int y=1;y<47;y++)for(int x=1;x<47;x++){if(Frame.On(o[x,y])||!Frame.On(base0[x,y]))continue;
+   if(Frame.On(o[x-1,y])&&Frame.On(o[x+1,y]))f.Put("Body",x,y,o[x-1,y]);else if(Frame.On(o[x,y-1])&&Frame.On(o[x,y+1]))f.Put("Body",x,y,o[x,y-1]);}}
+}

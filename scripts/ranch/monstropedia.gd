@@ -1,19 +1,26 @@
 class_name Monstropedia
 extends MenuScreen
-## The Monstropedia: one monster at a time (on the left, a line to each monster it
-## can become, or for a grown one to each monster it grows from, and beside each a box with
-## its name and how to get there), picked from a strip below that is swung by dragging
-## it, or every tree on one page.
+## The Monstropedia: one monster at a time (in the middle or at an end, with a line on the left to
+## each monster it grows from and one on the right to each it can become, and beside
+## each a box with its name and how to get there), picked from a strip below that is
+## swung by dragging it, or every tree on one page.
 ## What you have not found out yet is a black shape and "???". The trees are in
 ## evolution_data.gd, what you know in Game.evolution_seen, evolution_hinted,
 ## evolution_known and evolution_routes.
 
 const MonsterShade := preload("res://scripts/visuals/monster_shade.gd")
-const AREA := Rect2(120.0, 70.0, 1040.0, 520.0)
-const BASE_FEET := Vector2(260.0, 0.0)
-const BRANCH_FEET_X := 600.0
-const BOX_X := 760.0
-const BOX_SIZE := Vector2(360.0, 100.0)
+const AREA := Rect2(30.0, 70.0, 1220.0, 520.0)
+const MIDDLE_X := 640.0
+## Where it stands instead when it has nothing on one side: a baby at the left, one
+## that grows into nothing at the right.
+const FIRST_X := 220.0
+const LAST_X := 1060.0
+## Where the monsters it grows from and into stand, and their boxes start.
+const BEFORE_FEET_X := 465.0
+const AFTER_FEET_X := 815.0
+const BEFORE_BOX_X := 48.0
+const AFTER_BOX_X := 892.0
+const BOX_SIZE := Vector2(340.0, 90.0)
 ## Art is shown this much bigger than on the ranch.
 const SHRINK := 1.3
 const LINE := Color("222034")
@@ -285,11 +292,12 @@ func _show() -> void:
 		return
 	_title.text = "Monstropedia: %s" % tree()["name"] if found(ids[selected]) \
 			else "Monstropedia: ???"
-	var branches: Array = tree()["into"]
-	var baby := Color.WHITE if found(ids[selected]) else Color.BLACK
-	_tree.add_child(_picture(ids[selected], Vector2(BASE_FEET.x, _middle() + 45.0), baby))
-	for i in branches.size():
-		_add_branch(branches[i], _row(i, branches.size()))
+	var own := Color.WHITE if found(ids[selected]) else Color.BLACK
+	_tree.add_child(_picture(ids[selected], Vector2(_own_x(), _middle() + 45.0), own))
+	for side: String in ["before", "into"]:
+		var branches: Array = tree()[side]
+		for i in branches.size():
+			_add_branch(branches[i], _row(i, branches.size()), side == "before", branches.size())
 	for i in _picks.size():
 		_picks[i].get_child(0).self_modulate = Color.WHITE if found(ids[i]) else Color.BLACK
 		var style := StyleBoxFlat.new()
@@ -302,22 +310,27 @@ func _show() -> void:
 	_tree.queue_redraw()
 
 
-## The tree on screen. A baby's is its own. A grown monster's is turned round, with a
-## branch for each monster that grows into it.
+## The monster on screen: its name, a branch for each monster it grows from
+## ("before") and one for each it can become ("into").
 func tree() -> Dictionary:
 	var sprite := ids[selected]
-	if sprite in _babies():
-		return data[sprite]
-	var into := []
-	var title := ""
+	var title: String = data.get(sprite, {}).get("name", "")
+	var before := []
 	for from: String in data:
 		for branch: Dictionary in data[from]["into"]:
 			if branch["sprite"] == sprite:
 				title = branch["name"]
 				var back := branch.duplicate()
 				back.merge({"sprite": from, "name": data[from]["name"], "from": from, "to": sprite}, true)
-				into.append(back)
-	return {"name": title, "into": into}
+				before.append(back)
+	return {"name": title, "before": before, "into": data.get(sprite, {}).get("into", [])}
+
+
+## How far across the monster on screen stands.
+func _own_x() -> float:
+	if tree()["before"].is_empty():
+		return FIRST_X
+	return LAST_X if tree()["into"].is_empty() else MIDDLE_X
 
 
 ## Every monster once, in rows by how many evolutions it takes to get there, the
@@ -610,24 +623,31 @@ func _middle() -> float:
 
 ## The middle height of one of the rows the branches are spread over.
 func _row(index: int, count: int) -> float:
-	var room := AREA.size.y - 40.0
-	return AREA.position.y + 20.0 + room * (index + 0.5) / count
+	var room := AREA.size.y - 16.0
+	return AREA.position.y + 8.0 + room * (index + 0.5) / count
 
 
-func _add_branch(branch: Dictionary, middle: float) -> void:
+## One monster beside the one on screen, on the left if that grows from it.
+func _add_branch(branch: Dictionary, middle: float, before: bool, count: int) -> void:
 	var tint := Color.WHITE if seen(branch) else Color.BLACK
-	_tree.add_child(_picture(branch["sprite"], Vector2(BRANCH_FEET_X, middle + 45.0), tint))
+	# A bigger sheet is shrunk more, to leave room for the line.
+	var shrink := minf(1.0, 64.0 / SpriteData.SHEETS[branch["sprite"]]["cell"]) * (0.8 if count > 4 else 1.0)
+	_tree.add_child(_picture(branch["sprite"],
+			Vector2(BEFORE_FEET_X if before else AFTER_FEET_X, middle + 40.0), tint, shrink))
 	var box := PanelContainer.new()
-	box.position = Vector2(BOX_X, middle - BOX_SIZE.y / 2.0)
+	box.position = Vector2(BEFORE_BOX_X if before else AFTER_BOX_X, middle - BOX_SIZE.y / 2.0)
 	box.custom_minimum_size = BOX_SIZE
 	box.size = BOX_SIZE
 	var style := StyleBoxFlat.new()
 	style.bg_color = BOX
 	style.set_corner_radius_all(9)
 	style.set_content_margin_all(9.0)
+	style.content_margin_top = 3.0
+	style.content_margin_bottom = 3.0
 	box.add_theme_stylebox_override("panel", style)
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 0)
 	box.add_child(column)
 	var name_label := Label.new()
 	name_label.text = branch["name"] if seen(branch) else "???"
@@ -729,10 +749,26 @@ func _draw_tree() -> void:
 		RanchArt.panel(_tree, AREA, GRAPH, RanchArt.WOOD)
 		return
 	RanchArt.panel(_tree, AREA, RanchArt.PAPER, RanchArt.WOOD)
-	var count: int = tree()["into"].size()
-	for i in count:
-		_tree.draw_line(Vector2(BASE_FEET.x + 85.0, _middle()),
-				Vector2(BRANCH_FEET_X - 85.0, _row(i, count)), LINE, LINE_WIDTH)
+	for side: String in ["before", "into"]:
+		var count: int = tree()[side].size()
+		if count == 0:
+			continue
+		# Out from the monster, along an upright bar, then across to each of the others.
+		var way := -1.0 if side == "before" else 1.0
+		var end := (BEFORE_FEET_X if way < 0.0 else AFTER_FEET_X) - way * 65.0
+		var bar := end - way * 22.0
+		var top := minf(_middle(), _row(0, count))
+		var bottom := maxf(_middle(), _row(count - 1, count))
+		_draw_line_piece(Vector2(_own_x() + way * 65.0, _middle()), Vector2(bar, _middle()))
+		_draw_line_piece(Vector2(bar, top), Vector2(bar, bottom))
+		for i in count:
+			_draw_line_piece(Vector2(bar, _row(i, count)), Vector2(end, _row(i, count)))
+
+
+## A level or upright piece of those lines, square at its ends so that corners close.
+func _draw_line_piece(from: Vector2, to: Vector2) -> void:
+	var half := Vector2.ONE * LINE_WIDTH / 2.0
+	_tree.draw_rect(Rect2(from.min(to) - half, (to - from).abs() + half * 2.0), LINE)
 
 
 ## The page with every tree: a dark grid, and an arrow from each monster to what it

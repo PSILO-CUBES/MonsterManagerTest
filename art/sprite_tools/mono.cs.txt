@@ -1,0 +1,25 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// An original space monolith, 48x48, no outline: a wide dark slab turned to face the right, seen a little from above.
+// Its narrow side shows on the left, lit by the light from the upper left; the front faces right and is the darker starfield.
+// Layers: Side, Front (deep navy, violet nebula), Stars, Sheen (gloss), Top (lit lid).
+public class Mono {
+ static Color C(string h){return ColorTranslator.FromHtml(h);}
+ public static Frame Build(){var f=new Frame(48,new List<string>{"Side","Front","Stars","Sheen","Top"});
+  int x0=16,x1=37,y0=9,y1=46;   // front face 22 wide
+  for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){double v=(double)(y-y0)/(y1-y0),u=(double)(x-x0)/(x1-x0);
+   Color c=v<0.35?C("#1a1a36"):v<0.7?C("#141430"):C("#0e0e24");
+   double nx=(x-27)/6.0,ny=(y-26)/6.0;if(nx*nx+ny*ny<1)c=nx*nx+ny*ny<0.35?C("#2c2056"):C("#221a46");
+   f.Put("Front",x,y,c);}
+  // side face on the left: three columns, stepped back one pixel each going up-left, lit
+  for(int i=0;i<3;i++)for(int y=y0-1-i;y<=y1;y++){Color c=i==2?C("#5a5a92"):i==1?C("#3c3c6c"):C("#2c2c56");if(y>y0+26)c=i==2?C("#44447a"):i==1?C("#30305c"):C("#24244a");f.Put("Side",x0-1-i,y,c);}
+  // top lid, stepped like the side
+  for(int j=0;j<3;j++)for(int x=x0-j;x<=x1-1-j;x++)f.Put("Top",x,y0-1-j,j==2?C("#5a5a92"):C("#3a3a66"));
+  f.Put("Top",x0+1,y0-3,C("#9a9ad0"));f.Put("Top",x0+2,y0-3,C("#9a9ad0"));f.Put("Top",x0-3,y0-3,C("#9a9ad0"));
+  var W=Color.White;var B=C("#b8d0ff");var V=C("#c8a0ff");
+  int[,] st={{19,13},{26,11},{33,14},{21,20},{35,21},{18,30},{31,29},{36,33},{20,37},{28,36},{34,41},{18,43},{25,42},{23,16},{30,19},{33,26},{22,33}};
+  for(int i=0;i<st.GetLength(0);i++)f.Put("Stars",st[i,0],st[i,1],i%3==0?W:i%3==1?B:V);
+  f.Draw("Stars",26,25,W,".#.","###",".#.");f.Put("Stars",27,26,C("#fff6c8"));
+  // gloss: a broad diagonal band across the upper front, and a thin one after it
+  for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){int d=(x-x0)+(y-y0);if(d>=9&&d<=12)f.Put("Sheen",x,y,d==10||d==11?C("#34346a"):C("#28284e"));else if(d==15)f.Put("Sheen",x,y,C("#26264a"));}
+  return f;}
+}

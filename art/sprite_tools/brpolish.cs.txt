@@ -1,0 +1,50 @@
+using System; using System.Drawing; using System.Drawing.Imaging; using System.Collections.Generic;
+// Polish for the Brainoscope, light from the upper left, no outline. Translucency kept as drawn.
+//  Brain bands (Brain1-6): each fold lit along its top/left edge and darker along its bottom/right edge.
+//  Body: form across each row (lit left, shade right), lit top lip, deep bottom.
+//  Arms: each tube lit on its left edge, shaded on its right, a darker tip at the bottom.
+//  Dome (Brain Cover): a highlight arc inside the upper-left edge, a glint, a denser rim on the lower right.
+//  Glasses: a small glint on each lens. Eyes and the dark bowl not touched.
+public class BrPolish {
+ static bool On(Color[,] L,int x,int y){return x>=0&&y>=0&&x<48&&y<48&&L[x,y].A>0;}
+ static Color Mix(Color c,Color t,double k){return Color.FromArgb(c.A,(int)(c.R+(t.R-c.R)*k),(int)(c.G+(t.G-c.G)*k),(int)(c.B+(t.B-c.B)*k));}
+ static Color Lt(Color c,double k){return Mix(c,Color.White,k);} static Color Dk(Color c,double k){return Mix(c,Color.Black,k);}
+ public static Frame Run(Frame b){var f=b.Copy();
+  // brain folds
+  foreach(var n in new[]{"Brain1","Brain2","Brain3","Brain4","Brain5","Brain6"}){var L=b.L[n];
+   for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=L[x,y];if(c.A==0)continue;
+    bool top=!On(L,x,y-1),bot=!On(L,x,y+1),left=!On(L,x-1,y),right=!On(L,x+1,y);
+    if(top&&!bot)f.L[n][x,y]=Lt(c,0.14);else if(bot&&!top)f.L[n][x,y]=Dk(c,0.14);else if(left&&!right)f.L[n][x,y]=Lt(c,0.12);else if(right&&!left)f.L[n][x,y]=Dk(c,0.15);}}
+  // body
+  {var L=b.L["Body"];for(int y=0;y<48;y++){int x0=-1,x1=-1;for(int x=0;x<48;x++)if(L[x,y].A>0){if(x0<0)x0=x;x1=x;}if(x0<0)continue;
+    for(int x=x0;x<=x1;x++){var c=L[x,y];if(c.A==0)continue;double u=x1>x0?(double)(x-x0)/(x1-x0):0.5;
+     bool top=!On(L,x,y-1)&&!On(b.L["Brain Cover"],x,y-1),bot=!On(L,x,y+1),bot2=!On(L,x,y+2);
+     Color to=c;
+     if(u<0.22)to=Lt(c,0.14);else if(u>0.72)to=Dk(c,0.2);else if(u>0.55)to=Dk(c,0.09);
+     if(bot)to=Dk(c,0.3);else if(bot2)to=Dk(c,0.18);
+     if(top||(On(b.L["Brain Cover"],x,y-1)&&!On(b.L["Brain Cover"],x,y)))to=Lt(c,0.2);
+     f.L["Body"][x,y]=to;}}}
+  // arms
+  foreach(var n in new[]{"Arms 1 and 2","Arms 3 and 4","Arms 5 and 6"}){var L=b.L[n];
+   for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=L[x,y];if(c.A==0)continue;
+    bool left=!On(L,x-1,y),right=!On(L,x+1,y),top=!On(L,x,y-1),bot=!On(L,x,y+1);
+    if(bot)f.L[n][x,y]=Dk(c,0.2);else if(right)f.L[n][x,y]=Dk(c,0.16);else if(left||top)f.L[n][x,y]=Lt(c,0.2);}}
+  // dome
+  {var L=b.L["Brain Cover"];var c0=L[24,18];
+   for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=L[x,y];if(c.A==0)continue;
+    bool e1=!On(L,x-1,y)||!On(L,x,y-1),e2=!On(L,x-2,y)||!On(L,x,y-2)||!On(L,x-1,y-1);
+    bool r1=!On(L,x+1,y)||!On(L,x,y+1);
+    if(r1&&(x>24||y>20))f.L["Brain Cover"][x,y]=Color.FromArgb(205,0xb4,0xe6,0xde);
+    else if(!e1&&e2&&x<26&&y<18)f.L["Brain Cover"][x,y]=Color.FromArgb(215,0xf4,0xff,0xfd);}
+   foreach(var p in new[]{new[]{16,15},new[]{17,14},new[]{16,16}})f.L["Brain Cover"][p[0],p[1]]=Color.FromArgb(240,255,255,255);}
+  // lens glints
+  foreach(var p in new[]{new[]{15,27},new[]{27,27}})f.L["Glasses"][p[0],p[1]]=Color.FromArgb(200,255,255,255);
+  return f;}
+ // proper alpha compositing of all layers, at scale k, over a background (transparent if bg.A==0)
+ public static void Comp(Frame f,string file,int k,Color bg){int n=f.N;var o=new Bitmap(n*k,n*k,PixelFormat.Format32bppArgb);
+  for(int y=0;y<n;y++)for(int x=0;x<n;x++){double a=bg.A/255.0,r=bg.R*a,g=bg.G*a,bl=bg.B*a;
+   foreach(var nm in f.Order){var c=f.L[nm][x,y];if(c.A==0)continue;double s=c.A/255.0;r=c.R*s+r*(1-s);g=c.G*s+g*(1-s);bl=c.B*s+bl*(1-s);a=s+a*(1-s);}
+   if(a<=0)continue;var col=Color.FromArgb((int)Math.Round(a*255),(int)(r/a),(int)(g/a),(int)(bl/a));
+   for(int i=0;i<k;i++)for(int j=0;j<k;j++)o.SetPixel(x*k+i,y*k+j,col);}
+  o.Save(file,ImageFormat.Png);}
+}

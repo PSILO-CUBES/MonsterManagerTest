@@ -1,0 +1,116 @@
+const fs=require('fs'),zlib=require('zlib');
+const b=fs.readFileSync(process.argv[2]);
+const W=b.readUInt16LE(8),H=b.readUInt16LE(10),depth=b.readUInt16LE(12);
+let o=128;const layers=[],cels={},pal=[];
+const n=b.readUInt16LE(o+6);let m=b.readUInt32LE(o+12)||n;let p=o+16;
+for(let i=0;i<m;i++){const size=b.readUInt32LE(p),type=b.readUInt16LE(p+4),d=p+6;
+ if(type===0x2004){const len=b.readUInt16LE(d+16);layers.push({name:b.slice(d+18,d+18+len).toString(),visible:b.readUInt16LE(d)&1,op:b[d+12]})}
+ if(type===0x2005){const li=b.readUInt16LE(d),x=b.readInt16LE(d+2),y=b.readInt16LE(d+4),t=b.readUInt16LE(d+7),w=b.readUInt16LE(d+16),h=b.readUInt16LE(d+18);
+  const raw=t===2?zlib.inflateSync(b.slice(d+20,p+size)):b.slice(d+20,p+size);cels[li]={x,y,w,h,raw}}
+ if(type===0x2019){const first=b.readUInt32LE(d+4),last=b.readUInt32LE(d+8);let q=d+20;for(let k=first;k<=last;k++){const f=b.readUInt16LE(q);pal[k]=[b[q+2],b[q+3],b[q+4],b[q+5]];q+=6;if(f&1){q+=2+b.readUInt16LE(q)}}}
+ p+=size;}
+const N=48;
+const L=layers.map((l,i)=>{const c=cels[i],g=[...Array(N)].map(()=>Array(N).fill(null));
+ for(let y=0;y<c.h;y++)for(let x=0;x<c.w;x++){const k=(y*c.w+x)*4;if(c.raw[k+3]&&g[c.y+y])g[c.y+y][c.x+x]=c.raw.slice(k,k+3).toString('hex')}
+ return {name:l.name,g}});
+const old=[...Array(N)].map(()=>Array(N).fill(null));
+L.forEach(l=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(l.g[y][x])old[y][x]=l.g[y][x]});
+const get=n=>L.find(l=>l.name===n).g;
+const has=(g,x,y)=>!!(g[y]&&g[y][x]);
+const isW=v=>v==='ffffff';
+const parts=['Body','Ears','Front Leg','Front Arm'];
+const spots=get('Belly'),face=get('Face');
+const flat=[...Array(N)].map(()=>Array(N).fill(null));
+// the user's later stripe: white from the belly up to the tail tip
+for(const [x,y,v] of [[1,13,"ffffff"],[1,14,"ffffff"],[1,15,"ffffff"],[1,16,"ffffff"],[1,17,"ffffff"],[1,18,"ffffff"],[1,19,"ffffff"],[1,20,"ffffff"],[1,21,"ffffff"],[1,22,"ffffff"],[1,23,"ffffff"],[2,23,"ffffff"],[1,24,"ffffff"],[2,24,"ffffff"],[3,24,"ffffff"],[1,25,"ffffff"],[2,25,"ffffff"],[5,25,"639bff"],[8,30,"ffffff"],[8,31,"ffffff"],[9,31,"ffffff"],[8,32,"ffffff"],[9,32,"ffffff"],[10,32,"ffffff"],[8,33,"ffffff"],[9,33,"ffffff"],[10,33,"ffffff"],[11,33,"ffffff"],[9,34,"ffffff"],[10,34,"ffffff"],[11,34,"ffffff"],[12,34,"ffffff"]]){if(v===''){old[y][x]=null;continue}old[y][x]=v;if(v==='ffffff')spots[y][x]=v;else{spots[y][x]=null;get('Body')[y][x]=v}if(!get('Body')[y][x])get('Body')[y][x]=v}
+// and carry it unbroken from the tail along the underside into the belly stripe
+for(const [y,a,b] of [[32,11,17],[33,12,23],[34,13,23]])for(let x=a;x<=b;x++)if(old[y][x]){old[y][x]='ffffff';spots[y][x]='ffffff'}
+const blue=['a8ccff','83b2ff','639bff','426fd6','2e4ea6'];
+const white=['ffffff','ffffff','f4f7ff','c3d3f6','93a9e0'];
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+ if(!old[y][x])continue;
+ let own=null;for(const n of parts)if(has(get(n),x,y))own=n;
+ const g=own?get(own):old,v=own?g[y][x]:old[y][x];
+ if(has(face,x,y)){const f=face[y][x];flat[y][x]=f==='000000'?'1a1c30':f;
+  if(isW(f)&&y>=15&&(!has(face,x,y+1)||face[y+1][x]==='000000')&&!(face[y-1]&&face[y-1][x]==='000000'))flat[y][x]='cfdcf8';continue}
+ if(v==='202020'){flat[y][x]='232844';continue}
+ // light from above and the right, shade underneath and behind
+ const m=(a,b)=>has(g,a,b)||(own&&has(spots,a,b)&&has(old,a,b));
+ let t=2;
+ if(!m(x,y-1))t=1; else if(!m(x,y-2))t=2;
+ if(!m(x,y+2)||!m(x-2,y))t=3;
+ if(!m(x,y+1)||!m(x-1,y))t=3;
+ if(!m(x,y+1)&&!m(x-1,y))t=4;
+ // shadow thrown by a nearer part
+ if(own==='Body'){for(const n of['Front Arm','Front Leg']){const a=get(n);if(has(a,x,y-1)||has(a,x+1,y))t=Math.max(t,3);if(has(a,x,y-1)&&has(a,x+1,y))t=4}}
+ const w=isW(v)||has(spots,x,y);
+ if(own==='Body'&&y>=34&&x>=23)t=Math.min(4,t+1);
+ if(!w&&t===2&&(own==='Body'&&((x*7+y*3)%23===0||((x-1)*7+(y+1)*3)%23===0)))t=3;
+ if(!w&&t===2&&(x-y>=18)&&y<14)t=1;
+ flat[y][x]=(w?white:blue)[t];
+}
+function png(w,h,px,file){const crc=b=>{let c,r=0xffffffff;for(const v of b){c=(r^v)&255;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;r=c^(r>>>8)}return (r^0xffffffff)>>>0};
+ const chunk=(t,d)=>{const b=Buffer.concat([Buffer.from(t),d]),o=Buffer.alloc(b.length+8);o.writeUInt32BE(d.length,0);b.copy(o,4);o.writeUInt32BE(crc(b),o.length-4);return o};
+ const raw=Buffer.alloc((w*4+1)*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=px(x,y);if(v){Buffer.from(v+'ff','hex').copy(raw,y*(w*4+1)+1+x*4)}}
+ const hd=Buffer.alloc(13);hd.writeUInt32BE(w,0);hd.writeUInt32BE(h,4);hd[8]=8;hd[9]=6;
+ fs.writeFileSync(file,Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',hd),chunk('IDAT',zlib.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]))}
+png(48,48,(x,y)=>flat[y][x],'art_preview/mach_idle.png');
+const K=10;png(48*K*2,48*K,(x,y)=>{const left=x<48*K;const a=Math.floor((left?x:x-48*K)/K),b=Math.floor(y/K);return (left?old:flat)[b][a]||'508a3c'},'art_preview/preview_mach.png');
+
+// ---- the nine frames ----
+const NAMES=['Tail','Torso','Back Leg','Front Leg','Head','Small Arm','Arm'];
+const arm=get('Front Arm');
+const partOf=(x,y)=>has(arm,x,y)?6:(x>=29&&x<=37&&y>=20&&y<=27&&!has(get('Front Leg'),x,y))?5:(x>=29&&y<=20)?4:(y>=36&&x<24)?3:(y>=35&&x>=24)?2:(x<=14&&y<=29)?0:1;
+const eyes=[[35,9],[42,9]];
+const ink='1a1c30';
+function redraw(src,kind){const g=src.map(r=>r.slice());
+ if(kind){for(const [ex,ey] of eyes){for(let y=ey;y<ey+4;y++)for(let x=ex;x<ex+4;x++)g[y][x]='639bff';
+  const p={happy:[[0,2],[1,1],[2,1],[3,2]],sleep:[[0,2],[1,3],[2,3],[3,2]],faint:[[0,0],[1,1],[2,2],[3,3],[3,0],[2,1],[1,2],[0,3]],fierce:ex<40?[[0,0],[1,1],[2,1],[3,2],[1,2],[2,2],[1,3],[2,3]]:[[3,0],[2,1],[1,1],[0,2],[1,2],[2,2],[1,3],[2,3]]}[kind];
+  for(const [a,b] of p)g[ey+b][ex+a]=ink;}}
+ return g}
+function frame(o){
+ const src=redraw(flat,o.eyes);
+ const layer=NAMES.map(()=>[...Array(N)].map(()=>Array(N).fill(null)));
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const v=src[y][x];if(!v)continue;const i=partOf(x,y);
+  let [dx,dy]=(o.move&&o.move[i])||[0,0];
+  if(i===0&&o.sway)dx+=Math.round(o.sway*Math.max(0,30-y)/24);
+  let X=x+dx-1,Y=y+dy-1;
+  if(o.squash)Y=46-Math.round((46-Y)*o.squash);
+  if(X>=0&&X<N&&Y>=0&&Y<N)layer[i][Y][X]=v;}
+ // the body carries on behind the big arm
+ const bm=(o.move&&o.move[1])||[0,0];
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(flat[y][x]&&partOf(x,y)===6&&has(get('Body'),x,y)){let X=x+bm[0]-1,Y=y+bm[1]-1;if(o.squash)Y=46-Math.round((46-Y)*o.squash);if(layer[1][Y]&&!layer[1][Y][X])layer[1][Y][X]='426fd6'}
+ // open mouth
+ if(o.roar){const h=layer[4],d=(o.move&&o.move[4])||[0,0];for(let x=36;x<=45;x++){const X=x+d[0]-1,Y=19+d[1]-1;const t=h[Y][X];if(!t)continue;h[Y+1][X]=(x>37&&x<44)?'7a1830':ink;h[Y+2][X]=(x%2)?'ffffff':ink;h[Y+3]&&(h[Y+3][X]=(x>37&&x<44)?'cfdcf8':null)}}
+ // close the seams a moved part leaves
+ const all=()=>{const f=[...Array(N)].map(()=>Array(N).fill(null));layer.forEach(l=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(l[y][x])f[y][x]=l[y][x]});return f};
+ for(let k=0;k<2;k++){const f=all();for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++)if(!f[y][x]){const n=[f[y-1][x],f[y+1][x],f[y][x-1],f[y][x+1]].filter(v=>v&&v!==ink&&v!=='232844');if(n.length>=3)layer[1][y][x]=n[0]}}
+ return {layer,flat:all()}}
+const up=(d,list)=>Object.fromEntries(list.map(i=>[i,d]));
+const upper=[0,1,4,5,6];
+const F=[
+ {move:{}},
+ {move:{...up([0,1],upper),3:[1,-2]},sway:1},
+ {move:{},sway:2},
+ {move:{...up([0,1],upper),2:[1,-2]},sway:1},
+ {eyes:'happy',move:up([0,-3],[0,1,2,3,4,5,6]),sway:-2},
+ {eyes:'sleep',squash:0.86,move:{4:[0,2],6:[0,1]}},
+ {eyes:'fierce',roar:true,move:{4:[1,1],1:[1,0],6:[2,0],5:[1,-1],0:[-1,0]},sway:-3},
+ {eyes:'fierce',move:{4:[0,-1],6:[0,-2],5:[0,-3]},sway:3},
+ {eyes:'faint',squash:0.72,move:{4:[0,5],5:[0,2],6:[0,2],0:[0,3]},sway:-4}
+].map(frame);
+const sheet=(x,y)=>F[Math.floor(y/N)*3+Math.floor(x/N)].flat[y%N][x%N];
+png(288,288,(x,y)=>sheet(x>>1,y>>1),'art_preview/mach_sheet.png');
+png(144*5,144*5,(x,y)=>sheet(Math.floor(x/5),Math.floor(y/5))||'508a3c','art_preview/preview_mach_sheet.png');
+// layered aseprite, one frame per pose
+const u16=v=>{const b=Buffer.alloc(2);b.writeUInt16LE(v&0xffff);return b},u32=v=>{const b=Buffer.alloc(4);b.writeUInt32LE(v>>>0);return b},Z=n=>Buffer.alloc(n),str=s=>Buffer.concat([u16(s.length),Buffer.from(s)]);
+const chunk=(t,d)=>Buffer.concat([u32(d.length+6),u16(t),d]);
+const tags=[['walk',0,3],['happy',4,4],['sleep',5,5],['attack',6,6],['cast',7,7],['faint',8,8]];
+const frames=F.map((f,n)=>{const cs=[];
+ if(!n){NAMES.forEach(nm=>cs.push(chunk(0x2004,Buffer.concat([u16(3),u16(0),u16(0),u16(0),u16(0),u16(0),Buffer.from([255,0,0,0]),str(nm)]))));
+  cs.push(chunk(0x2018,Buffer.concat([u16(tags.length),Z(8),...tags.map(([nm,a,b])=>Buffer.concat([u16(a),u16(b),Z(1),u16(0),Z(10),str(nm)]))])))}
+ f.layer.forEach((l,i)=>{const raw=Z(N*N*4);let any=0;for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(l[y][x]){any=1;Buffer.from(l[y][x]+'ff','hex').copy(raw,(y*N+x)*4)}
+  if(any)cs.push(chunk(0x2005,Buffer.concat([u16(i),u16(0),u16(0),Buffer.from([255]),u16(2),Z(7),u16(N),u16(N),zlib.deflateSync(raw)])))});
+ const body=Buffer.concat(cs);return Buffer.concat([u32(body.length+16),u16(0xF1FA),u16(cs.length),u16(150),Z(2),u32(cs.length),body])});
+const data=Buffer.concat(frames),head=Z(128);head.writeUInt32LE(128+data.length,0);head.writeUInt16LE(0xA5E0,4);head.writeUInt16LE(F.length,6);head.writeUInt16LE(N,8);head.writeUInt16LE(N,10);head.writeUInt16LE(32,12);head.writeUInt32LE(1,14);head.writeUInt16LE(150,18);head[34]=1;head[35]=1;
+fs.writeFileSync('art_preview/mach_anim.aseprite',Buffer.concat([head,data]));

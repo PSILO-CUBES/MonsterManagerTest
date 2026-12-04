@@ -1,0 +1,76 @@
+using System; using System.Drawing; using System.Collections.Generic; using System.Linq;
+// The fire dog's nine frames in the standard order, from the polished layered file.
+// The two flame layers are split by the limb under (or nearest to) each flame pixel, so a limb's flames move with it.
+// It faces left. Eyes: far x6-8 y20-24, near x16-23 y20-25. Mouth line y28-32.
+public class FdAnim {
+ static string[] Parts={"Back","Right Back Leg","Tail","Body","Left Leg","Right Leg","Left Back Leg","Head"};
+ static Color Dk=ColorTranslator.FromHtml("#240000"), W=Color.White, HeadC=ColorTranslator.FromHtml("#c23b3b");
+ static Color Y=ColorTranslator.FromHtml("#ffa200"), O=ColorTranslator.FromHtml("#eb9500"), R=ColorTranslator.FromHtml("#db4f00"), Tip=ColorTranslator.FromHtml("#d20303");
+ static string[] Upper;
+ public static Frame Split(Frame b){
+  var order=new List<string>();
+  foreach(var n in b.Order){
+   if(n=="Back Layer Of Flames"){foreach(var p in Parts)order.Add("BF "+p);}
+   else if(n=="Top Layer Of Flames"){foreach(var p in Parts)order.Add("TF "+p);}
+   else order.Add(n);}
+  var f=new Frame(b.N,order);
+  foreach(var n in b.Order)if(!n.Contains("Flames"))f.L[n]=(Color[,])b.L[n].Clone();
+  foreach(var pair in new[]{new[]{"Back Layer Of Flames","BF "},new[]{"Top Layer Of Flames","TF "}}){var L=b.L[pair[0]];
+   for(int y=0;y<48;y++)for(int x=0;x<48;x++){if(L[x,y].A==0)continue;string best="Head";int bd=99;
+    for(int i=Parts.Length-1;i>=0;i--)for(int dy=-3;dy<=3;dy++)for(int dx=-3;dx<=3;dx++){int X=x+dx,Yy=y+dy;if(X<0||Yy<0||X>=48||Yy>=48)continue;if(b.L[Parts[i]][X,Yy].A==0)continue;int d=Math.Abs(dx)+Math.Abs(dy);if(d<bd){bd=d;best=Parts[i];}}
+    f.L[pair[1]+best][x,y]=L[x,y];}}
+  // plain head behind the eyes, so changing them leaves no hole
+  for(int y=19;y<=26;y++)for(int x=4;x<=25;x++)if(f.L["Facial Features"][x,y].A>0&&f.L["Head"][x,y].A==0)f.Put("Head",x,y,HeadC);
+  return f;}
+ static string[] Grp(params string[] p){var l=new List<string>();foreach(var n in p){l.Add(n);l.Add("TF "+n);l.Add("BF "+n);}return l.ToArray();}
+ static void Move(Frame f,string[] g,int dx,int dy){foreach(var n in g)if(f.L.ContainsKey(n))f.Shift(n,dx,dy);}
+ static IEnumerable<string> Flames(Frame f){return f.Order.Where(n=>n.StartsWith("TF ")||n.StartsWith("BF "));}
+ // flames lick up a pixel in every other column
+ static void Flicker(Frame f,int phase){foreach(var n in Flames(f)){var L=f.L[n];var o=(Color[,])L.Clone();
+   for(int y=1;y<48;y++)for(int x=0;x<48;x++)if((x+phase)%2==0&&L[x,y].A>0&&L[x,y-1].A==0)o[x,y-1]=L[x,y];f.L[n]=o;}}
+ // walking flicker: only the one-pixel tips lick up, alternate ones each step
+ static void Tips(Frame f,int phase){foreach(var n in Flames(f)){var L=f.L[n];var o=(Color[,])L.Clone();
+   for(int y=1;y<48;y++)for(int x=1;x<47;x++)if((x+phase)%2==0&&L[x,y].A>0&&L[x,y-1].A==0&&L[x-1,y].A==0&&L[x+1,y].A==0)o[x,y-1]=L[x,y];f.L[n]=o;}}
+ // flames burn down: tips gone, colours darker
+ static void Dim(Frame f,int passes,double k){foreach(var n in Flames(f)){var L=f.L[n];for(int pass=0;pass<passes;pass++){var o=(Color[,])L.Clone();for(int y=1;y<48;y++)for(int x=0;x<48;x++)if(L[x,y].A>0&&L[x,y-1].A==0)o[x,y]=new Color();L=o;}
+   for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=L[x,y];if(c.A==0)continue;L[x,y]=Color.FromArgb(255,(int)(c.R*k),(int)(c.G*k),(int)(c.B*k));}f.L[n]=L;}}
+ static void ClearEyes(Frame f){f.Clear("Facial Features",5,20,9,25);f.Clear("Facial Features",15,20,24,26);}
+ static void Eyes(Frame f,string[] far,string[] near,int y){ClearEyes(f);f.Draw("Facial Features",6,y,Dk,far);f.Draw("Facial Features",16,y,Dk,near);}
+ public static List<Frame> Build(Frame src){
+  var b=Split(src);
+  string[] head=Grp("Head","Facial Features","Horns"), tail=Grp("Tail"), body=Grp("Body","Back");
+  string[] lf=Grp("Left Leg"), rf=Grp("Right Leg"), lb=Grp("Left Back Leg"), rb=Grp("Right Back Leg");
+  var up=new List<string>();up.AddRange(head);up.AddRange(tail);up.AddRange(body);Upper=up.ToArray();
+  string[] all=b.Order.ToArray();
+  var fr=new List<Frame>();
+  // walk: diagonal pairs step, near front with far hind, then far front with near hind; the body dips, the tail sways, the flames flicker
+  var w1=b.Copy();
+  var w2=b.Copy();Move(w2,lf,-1,-2);Move(w2,rb,-1,-2);Move(w2,Upper,0,1);Move(w2,tail,1,0);Tips(w2,0);
+  var w3=b.Copy();Move(w3,tail,0,-1);Tips(w3,1);
+  var w4=b.Copy();Move(w4,rf,-1,-2);Move(w4,lb,-1,-2);Move(w4,Upper,0,1);Move(w4,tail,-1,0);Tips(w4,0);
+  fr.Add(w1);fr.Add(w2);fr.Add(w3);fr.Add(w4);
+  // happy: head up, eyes shut in arcs, tail up and wagging, flames lively
+  var h=b.Copy();Eyes(h,new[]{".#.","#.#"},new[]{"..####..",".#....#.","#......#"},21);Move(h,head,0,-1);Move(h,tail,1,-2);Tips(h,1);fr.Add(h);
+  // sleep: lying down, eyes shut, flames low
+  var s=b.Copy();Eyes(s,new[]{"###"},new[]{"#......#",".######."},23);s.Squash(all,46,3);Dim(s,1,0.9);
+  // keep the sleeping flames warm: dimmed only once
+  fr.Add(s);
+  // attack: lunges forward with the jaws open, front legs reaching, flames flare
+  var a=b.Copy();
+  for(int y=29;y<=31;y++)for(int x=4;x<=17;x++)a.Put("Facial Features",x,y,Dk);
+  foreach(var x in new[]{6,10,14})a.Put("Facial Features",x,29,W);foreach(var x in new[]{8,12,16})a.Put("Facial Features",x,31,W);
+  Move(a,head,-2,0);Move(a,body,-1,0);Move(a,lf,-2,0);Move(a,rf,-2,0);Move(a,tail,1,1);Flicker(a,0);Flicker(a,1);fr.Add(a);
+  // cast: head raised, mouth open, eyes lit, every flame grows
+  var c=b.Copy();
+  for(int y=29;y<=30;y++)for(int x=4;x<=14;x++)c.Put("Facial Features",x,y,Dk);
+  Move(c,head,0,-1);Flicker(c,0);Flicker(c,1);
+  for(int y=19;y<=26;y++)for(int x=4;x<=25;x++)if(c.L["Facial Features"][x,y].ToArgb()==W.ToArgb())c.Put("Facial Features",x,y,Y);
+  fr.Add(c);
+  // faint: collapsed flat, X eyes, flames burnt down and dull
+  var t=b.Copy();Eyes(t,new[]{"#.#",".#.","#.#"},new[]{"#...#",".#.#.","..#..",".#.#.","#...#"},20);t.Squash(all,46,5);Dim(t,2,0.75);fr.Add(t);
+  var base0=b.Flat();foreach(var f in fr)Fill(f,base0);
+  return fr;}
+ // close one-pixel gaps that moving parts open inside the figure, with the colour beside them
+ static void Fill(Frame f,Color[,] base0){var o=f.Flat();for(int y=1;y<47;y++)for(int x=1;x<47;x++){if(Frame.On(o[x,y])||!Frame.On(base0[x,y]))continue;
+   if(Frame.On(o[x-1,y])&&Frame.On(o[x+1,y]))f.Put("Body",x,y,o[x-1,y]);else if(Frame.On(o[x,y-1])&&Frame.On(o[x,y+1]))f.Put("Body",x,y,o[x,y-1]);}}
+}

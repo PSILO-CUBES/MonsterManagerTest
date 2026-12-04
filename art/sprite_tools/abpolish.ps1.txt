@@ -1,0 +1,46 @@
+# Colour pass on the Abomination sheet: mottled skin, lit top edges, shaded undersides and
+# a segmented belly. Marks are placed from the belly of each frame, so they move with it.
+# Reads art/sprites/abomination.png and writes art_preview/abomination_polished_sheet.png.
+Add-Type -AssemblyName System.Drawing
+$src=[Drawing.Bitmap]::new("$PWD\art\sprites\abomination.png")
+$out=[Drawing.Bitmap]::new($src)
+function Hex($c){'{0:x2}{1:x2}{2:x2}' -f $c.R,$c.G,$c.B}
+function Col($h){[Drawing.ColorTranslator]::FromHtml("#$h")}
+$skin='751e4e','8c1256','59183c','711b4b','651943','491431'
+$light=@{'751e4e'='962a66';'8c1256'='ab1e6c';'59183c'='6f2250';'711b4b'='912861';'651943'='7e2456';'491431'='5c1b40'}
+$dark=@{'751e4e'='5f1542';'8c1256'='720c47';'59183c'='45102f';'711b4b'='5b1440';'651943'='501139';'491431'='380c26'}
+# x, y from the belly's middle, radius x, radius y
+$darkSpots=@((-13,-4,3,2),(-9,5,2,2),(-16,6,2,3),(-6,-3,2,1.5),(-12,12,1.5,1.5),(5,9,1.5,2),(8,-10,2.5,1.5),(-1,-13,1.5,1),(13,-9,1.5,1))
+$lightSpots=@((-10,-1,2,1.5),(-15,2,1,1),(-7,9,1.5,1),(3,-11,2,1),(-14,10,1,1))
+$green=@((-11,-5),(-8,4),(-15,5),(-9,-1),(6,-9),(-12,9))
+for($cy=0;$cy -lt 3;$cy++){for($cx=0;$cx -lt 3;$cx++){
+ $g=New-Object 'string[,]' 48,48
+ for($y=0;$y -lt 48;$y++){for($x=0;$x -lt 48;$x++){$c=$src.GetPixel($cx*96+$x*2,$cy*96+$y*2);if($c.A){$g[$x,$y]=Hex $c}}}
+ # the belly is the green below the head
+ $bx=@();$by=@()
+ for($y=24;$y -lt 48;$y++){for($x=16;$x -lt 48;$x++){if($g[$x,$y] -eq '5da039'){$bx+=$x;$by+=$y}}}
+ $mx=($bx|Measure-Object -Average).Average;$my=($by|Measure-Object -Average).Average
+ $top=($by|Measure-Object -Minimum).Minimum
+ for($y=0;$y -lt 48;$y++){for($x=0;$x -lt 48;$x++){
+  $k=$g[$x,$y];$new=$null
+  if($k -eq '5da039' -and $y -ge 24 -and $x -ge 16){
+   $row=($y-$top+[int][Math]::Floor(($x-$mx)/3.0)+40)%4
+   $left=$g[($x-1),$y] -ne '5da039';$right=$x -lt 47 -and $g[($x+1),$y] -ne '5da039'
+   if($row -eq 3){$new='3c6e2b'}elseif($right){$new='47802f'}elseif($row -eq 0){$new='86c455'}elseif($left){$new='72b045'}
+  } elseif($skin -contains $k){
+   $up=$y -eq 0 -or !$g[$x,($y-1)];$down=$y -eq 47 -or !$g[$x,($y+1)]
+   $dx=$x-$mx;$dy=$y-$my
+   foreach($s in $darkSpots){if([Math]::Pow(($dx-$s[0])/$s[2],2)+[Math]::Pow(($dy-$s[1])/$s[3],2) -le 1){$new=$dark[$k]}}
+   foreach($s in $lightSpots){if([Math]::Pow(($dx-$s[0])/$s[2],2)+[Math]::Pow(($dy-$s[1])/$s[3],2) -le 1){$new=$light[$k]}}
+   if($up){$new=$light[$k]}elseif($down){$new=$dark[$k]}
+   foreach($s in $green){if([Math]::Round($dx) -eq $s[0] -and [Math]::Round($dy) -eq $s[1]){$new='5da039'}}
+  }
+  if($new){foreach($a in 0,1){foreach($b2 in 0,1){$out.SetPixel($cx*96+$x*2+$a,$cy*96+$y*2+$b2,(Col $new))}}}
+ }}
+}}
+$out.Save("$PWD\art_preview\abomination_polished_sheet.png")
+$p=[Drawing.Bitmap]::new(1560,768);$gr=[Drawing.Graphics]::FromImage($p);$gr.Clear((Col '508a3c'));$gr.InterpolationMode='NearestNeighbor';$gr.PixelOffsetMode='Half'
+$r=[Drawing.Rectangle]::new(0,0,96,96)
+$gr.DrawImage($src,[Drawing.Rectangle]::new(0,0,768,768),$r,'Pixel');$gr.DrawImage($out,[Drawing.Rectangle]::new(792,0,768,768),$r,'Pixel')
+$p.Save("$PWD\art_preview\preview_abomination_polished.png")
+$q=[Drawing.Bitmap]::new(864,864);$gr=[Drawing.Graphics]::FromImage($q);$gr.Clear((Col '508a3c'));$gr.InterpolationMode='NearestNeighbor';$gr.PixelOffsetMode='Half';$gr.DrawImage($out,0,0,864,864);$q.Save("$PWD\art_preview\preview_abomination_polished_sheet.png")

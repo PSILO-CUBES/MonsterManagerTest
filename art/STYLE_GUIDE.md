@@ -53,7 +53,8 @@ A navy Shellter is kept in mind as a possible shiny.
 
 ## Format
 
-- PNG, transparent background, hard edges: no anti-aliasing or partial alpha.
+- PNG, transparent background, hard edges: no anti-aliasing or partial alpha. Exceptions, at alpha 230 (0.9):
+  the bodies of Slimie's line, and the Seraph's halo.
 - Sheet cells are 64x64.
 - **One art pixel is 2x2 sheet pixels** (32x32 art pixels per cell), aligned to even coordinates.
 - Shown at scale 1.5 in game.
@@ -178,3 +179,5 @@ Add corrections here as they come up, one line each, with the date.
 - 2026-12-03: Slimie's line (Slimie, Chubby, the fat slime) is "dyed": drawn in greys around `#696a6a`,
   body at alpha 230 (0.9), eyes solid. The game swaps the grey for a random colour, keeping lighter
   and darker greys lighter and darker, and the colour carries over when Slimie evolves.
+- 2026-12-03: The Seraph's halo is at alpha 230 (0.9), in every frame, 8 pixels above the ball and
+  following it; the wings and ball stay solid.

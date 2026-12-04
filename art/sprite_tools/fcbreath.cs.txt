@@ -1,0 +1,14 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// A slight breath on the polished fire cannonier: a small flame under each mouth slit (x24,27,30 y20-22),
+// on a Breath layer over the face, and a faint smoke wisp drifting off to the right, in the Smoke layer.
+public class FcBreath {
+ public static Frame Run(Frame b){var order=new List<string>(b.Order);order.Add("Breath");var f=new Frame(48,order);
+  foreach(var n in b.Order)f.L[n]=(Color[,])b.L[n].Clone();
+  Color Y=ColorTranslator.FromHtml("#ffb900"),O=ColorTranslator.FromHtml("#db560a"),R=ColorTranslator.FromHtml("#ff0000");
+  f.Put("Breath",24,23,Y);f.Put("Breath",24,24,O);
+  f.Put("Breath",27,23,Y);f.Put("Breath",27,24,Y);f.Put("Breath",27,25,O);
+  f.Put("Breath",30,23,Y);f.Put("Breath",30,24,O);f.Put("Breath",31,25,R);
+  Color S=Color.FromArgb(175,0x51,0x4c,0x4c),S2=Color.FromArgb(112,0x51,0x4c,0x4c);
+  f.Put("Smoke",33,21,S);f.Put("Smoke",34,20,S);f.Put("Smoke",35,19,S2);f.Put("Smoke",36,19,S2);f.Put("Smoke",37,18,S2);
+  return f;}
+}

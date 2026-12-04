@@ -1,0 +1,47 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// Polish for the ice mage, light from the upper left, no outline:
+//  hat and robe (Layer 1): a lit rim on top/left edges, shade on bottom/right edges, a deeper shade along the bottom,
+//   the cream pattern dimmed in the shade and brightened in the light;
+//  body (Layer 3): a soft highlight on the upper left of the head, shade under the hat brim and along the bottom/right,
+//   tentacles lit on top and shaded underneath. Eyes (Layer 4) and the ice (Layer 5) are not touched.
+public class ImPolish {
+ static Color C(string h){return ColorTranslator.FromHtml(h);}
+ static bool On(Color[,] L,int x,int y){return x>=0&&y>=0&&x<48&&y<48&&L[x,y].A>0;}
+ public static Frame Run(Frame b){
+  var f=b.Copy();var robe=b.L["Layer 1"];var body=b.L["Layer 3"];
+  int Bd=C("#0017ff").ToArgb(),Bb=C("#0015e7").ToArgb(),Cr=C("#ffeea2").ToArgb();
+  Color BHi=C("#4565ff"),BSh=C("#0011c2"),BDeep=C("#0a0c8c"),CrSh=C("#d6be78"),CrHi=C("#fff9dc");
+  // robe and hat
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=robe[x,y];if(c.A==0)continue;int v=c.ToArgb();
+   bool lit=!On(robe,x,y-1)||!On(robe,x-1,y), sh=!On(robe,x,y+1)||!On(robe,x+1,y), deep=!On(robe,x,y+1)&&!On(robe,x,y+2)&&!On(robe,x+1,y+1);
+   bool sh2=!On(robe,x,y+2)||!On(robe,x+2,y);
+   if(v==Bd||v==Bb){if(deep)f.L["Layer 1"][x,y]=BDeep;else if(sh)f.L["Layer 1"][x,y]=BSh;else if(lit)f.L["Layer 1"][x,y]=BHi;else if(sh2)f.L["Layer 1"][x,y]=BSh;}
+   else if(v==Cr){if(sh||sh2)f.L["Layer 1"][x,y]=CrSh;else if(lit||(!On(robe,x-2,y)||!On(robe,x,y-2)))f.L["Layer 1"][x,y]=CrHi;}}
+  // across the robe and hat: the right third in shade, the left fifth in light (form, not only edges)
+  for(int y=0;y<48;y++){int x0=-1,x1=-1;for(int x=0;x<48;x++)if(robe[x,y].A>0){if(x0<0)x0=x;x1=x;}if(x0<0||x1-x0<4)continue;
+   for(int x=x0;x<=x1;x++){var c=robe[x,y];if(c.A==0)continue;int v=c.ToArgb();if(f.L["Layer 1"][x,y].ToArgb()!=v)continue;
+    double u=(double)(x-x0)/(x1-x0);
+    if(u>0.68){if(v==Bd||v==Bb)f.L["Layer 1"][x,y]=BSh;else if(v==Cr)f.L["Layer 1"][x,y]=CrSh;}
+    else if(u<0.2&&(v==Bd||v==Bb))f.L["Layer 1"][x,y]=BHi;}}
+  // body
+  Color Hi=C("#93e6ec"),Hi2=C("#74d5dd"),Sh=C("#47a8b4"),Deep=C("#3a8f9e");int F=C("#5bc4ce").ToArgb(),O=C("#54b5be").ToArgb();
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){var c=body[x,y];if(c.A==0)continue;int v=c.ToArgb();if(v!=F&&v!=O)continue;
+   bool showing=!On(robe,x,y);if(!showing)continue;
+   double hx=(x-20)/4.5,hy=(y-17)/3.2;
+   bool underBrim=On(robe,x,y-1)||On(robe,x,y-2);
+   bool top=!On(body,x,y-1), bot=!On(body,x,y+1)||!On(body,x,y+2), right=!On(body,x+1,y);
+   Color? to=null;
+   if(underBrim&&y<24)to=Sh;                                  // shadow of the brim on the face
+   else if(bot)to=Deep;
+   else if(right)to=Sh;
+   else if(hx*hx+hy*hy<=1)to=Hi2;                             // soft light on the head
+   else if(top)to=Hi2;
+   if(hx*hx+hy*hy<=0.3&&!underBrim)to=Hi;
+   if(v==O&&to==null)continue;                                 // the mouth stays as drawn
+   if(to!=null)f.L["Layer 3"][x,y]=to.Value;}
+  // back of the hat and robe (Layer 6), already dark: a faint lit edge on top, deeper along the bottom
+  if(b.L.ContainsKey("Layer 6")){var bk=b.L["Layer 6"];Color BkHi=C("#1424b0"),BkDeep=C("#000870");
+   for(int y=0;y<48;y++)for(int x=0;x<48;x++){if(bk[x,y].A==0)continue;
+    if(!On(bk,x,y-1))f.L["Layer 6"][x,y]=BkHi;else if(!On(bk,x,y+1)||!On(bk,x+1,y))f.L["Layer 6"][x,y]=BkDeep;}}
+  return f;}
+}
