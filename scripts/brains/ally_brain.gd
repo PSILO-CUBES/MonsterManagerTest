@@ -55,6 +55,10 @@ func think(me: Monster, delta: float) -> void:
 			me.try_attack(direction)
 		return
 
+	if me.ultimate_ready() and distance <= AttackShape.reach(me.ultimate_attack()) * 0.8:
+		if me.try_ultimate(to):
+			return
+
 	var special_to := to
 	if me.special_attack().has("mines"):
 		special_to = _field_spot(me, to)

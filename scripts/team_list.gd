@@ -13,6 +13,8 @@ const FEET := Vector2(46.0, 68.0)
 const PORTRAIT_SHRINK := Monster.ART_SCALE
 ## The middle of the numbers and bars, and the width of a bar.
 const NUMBERS := 138.0
+## The most a portrait takes up on its card.
+const ROOM := Vector2(84.0, 76.0)
 const BAR_WIDTH := 108.0
 const HP_COLOR := Color("6abe30")
 const MP_COLOR := Color("5fcde4")
@@ -65,7 +67,8 @@ func _draw_card(monster: Monster, number: int, corner: Vector2) -> void:
 	var challenger_at := number - 1
 	if challenger_at < _arena.challengers.size():
 		MonsterShade.show_portrait(_portraits[challenger_at],
-				_arena.challengers[challenger_at].sprite, corner + FEET, PORTRAIT_SHRINK, tint,
+				_arena.challengers[challenger_at].sprite, corner + FEET, MonsterShade.fit_shrink(
+						_arena.challengers[challenger_at].sprite, ROOM, PORTRAIT_SHRINK), tint,
 				_arena.challengers[challenger_at].color())
 	else:
 		# The combat demo has no sprites, only coloured shapes.

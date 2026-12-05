@@ -1,8 +1,8 @@
 extends CanvasLayer
 ## Overlay: settings and controls on top, your team down the left, result banner.
 
-const MOBA_CONTROLS := "Right-click move   Q attack   W special   Space/Shift dash"
-const WASD_CONTROLS := "WASD move   LMB/J attack   RMB/K special   Space/Shift dash"
+const MOBA_CONTROLS := "Right-click move   Q attack   W ability   E ultimate   Space/Shift dash"
+const WASD_CONTROLS := "WASD move   LMB/J attack   RMB/K ability   E ultimate   Space/Shift dash"
 
 @onready var info_label: Label = $Info
 @onready var team_list: TeamList = $Team

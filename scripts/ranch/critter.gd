@@ -20,6 +20,7 @@ const EATING_SPOT := Vector2(48.0, -15.0)
 const CARRY_LIFT := 30.0
 ## Seconds it stays happy after the last stroke.
 const HAPPY_SECONDS := 0.6
+const MonsterShade := preload("res://scripts/visuals/monster_shade.gd")
 const Hearts := preload("res://scripts/ranch/hearts.gd")
 const Dust := preload("res://scripts/ranch/dust.gd")
 const Burst := preload("res://scripts/ranch/burst.gd")
@@ -516,13 +517,16 @@ func _watch_movement(delta: float) -> void:
 	_moving_for -= delta
 	if step_taken.length() > 0.05:
 		_moving_for = 0.12
-		if absf(step_taken.x) > 0.2:
+		# Judged by the heading, not the length: slow ones and fast screens
+		# take very short steps. Straight up or down keeps the old facing.
+		if absf(step_taken.x) > step_taken.length() * 0.1:
 			_facing_left = step_taken.x < 0.0
 	# While eating it looks at its food.
 	if meal != null and is_instance_valid(meal):
 		_facing_left = meal.position.x < monster.position.x
 	# While it bounces beside a friend it looks at it.
-	if _mood == "hop" and _friend != null and is_instance_valid(_friend):
+	var standing := step_taken.length() <= 0.05
+	if standing and _mood == "hop" and _friend != null and is_instance_valid(_friend):
 		_facing_left = _friend.monster.position.x < monster.position.x
 
 
@@ -560,7 +564,7 @@ func _draw() -> void:
 		var span := ripple.get_size() * RanchArt.PX
 		draw_texture_rect(ripple, Rect2(RanchArt.snap(ground - span / 2.0), span), false)
 	else:
-		var shadow := RanchArt.texture("props/shadow")
+		var shadow := MonsterShade.shadow_for(monster.sprite)
 		var span := shadow.get_size() * RanchArt.PX
 		draw_texture_rect(shadow, Rect2(RanchArt.snap(ground - span / 2.0), span), false)
 	# A ring on the ground fills as the repetition or the rest goes on.

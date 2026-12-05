@@ -105,6 +105,7 @@ A navy Shellter is kept in mind as a possible shiny.
 | Sob | `#000000` `#0e0e0e` `#1e1e1e` `#2e2e2e` `#ffffff` |
 | Skopt | `#a82468` `#8c1256` `#730044` `#560034` `#38001f`, mane `#7ad84e` `#4fb32f` `#3a9128` `#276b22`, belly `#d2aaff` `#b57bff` `#8a58d4`, lightning `#ffef1a` `#d8c000` |
 | Embereen | `#d20303` `#bc0202` `#a60000` `#df7126` `#fbf236` |
+| Ferret | `#4c5270` `#666d8c` `#848ba8` `#a2a9c2` `#bec4d8`, lightning `#ffd81a` `#ebb800` `#fff07a` |
 
 ## Poses and animation
 

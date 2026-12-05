@@ -1,0 +1,16 @@
+using System; using System.Drawing; using System.Drawing.Imaging;
+// RotSprite-style: Scale2x three times (8x), rotate by nearest sampling, read back at 1x by each pixel's centre.
+public class Rot{
+ static int[,] Load(string f){var b=new Bitmap(f);var a=new int[b.Width,b.Height];for(int y=0;y<b.Height;y++)for(int x=0;x<b.Width;x++){var c=b.GetPixel(x,y);a[x,y]=c.A==0?0:c.ToArgb();}return a;}
+ static int[,] S2(int[,] a){int w=a.GetLength(0),h=a.GetLength(1);var o=new int[w*2,h*2];Func<int,int,int> g=(x,y)=>a[Math.Max(0,Math.Min(w-1,x)),Math.Max(0,Math.Min(h-1,y))];
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++){int P=a[x,y],A=g(x,y-1),B=g(x+1,y),C=g(x-1,y),D=g(x,y+1);int e0=P,e1=P,e2=P,e3=P;
+   if(C==A&&C!=D&&A!=B)e0=A;if(A==B&&A!=C&&B!=D)e1=B;if(D==C&&D!=B&&C!=A)e2=C;if(B==D&&B!=A&&D!=C)e3=D;
+   o[2*x,2*y]=e0;o[2*x+1,2*y]=e1;o[2*x,2*y+1]=e2;o[2*x+1,2*y+1]=e3;}return o;}
+ public static string Run(string src,string outp,double deg,int dx,int dy){var a=S2(S2(S2(Load(src))));int W=a.GetLength(0);double r=deg*Math.PI/180;
+  var o=new Bitmap(64,64,PixelFormat.Format32bppArgb);int lost=0;
+  // inverse map each output pixel centre into the 8x source
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){double X=x+0.5-32-dx,Y=y+0.5-32-dy;double u=X*Math.Cos(-r)-Y*Math.Sin(-r),v=X*Math.Sin(-r)+Y*Math.Cos(-r);
+   int sx=(int)Math.Floor((u+32)*8),sy=(int)Math.Floor((v+32)*8);if(sx<0||sy<0||sx>=W||sy>=W)continue;int c=a[sx,sy];if(c!=0)o.SetPixel(x,y,Color.FromArgb(c));}
+  // count source pixels that land outside
+  var s=Load(src);for(int y=0;y<64;y++)for(int x=0;x<64;x++){if(s[x,y]==0)continue;double X=x+0.5-32,Y=y+0.5-32;double u=X*Math.Cos(r)-Y*Math.Sin(r)+32+dx,v=X*Math.Sin(r)+Y*Math.Cos(r)+32+dy;if(u<0||v<0||u>=64||v>=64)lost++;}
+  o.Save(outp,ImageFormat.Png);return "lost "+lost;}}

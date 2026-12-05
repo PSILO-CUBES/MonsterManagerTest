@@ -9,6 +9,7 @@ extends RefCounted
 ##   "top"      the stat it trained most (clearly ahead of the rest) is one of these
 ##   "iv"       with "top": that stat's individual value is at least this, or no luck:
 ##              it gets the branch for when no other fits
+##   "pure"         this stat leads every other by CLEAR_LEAD
 ##   "max_battles"  it has fought no more than this
 ##   "min"      stats it has at least this much of, with "battles" fought
 ## A branch with neither is what it grows into when no other fits. A tree without one
@@ -223,6 +224,8 @@ const ROOKIE_TREES := {
 				"needs": "None of the others"},
 	]},
 	"gablino": {"name": "Gablino", "species": "gablino", "into": [
+		{"sprite": "bird_knight", "name": "Bird Knight", "hint": "Stands guard",
+				"needs": "Top stat: HP/DEF", "top": ["hp", "def"]},
 		{"sprite": "crasher", "name": "Crasher", "hint": "Nobody taught it better",
 				"needs": "None of the others"},
 	]},
@@ -239,7 +242,7 @@ const ROOKIE_TREES := {
 	"lopper": {"name": "Lopper", "species": "lopper", "into": [
 		{"sprite": "drillop", "name": "Drillop", "hint": "Digs in and keeps going",
 				"needs": "Top stat: ATK/HP", "top": ["atk", "hp"]},
-		{"sprite": "prophecy", "name": "Prophecy", "hint": "Everything in equal measure",
+		{"sprite": "prophecy", "name": "Calamdy", "hint": "Everything in equal measure",
 				"needs": "Top stat lead < 2"},
 	]},
 	"brainy": {"name": "Braindy", "species": "brainy", "into": [
@@ -255,6 +258,86 @@ const ROOKIE_TREES := {
 }
 
 
+## What challengers grow into, the veterans (their stage is "master"). A challenger
+## with no tree is reincarnated instead.
+const CHALLENGER_TREES := {
+	"bird_knight": {"name": "Bird Knight", "species": "bird_knight", "into": [
+		{"sprite": "gold_ox", "name": "Gold Ox", "hint": "Heavy as a treasury",
+				"needs": "Top stat: ATK/DEF", "top": ["atk", "def"]},
+		{"sprite": "birdman", "name": "Birdman", "hint": "Carries a weight with care",
+				"needs": "Top stat: WIS/DEF", "top": ["wis", "def"]},
+		{"sprite": "bell_warden", "name": "Bell Warden", "hint": "Tolls, and does not budge",
+				"needs": "Top stat: HP/DEF", "top": ["hp", "def"]},
+	]},
+	"drillop": {"name": "Drillop", "species": "drillop", "into": [
+		{"sprite": "sand_bear", "name": "Sand Bear", "hint": "Rises from the dunes",
+				"needs": "Top stat: ATK/HP", "top": ["atk", "hp"]},
+		{"sprite": "gold_ox", "name": "Gold Ox", "hint": "Heavy as a treasury",
+				"needs": "Top stat: ATK/DEF", "top": ["atk", "def"]},
+		{"sprite": "bell_warden", "name": "Bell Warden", "hint": "Tolls, and does not budge",
+				"needs": "Top stat: HP/DEF", "top": ["hp", "def"]},
+	]},
+	"fire_dog": {"name": "Fire Dog", "species": "fire_dog", "into": [
+		{"sprite": "twin_dog", "name": "Twin Dog", "hint": "Two heads run faster",
+				"needs": "Top stat: ATK/SPEED", "top": ["atk", "speed"]},
+		{"sprite": "sand_bear", "name": "Sand Bear", "hint": "Rises from the dunes",
+				"needs": "Top stat: ATK/HP", "top": ["atk", "hp"]},
+	]},
+	"mach": {"name": "Mach", "species": "mach", "into": [
+		{"sprite": "twin_dog", "name": "Twin Dog", "hint": "Two heads run faster",
+				"needs": "Top stat: ATK/SPEED", "top": ["atk", "speed"]},
+		{"sprite": "ferret", "name": "Ferret", "hint": "Crackles when it thinks",
+				"needs": "Top stat: INT/SPEED", "top": ["int", "speed"]},
+		{"sprite": "needle_wyrm", "name": "Needle Wyrm", "hint": "Nothing but speed",
+				"needs": "SPEED far ahead of the rest", "pure": "speed"},
+	]},
+	"fire_cannonier": {"name": "Fire Cannonier", "species": "fire_cannonier", "into": [
+		{"sprite": "ferret", "name": "Ferret", "hint": "Crackles when it thinks",
+				"needs": "Top stat: INT/SPEED", "top": ["int", "speed"]},
+		{"sprite": "orrery", "name": "Orrery", "hint": "Thoughts in orbit",
+				"needs": "Top stat: INT/MP", "top": ["int", "mp"]},
+	]},
+	"ice_mage": {"name": "Ice Mage", "species": "ice_mage", "into": [
+		{"sprite": "ferret", "name": "Ferret", "hint": "Crackles when it thinks",
+				"needs": "Top stat: INT/SPEED", "top": ["int", "speed"]},
+		{"sprite": "snow_fox", "name": "Snow Fox", "hint": "Frost gathers around it",
+				"needs": "Top stat: WIS/MP", "top": ["wis", "mp"]},
+		{"sprite": "orrery", "name": "Orrery", "hint": "Thoughts in orbit",
+				"needs": "Top stat: INT/MP", "top": ["int", "mp"]},
+	]},
+	"seraph": {"name": "Seraph", "species": "seraph", "into": [
+		{"sprite": "snow_fox", "name": "Snow Fox", "hint": "Frost gathers around it",
+				"needs": "Top stat: WIS/MP", "top": ["wis", "mp"]},
+		{"sprite": "veil_spirit", "name": "Veil Spirit", "hint": "Cradles a quiet light",
+				"needs": "Top stat: WIS/HP", "top": ["wis", "hp"]},
+	]},
+	"holy_snake": {"name": "Holy Snake", "species": "holy_snake", "into": [
+		{"sprite": "snow_fox", "name": "Snow Fox", "hint": "Frost gathers around it",
+				"needs": "Top stat: WIS/MP", "top": ["wis", "mp"]},
+		{"sprite": "birdman", "name": "Birdman", "hint": "Carries a weight with care",
+				"needs": "Top stat: WIS/DEF", "top": ["wis", "def"]},
+		{"sprite": "sleeping_guardian", "name": "Sleeping Guardian", "hint": "So still that things grow on it",
+				"needs": "Battles: none", "max_battles": 0},
+	]},
+	"mermaid": {"name": "Mermaid", "species": "mermaid", "into": [
+		{"sprite": "birdman", "name": "Birdman", "hint": "Carries a weight with care",
+				"needs": "Top stat: WIS/DEF", "top": ["wis", "def"]},
+		{"sprite": "veil_spirit", "name": "Veil Spirit", "hint": "Cradles a quiet light",
+				"needs": "Top stat: WIS/HP", "top": ["wis", "hp"]},
+	]},
+	"brainoscope": {"name": "Brainoscope", "species": "brainoscope", "into": [
+		{"sprite": "bell_warden", "name": "Bell Warden", "hint": "Tolls, and does not budge",
+				"needs": "Top stat: HP/DEF", "top": ["hp", "def"]},
+		{"sprite": "orrery", "name": "Orrery", "hint": "Thoughts in orbit",
+				"needs": "Top stat: INT/MP", "top": ["int", "mp"]},
+	]},
+	"abomination": {"name": "Abomination", "species": "abomination", "into": [
+		{"sprite": "yaldabaoth", "name": "Yaldabaoth", "hint": "Nobody ever came for it",
+				"needs": "None of the others"},
+	]},
+}
+
+
 ## How Game.evolution_routes names growing from one monster into another.
 static func route_key(from: String, to: String) -> String:
 	return "%s>%s" % [from, to]
@@ -262,12 +345,12 @@ static func route_key(from: String, to: String) -> String:
 
 ## Every tree there is, the babies' first.
 static func all_trees() -> Dictionary:
-	return TREES.merged(ROOKIE_TREES)
+	return TREES.merged(ROOKIE_TREES).merged(CHALLENGER_TREES)
 
 
 ## What a sheet is and can grow into, {} if it grows into nothing.
 static func tree_of(sprite: String) -> Dictionary:
-	return TREES.get(sprite, ROOKIE_TREES.get(sprite, {}))
+	return TREES.get(sprite, ROOKIE_TREES.get(sprite, CHALLENGER_TREES.get(sprite, {})))
 
 
 ## The baby a sheet belongs to: itself if it is one, or the one whose line leads to
@@ -284,6 +367,10 @@ static func root_of(sprite: String) -> String:
 		for branch: Dictionary in ROOKIE_TREES[rookie]["into"]:
 			if branch["sprite"] == sprite:
 				return root_of(rookie)
+	for challenger: String in CHALLENGER_TREES:
+		for branch: Dictionary in CHALLENGER_TREES[challenger]["into"]:
+			if branch["sprite"] == sprite:
+				return root_of(challenger)
 	return ""
 
 
@@ -292,10 +379,14 @@ static func grows(sprite: String) -> bool:
 	return not tree_of(sprite).is_empty()
 
 
-## The stage a sheet is at: nothing past challenger exists so far.
+## The stage a sheet is at: nothing past veteran ("master") exists so far.
 static func stage_of(sprite: String) -> String:
 	if TREES.has(sprite):
 		return "baby"
+	for entry: Dictionary in CHALLENGER_TREES.values():
+		for branch: Dictionary in entry["into"]:
+			if branch["sprite"] == sprite:
+				return "master"
 	for entry: Dictionary in ROOKIE_TREES.values():
 		for branch: Dictionary in entry["into"]:
 			if branch["sprite"] == sprite:
@@ -315,6 +406,13 @@ static func pick(sprite: String, monster: RaisedMonster) -> Dictionary:
 	for branch: Dictionary in branches:
 		if branch.has("max_battles"):
 			if monster.battles <= branch["max_battles"]:
+				return branch
+		elif branch.has("pure"):
+			var next := -INF
+			for stat: String in gains:
+				if stat != branch["pure"]:
+					next = maxf(next, gains[stat])
+			if gains[branch["pure"]] - next >= RanchData.CLEAR_LEAD:
 				return branch
 		elif branch.has("min"):
 			var ok: bool = monster.battles >= branch["battles"]

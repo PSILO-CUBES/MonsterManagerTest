@@ -26,6 +26,13 @@ var _buffer_left := 0.0
 func think(me: Monster, delta: float) -> void:
 	_take_orders(me)
 	me.move_intent = Vector2.ZERO
+	if me.is_charging():
+		var at := arena.cursor() - me.position
+		if at != Vector2.ZERO:
+			me.aim = at.normalized()
+			me.facing = me.aim
+		if not Input.is_action_pressed("ability_q"):
+			me.let_go = true
 	_use_keys(me, delta)
 	if destination != Vector2.INF:
 		_walk(me, delta)
@@ -71,14 +78,14 @@ func _walk(me: Monster, delta: float) -> void:
 
 
 func _use_keys(me: Monster, delta: float) -> void:
-	for action in ["ability_q", "ability_w", "dodge"]:
+	for action in ["ability_q", "ability_w", "ability_e", "dodge"]:
 		if Input.is_action_just_pressed(action):
 			_buffered = action
 			_buffer_left = BUFFER_TIME
 			if action == "ability_w" and not me.special_ready():
 				print("[Player] special not ready (MP %.0f/%.0f)" % [me.mp, me.max_mp])
 				arena.popup(me.position, me.special_problem(), Color.GRAY)
-			elif action != "ability_w" and me.tired:
+			elif action in ["ability_q", "dodge"] and me.tired:
 				arena.popup(me.position, "tired!", Color.GRAY)
 
 	if _buffered == "":
@@ -90,6 +97,8 @@ func _use_keys(me: Monster, delta: float) -> void:
 			done = me.try_attack(toward.normalized())
 		"ability_w":
 			done = me.try_special(toward)
+		"ability_e":
+			done = me.try_ultimate(toward)
 		"dodge":
 			done = me.try_dodge(toward)
 			if done:

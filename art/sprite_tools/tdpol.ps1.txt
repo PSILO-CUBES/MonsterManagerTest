@@ -1,0 +1,22 @@
+Add-Type -Path anim48.cs,tdpol.cs -ReferencedAssemblies System.Drawing
+$S='C:\Users\lSpir\AppData\Local\Temp\claude\s\243923709480\scratchpad\tw'
+$o=[TdPol]::Run("$S\fix.png")
+function P($x,$y,$h){ $o[$x,$y]=[System.Drawing.Color]::FromArgb([int]('0xFF'+$h)) }
+# fire face: glowing eye with the pupil in front, a lit brow ridge, snarl wrinkles, nose shine, fang, tongue, throat
+P 16 26 '000000'; P 17 26 'FF2A10'; P 18 26 '890000'
+P 16 25 '1F1F1F'; P 17 25 '1F1F1F'; P 18 24 '4E4E4E'; P 17 24 '404040'
+P 11 30 '1F1F1F'; P 13 30 '1F1F1F'; P 12 29 '404040'
+P 9 30 '3A3A3A'
+P 15 32 'D8D8D8'; P 15 33 'B0B0B0'; P 19 37 'D8D8D8'; P 19 36 'B0B0B0'
+P 16 35 'C83A4A'; P 17 35 'C83A4A'; P 17 36 'A82A3A'; P 16 36 'A82A3A'
+P 18 31 '4A0000'; P 19 31 '4A0000'; P 18 32 '5C0000'
+# water face: lidded calm eye, glint, brow, mouth line, nose shine
+P 40 11 '9FD3F0'; P 41 11 '000000'; P 39 11 '00009A'
+P 40 10 '000070'; P 41 10 '000070'; P 42 10 '000070'
+P 41 12 '2647EA'
+P 41 16 '000070'; P 42 16 '000070'; P 43 17 '000070'; P 44 17 '000070'; P 45 17 '000070'; P 46 17 '000070'
+P 48 15 '3A3A5A'
+[TdPol]::Png($o,"$S\pol.png",1,$false); [TdPol]::Png($o,"$S\pol_big.png",8,$true)
+$order=New-Object 'System.Collections.Generic.List[string]'; $order.Add('Sprite')
+$f=New-Object Frame 64,$order; for($y=0;$y -lt 64;$y++){for($x=0;$x -lt 64;$x++){ $f.L['Sprite'][$x,$y]=$o[$x,$y] }}
+$fr=New-Object 'System.Collections.Generic.List[Frame]'; $fr.Add($f); [Anim48]::Ase($fr,"$S\pol.aseprite") | Out-Null

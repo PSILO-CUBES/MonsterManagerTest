@@ -1,0 +1,59 @@
+using System; using System.Drawing; using System.Collections.Generic; using System.Linq;
+// 9-frame sheet for the orrery (64x64, cell 128), from the user's 8x preview (the latest edit). Parts by position and
+// colour: orb with both rings (they cross in front and behind it, so they always move together), eye, tendrils,
+// crystal, three planets, sparkles. It floats: no legs, the walk is a bob with the tendrils trailing.
+public class OrbAnim {
+ public static string[] Order={"Tendrils","Orb","Eye","Crystal","Red Planet","Moon","Green Planet","Sparkles","Fx"};
+ public static Color[,] Src;
+ public static void Unscale(string big){var b=new Bitmap(big);Src=new Color[64,64];for(int y=0;y<64;y++)for(int x=0;x<64;x++){var c=b.GetPixel(x*8+4,y*8+4);bool bg=Math.Abs(c.R-120)<8&&Math.Abs(c.G-200)<8&&Math.Abs(c.B-120)<8;Src[x,y]=bg?Color.Empty:Color.FromArgb(255,c.R,c.G,c.B);}}
+ static bool Cyan(Color c){return c.B>150&&c.G>140&&c.R<170;}
+ static bool Warm(Color c){return c.R>c.B+25&&c.G>c.B;}
+ static string Part(int x,int y,Color c){
+  if(x<=11&&y>=13&&y<=23&&!Warm(c)||x<=11&&y>=13&&y<=23&&c.R>c.G+40)return "Red Planet";
+  if(x>=48&&y>=6&&y<=14)return "Moon";
+  if(x>=51&&y>=37&&y<=48&&!(c.R>c.B+25&&c.G>c.B&&c.R>150))return "Green Planet";
+  if(x>=27&&x<=36&&y<=13&&!Warm(c))return "Crystal";
+  if(Cyan(c)&&!(x>=28&&x<=42&&y>=19&&y<=33))return "Sparkles";
+  double ex=x+0.5-35.5,ey=y+0.5-27;if(ex*ex+ey*ey<=5.6*5.6&&!(c.R<40&&c.G<40&&Math.Abs(ex)>4.2))return "Eye";
+  bool purple=c.B>c.G+15&&c.B>=c.R-10;
+  if(y>=42&&purple)return "Tendrils";
+  return "Orb";}
+ public static Frame Idle(){var f=new Frame(64,new List<string>(Order));for(int y=0;y<64;y++)for(int x=0;x<64;x++){var c=Src[x,y];if(c.A==0)continue;f.L[Part(x,y,c)][x,y]=c;}return f;}
+ static Color C(string h){return ColorTranslator.FromHtml("#"+h);}
+ static string[] Core={"Tendrils","Orb","Eye"};
+ static void Shear(Frame f,string l,int y0,int y1,int dxB){var s=f.L[l];var o=new Color[64,64];for(int y=0;y<64;y++)for(int x=0;x<64;x++){if(s[x,y].A==0)continue;int dx=y<=y0?0:y>=y1?dxB:(int)Math.Round(dxB*(double)(y-y0)/(y1-y0));int X=x+dx;if(X>=0&&X<64)o[X,y]=s[x,y];}f.L[l]=o;}
+ static void Move(Frame f,int body,int crys,int[] red,int[] moon,int[] green){foreach(var l in Core)f.Shift(l,0,body);f.Shift("Crystal",0,crys);f.Shift("Red Planet",red[0],red[1]);f.Shift("Moon",moon[0],moon[1]);f.Shift("Green Planet",green[0],green[1]);}
+ // the eye: lid (orb purple, shaded) over the eye with a dark line; mode 0 shut, 1 happy, 2 x
+ static void Lid(Frame f,int mode,int dy){var e=f.L["Eye"];var lid=C("7A5AD0");var lidD=C("5E44B0");for(int y=0;y<64;y++)for(int x=0;x<64;x++)if(e[x,y].A>0)e[x,y]=y<27+dy?lid:lidD;
+  int[] p=mode==0?new[]{31,27,32,28,33,28,34,28,35,28,36,28,37,28,38,28,39,27}:mode==1?new[]{31,29,32,28,33,27,34,26,35,26,36,26,37,27,38,28,39,29}:new[]{33,25,34,26,35,27,36,28,37,29,37,25,36,26,34,28,33,29};
+  for(int i=0;i<p.Length;i+=2)f.Put("Eye",p[i],p[i+1]+dy,C("1C1236"));}
+ static void Twinkle(Frame f,bool big){var s=f.L["Sparkles"];var o=new Color[64,64];for(int y=1;y<63;y++)for(int x=1;x<63;x++){if(s[x,y].A==0)continue;
+   bool centre=s[x-1,y].A>0&&s[x+1,y].A>0;if(!big){if(centre)o[x,y]=C("E8FBFF");}else{o[x,y]=s[x,y];if(centre){o[x,y]=C("E8FBFF");foreach(var d in new[]{new[]{-2,0},new[]{2,0},new[]{0,-2},new[]{0,2}})if(x+d[0]>=0&&x+d[0]<64&&y+d[1]>=0&&y+d[1]<64)o[x+d[0],y+d[1]]=C("7FE0F0");}}}f.L["Sparkles"]=o;}
+ static void Recolor(Frame f,string l,Func<Color,Color> fn){var a=f.L[l];for(int y=0;y<64;y++)for(int x=0;x<64;x++)if(a[x,y].A>0)a[x,y]=fn(a[x,y]);}
+ public static List<Frame> Build(Frame idle){var fr=new List<Frame>();Frame f;
+  fr.Add(idle.Copy());
+  // walk (float): the orb bobs, tendrils trail, the crystal lags a beat, planets drift along their rings, sparkles twinkle
+  f=idle.Copy();Move(f,-1,0,new[]{0,1},new[]{0,1},new[]{0,-1});Shear(f,"Tendrils",42,60,1);Twinkle(f,false);fr.Add(f);
+  f=idle.Copy();Move(f,-2,-1,new[]{1,1},new[]{0,0},new[]{-1,-1});Shear(f,"Tendrils",42,60,-1);fr.Add(f);
+  f=idle.Copy();Move(f,-1,-2,new[]{0,1},new[]{0,-1},new[]{0,-1});Shear(f,"Tendrils",42,60,-1);Twinkle(f,false);fr.Add(f);
+  // happy: rises, the eye smiles, crystal leaps, sparkles flare
+  f=idle.Copy();Lid(f,1,0);Move(f,-2,-3,new[]{0,-1},new[]{0,-1},new[]{0,-1});Shear(f,"Tendrils",42,60,1);Twinkle(f,true);fr.Add(f);
+  // sleep: sinks, eye shut, crystal settles onto the orb, planets go still and dim, z's
+  f=idle.Copy();Lid(f,0,0);Move(f,2,4,new[]{0,2},new[]{0,2},new[]{0,1});Twinkle(f,false);
+  foreach(var l in new[]{"Red Planet","Moon","Green Planet","Crystal"})Recolor(f,l,c=>Color.FromArgb(255,c.R*3/4,c.G*3/4,c.B*3/4+20));
+  int[] z={44,2,45,2,46,2,45,3,44,4,45,4,46,4, 48,0,49,0,49,1,48,2,49,2};for(int i=0;i<z.Length;i+=2)f.Put("Fx",z[i],z[i+1],C("E8FBFF"));fr.Add(f);
+  // attack: the eye fires a beam to the right, the pupil glows, planets kick outward
+  f=idle.Copy();Recolor(f,"Eye",c=>c.R<60&&c.G<60?C("E8FBFF"):c);Move(f,0,-1,new[]{-1,0},new[]{1,-1},new[]{1,0});
+  for(int x=42;x<64;x++){f.Put("Fx",x,26,C("E8FBFF"));f.Put("Fx",x,27,C("E8FBFF"));f.Put("Fx",x,25,C("7FE0F0"));f.Put("Fx",x,28,C("2FB8D8"));if(x%4==0){f.Put("Fx",x,24,C("7FE0F0"));f.Put("Fx",x,29,C("2FB8D8"));}}
+  fr.Add(f);
+  // cast: rings blaze, planets swing out, crystal throws light
+  f=idle.Copy();Move(f,-1,-3,new[]{-1,-1},new[]{1,-1},new[]{1,1});Twinkle(f,true);
+  Recolor(f,"Orb",c=>c.R>200&&c.G>170&&c.B<170?C("FFF4C8"):(c.R>150&&c.G>110&&c.B<90?C("F4D070"):c));
+  foreach(var p in new[]{new[]{31,-1+2},new[]{25,5},new[]{37,5},new[]{26,10},new[]{36,10},new[]{31,14}})f.Put("Fx",p[0],p[1],C("E8FBFF"));
+  f.Put("Fx",24,5,C("7FE0F0"));f.Put("Fx",38,5,C("7FE0F0"));fr.Add(f);
+  // faint: drops, eye crossed out, crystal and planets fall, sparkles fade
+  f=idle.Copy();Lid(f,2,0);foreach(var l in Core)f.Shift(l,0,4);f.Squash(new[]{"Tendrils"},64,0);f.Shift("Crystal",-3,10);
+  f.Shift("Red Planet",0,38);f.Shift("Moon",0,47);f.Shift("Green Planet",0,13);f.L["Sparkles"]=new Color[64,64];
+  foreach(var l in new[]{"Red Planet","Moon","Green Planet","Crystal"})Recolor(f,l,c=>Color.FromArgb(255,c.R*3/4,c.G*3/4,c.B*3/4+20));fr.Add(f);
+  return fr;}
+}

@@ -8,6 +8,7 @@ extends Control
 ## the ones it lowers red.
 
 const CREATURE := preload("res://scenes/creature_view.tscn")
+const MonsterShade := preload("res://scripts/visuals/monster_shade.gd")
 
 const WIDTH := 381.0
 const PAD := 9.0
@@ -22,6 +23,8 @@ const NAME_HEIGHT := 39.0
 ## of its art pixels is enlarged to.
 const PORTRAIT_ROOM := Vector2(129.0, 144.0)
 const PORTRAIT_PIXEL := 5
+## The least, for the biggest monsters.
+const PORTRAIT_SMALLEST := 2
 ## The station pictures that are not the station's first prop.
 const STATION_PICTURES := {"track": "flag", "nest": "nest"}
 
@@ -40,6 +43,8 @@ var _station := ""
 var _creature: Node2D
 ## Where the portrait's shadow goes.
 var _feet := Vector2.ZERO
+## Screen pixels per art pixel of the portrait.
+var _pixel := PORTRAIT_PIXEL
 
 ## What each sheet's frames cover, measured once.
 static var _covers := {}
@@ -148,9 +153,10 @@ func _frame_creature(sprite: String, middle: Vector2) -> void:
 	# Sheet pixels in one art pixel; on the ranch an art pixel is 3 world pixels.
 	var art: float = RanchArt.PX / float(sheet["scale"])
 	var pixel := PORTRAIT_PIXEL
-	while pixel > RanchArt.PX and (cover.size.x / art * pixel > PORTRAIT_ROOM.x
+	while pixel > PORTRAIT_SMALLEST and (cover.size.x / art * pixel > PORTRAIT_ROOM.x
 			or cover.size.y / art * pixel > PORTRAIT_ROOM.y):
 		pixel -= 1
+	_pixel = pixel
 	var times := float(pixel) / RanchArt.PX
 	_creature.scale = Vector2.ONE * times
 	var per_sheet_pixel: float = times * sheet["scale"]
@@ -209,8 +215,9 @@ func _draw_portrait() -> void:
 	if _station != "":
 		_draw_station(middle)
 	else:
-		var shadow := RanchArt.texture("props/shadow")
-		var span := shadow.get_size() * 4.0
+		var shadow := MonsterShade.shadow_for(_monster.sprite)
+		# A big monster's shadow is shrunk along with it.
+		var span := shadow.get_size() * minf(4.0, _pixel)
 		draw_texture_rect(shadow, Rect2(_feet - span / 2.0, span), false)
 
 

@@ -1,0 +1,32 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// Twin dog, step 2: flat silhouette block-out at 64x64. One long body standing on four legs, side view.
+// Left half black (fire dog, head on the left end looking left), right half blue (water dog, head on the right looking right).
+// Each half: one front leg under its chest, one back leg toward the middle, and a tail rising from its back and curling over toward the middle, so the fire tail stays on the left and the blue on the right.
+// The blue half is the fire half mirrored (x' = 63 - x); only colours and later the details differ.
+public class Twin {
+ public const int N=64;
+ static void Tube(Frame f,string ly,double[,] p,Color c,bool mirror){
+  for(int y=0;y<N;y++)for(int x=0;x<N;x++){double X=mirror?63-x:x;bool on=false;
+   for(int i=0;i+1<p.GetLength(0)&&!on;i++){double ax=p[i,0],ay=p[i,1],bx=p[i+1,0],by=p[i+1,1];double vx=bx-ax,vy=by-ay,L2=vx*vx+vy*vy;double u=Math.Max(0,Math.Min(1,((X-ax)*vx+(y-ay)*vy)/L2));
+    double dx=X-(ax+vx*u),dy=y-(ay+vy*u);double r=p[i,2]+(p[i+1,2]-p[i,2])*u;if(dx*dx+dy*dy<=r*r)on=true;}
+   if(on)f.Put(ly,x,y,c);}}
+ static void Ell(Frame f,string ly,double cx,double cy,double rx,double ry,Color c,bool mirror){for(int y=0;y<N;y++)for(int x=0;x<N;x++){double X=mirror?63-x:x;double nx=(X-cx)/rx,ny=(y-cy)/ry;if(nx*nx+ny*ny<=1)f.Put(ly,x,y,c);}}
+ static void Tri(Frame f,string ly,double ax,double ay,double bx,double by,double cx,double cy,Color c,bool mirror){for(int y=0;y<N;y++)for(int x=0;x<N;x++){double X=(mirror?63-x:x)+0.5,Y=y+0.5;double d1=(X-bx)*(ay-by)-(ax-bx)*(Y-by),d2=(X-cx)*(by-cy)-(bx-cx)*(Y-cy),d3=(X-ax)*(cy-ay)-(cx-ax)*(Y-ay);if(!((d1<0||d2<0||d3<0)&&(d1>0||d2>0||d3>0)))f.Put(ly,x,y,c);}}
+ // one half, in left-half coordinates (head on the left); mirror draws it as the right half
+ public static void Half(Frame f,string side,Color c,bool m){
+  Tube(f,side+" Tail",new double[,]{{24,36,2.3},{23,28,2.0},{25,21,1.7},{29,18,1.4},{31,20,1.1}},c,m);
+  Tube(f,side+" Legs",new double[,]{{27,44,4.6},{26,52,3.0},{27,60,2.5}},c,m);Ell(f,side+" Legs",25.5,61.6,3.6,1.7,c,m);      // back leg
+  Tube(f,side+" Legs",new double[,]{{14,44,3.4},{13,52,2.8},{13,60,2.5}},c,m);Ell(f,side+" Legs",11.5,61.6,3.6,1.7,c,m);      // front leg
+  Tube(f,side+" Body",new double[,]{{12,39,7.4},{22,41,6.8},{32,42,6.4}},c,m);                                                  // chest to middle
+  Tube(f,side+" Body",new double[,]{{12,37,5.6},{10,31,4.8},{9,27,4.4}},c,m);                                                    // neck
+  Ell(f,side+" Head",9,23,5.8,5.2,c,m);                                                                                          // skull
+  Tube(f,side+" Head",new double[,]{{6,24.5,3.4},{1.5,26,2.4}},c,m);                                                             // muzzle
+  Tri(f,side+" Head",10,9,6.5,19,13,19,c,m);                                                                                     // ear
+ }
+ public static Frame Build(){var f=new Frame(N,new List<string>{"Fire Tail","Water Tail","Fire Legs","Water Legs","Fire Body","Water Body","Fire Head","Water Head"});
+  Half(f,"Fire",ColorTranslator.FromHtml("#38383e"),false);Half(f,"Water",ColorTranslator.FromHtml("#0a10a8"),true);
+  // the halves meet at the centre line
+  foreach(var n in new[]{"Fire Body","Fire Legs","Fire Tail"})for(int y=0;y<N;y++)for(int x=32;x<N;x++)f.L[n][x,y]=new Color();
+  foreach(var n in new[]{"Water Body","Water Legs","Water Tail"})for(int y=0;y<N;y++)for(int x=0;x<32;x++)f.L[n][x,y]=new Color();
+  return f;}
+}

@@ -1,0 +1,50 @@
+using System; using System.Drawing; using System.Collections.Generic; using System.Linq;
+// 9-frame sheet for the sand bear (64x64, cell 128). Parts by position: head, left arm, right arm, torso, dune base.
+// Each joint is underlaid: the part behind keeps a copy of the moving part's edge, so moves leave no holes.
+public class BearAnim {
+ public static string[] Order={"Base","Torso","Right Arm","Left Arm","Head","Fx"};
+ static string Part(int x,int y){if(y>=38)return "Base";if(y<=9&&x>=29)return "Head";if(x<26&&y<=17)return "Left Arm";if(x>=43&&y<=26)return "Right Arm";return "Torso";}
+ public static Frame Idle(string png){var b=new Bitmap(png);var f=new Frame(64,new List<string>(Order));
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){var c=b.GetPixel(x,y);if(c.A==0)continue;string p=Part(x,y);f.L[p][x,y]=c;
+   // underlay at the joints
+   if(p!="Torso"&&p!="Base"){bool near=false;for(int j=-3;j<=3&&!near;j++)for(int i=-3;i<=3;i++){int X=x+i,Y=y+j;if(X<0||Y<0||X>63||Y>63)continue;var d=b.GetPixel(X,Y);if(d.A>0&&Part(X,Y)=="Torso"){near=true;break;}}if(near)f.L["Torso"][x,y]=c;}
+   if(p=="Torso"&&y>=33)f.L["Base"][x,y]=c;}
+  return f;}
+ static Color H(string h){return ColorTranslator.FromHtml("#"+h);}
+ static void Pts(Frame f,string l,string col,params int[] p){for(int i=0;i<p.Length;i+=2)f.Put(l,p[i],p[i+1],H(col));}
+ static string[] Up={"Torso","Right Arm","Left Arm","Head"};
+ // sand flowing through the dunes: the texture slides, the outline stays
+ static void Flow(Frame f,int k){var s=f.L["Base"];var o=(Color[,])s.Clone();for(int y=38;y<64;y++)for(int x=0;x<64;x++){if(s[x,y].A==0)continue;int sx=x-k;if(sx>=0&&s[sx,y].A>0&&y>=40)o[x,y]=s[sx,y];}f.L["Base"]=o;}
+ static void EyeShut(Frame f,int dx,int dy){Pts(f,"Head","4a2c1c",35+dx,2+dy,36+dx,2+dy);}
+ static void MouthShut(Frame f,int dx,int dy){var fur="ad7d58";for(int y=3;y<=7;y++)for(int x=31;x<=35;x++)if(f.L["Head"][x+dx,y+dy].A>0)f.Put("Head",x+dx,y+dy,H(fur));Pts(f,"Head","4a2c1c",31+dx,3+dy,32+dx,4+dy,33+dx,4+dy,34+dx,5+dy);Pts(f,"Head","9a6a48",32+dx,5+dy,33+dx,5+dy);}
+ public static List<Frame> Build(Frame idle){var fr=new List<Frame>();Frame f;
+  fr.Add(idle.Copy());
+  f=idle.Copy();f.Shift("Left Arm",0,1);f.Shift("Right Arm",0,-1);Flow(f,1);fr.Add(f);
+  f=idle.Copy();f.Squash(Up,38,1);Flow(f,2);fr.Add(f);
+  f=idle.Copy();f.Shift("Left Arm",-1,0);f.Shift("Right Arm",0,1);Flow(f,3);fr.Add(f);
+  // happy: stretches tall, both arms thrown higher
+  f=idle.Copy();f.Squash(Up,38,1);f.Shift("Left Arm",-1,-1);f.Shift("Right Arm",1,-3);fr.Add(f);
+  // sleep: settles into the sand, arms lowered, mouth and eye shut, z's
+  f=idle.Copy();EyeShut(f,0,0);MouthShut(f,0,0);f.Shift("Left Arm",2,3);f.Shift("Right Arm",-1,3);f.Squash(Up,38,3);f.Shift("Head",0,1);
+  Pts(f,"Fx","e8d8b8",44,1,45,1,46,1,45,2,44,3,45,3,46,3, 48,0,49,0,49,1,48,2,49,2);fr.Add(f);
+  // attack: lunges left and swipes the left paw down, three claw streaks
+  f=idle.Copy();foreach(var l in Up)f.Shift(l,-2,1);f.Shift("Left Arm",-1,3);f.Shift("Right Arm",0,-1);
+  Pts(f,"Fx","f4ead8",2,10,2,11,3,12,5,10,5,11,6,12,8,11,8,12,9,13);Pts(f,"Fx","c8b89a",1,9,4,9,7,10,3,13,6,13,9,14);fr.Add(f);
+  // cast: arms up, eye glowing, sand grains swirl up around it
+  f=idle.Copy();f.Squash(Up,38,1);f.Shift("Left Arm",0,-1);f.Shift("Right Arm",0,-3);Pts(f,"Head","ff3020",35,3);
+  Pts(f,"Fx","c09470",16,24,13,30,15,36,18,20,50,32,53,28,51,37,48,40,12,40,20,44);
+  Pts(f,"Fx","e8d8b8",15,27,14,33,17,22,52,30,52,35,50,39,13,43,56,40,10,46);
+  Pts(f,"Fx","9a6a48",17,32,49,35,54,44,8,44);fr.Add(f);
+  // faint: collapses down into the dunes, eye shut, sand spills
+  f=idle.Copy();EyeShut(f,0,0);f.Shift("Left Arm",3,6);f.Shift("Right Arm",-2,6);f.Squash(Up,38,9);f.Shift("Head",-1,1);
+  Pts(f,"Fx","c09470",20,20,24,16,44,18,47,22);Pts(f,"Fx","e8d8b8",22,18,46,20);fr.Add(f);
+  foreach(var g in fr)Fill(g,idle);
+  return fr;}
+  // fill any clear pixel closed in on 3+ sides that the idle did not have, with its darkest sand neighbour
+ static void Fill(Frame f,Frame idle){var a=f.Flat();var ia=idle.Flat();for(int y=1;y<63;y++)for(int x=1;x<63;x++){if(a[x,y].A>0)continue;var nb=new[]{a[x-1,y],a[x+1,y],a[x,y-1],a[x,y+1]};int s=nb.Count(c=>c.A>0);int si=(ia[x-1,y].A>0?1:0)+(ia[x+1,y].A>0?1:0)+(ia[x,y-1].A>0?1:0)+(ia[x,y+1].A>0?1:0);if(s<3||(ia[x,y].A==0&&si>=3))continue;Color best=Color.Empty;int bl=9999;foreach(var c in nb){if(c.A==0||c.R<60||c.R>200)continue;int l=c.R+c.G+c.B;if(l<bl){bl=l;best=c;}}if(best!=Color.Empty)f.L[y>=38?"Base":"Torso"][x,y]=best;}}
+ public static string Where(Frame f,Frame idle){var a=f.Flat();var ia=idle.Flat();var s="";for(int y=1;y<63;y++)for(int x=1;x<63;x++){if(a[x,y].A>0)continue;int n=(a[x-1,y].A>0?1:0)+(a[x+1,y].A>0?1:0)+(a[x,y-1].A>0?1:0)+(a[x,y+1].A>0?1:0);int si=(ia[x-1,y].A>0?1:0)+(ia[x+1,y].A>0?1:0)+(ia[x,y-1].A>0?1:0)+(ia[x,y+1].A>0?1:0);if(n>=3&&!(ia[x,y].A==0&&si>=3))s+=x+","+y+" ";}return s;}
+ // clear pixels closed in on 3+ sides that the idle didn't have: should be zero
+ public static int Holes(Frame f,Frame idle){var a=f.Flat();var ia=idle.Flat();int n=0;
+  for(int y=1;y<63;y++)for(int x=1;x<63;x++){if(a[x,y].A>0)continue;int s=(a[x-1,y].A>0?1:0)+(a[x+1,y].A>0?1:0)+(a[x,y-1].A>0?1:0)+(a[x,y+1].A>0?1:0);
+   int si=(ia[x-1,y].A>0?1:0)+(ia[x+1,y].A>0?1:0)+(ia[x,y-1].A>0?1:0)+(ia[x,y+1].A>0?1:0);if(s>=3&&!(ia[x,y].A==0&&si>=3))n++;}return n;}
+}

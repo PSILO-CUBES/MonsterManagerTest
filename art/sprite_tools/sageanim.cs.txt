@@ -1,0 +1,52 @@
+using System; using System.Drawing; using System.Collections.Generic; using System.Linq;
+// 9-frame sheet for the spirit stag (64x64, cell 128), from art_preview/spirit_stag_idle_v2.png. Parts by position and
+// colour: cloak, head (mask, hood shadow, forehead gem), antlers, halo, orb, wisps. It floats; the hem ripples.
+public class SageAnim {
+ public static string[] Order={"Halo","Cloak","Head","Antlers","Orb","Wisps","Fx"};
+ static bool Mint(Color c){return c.G>200&&c.B>150&&c.R<230;}
+ static string Part(int x,int y,Color c){
+  if(y<=17&&c.R-c.B>70)return "Antlers";
+  if(x>=34&&x<=46&&y>=17&&y<=34&&(c.R>180&&c.G>180||c.R<40||(Mint(c)&&y<=22)))return "Head";
+  if(x>=36&&x<=51&&y>=34&&y<=48&&(Mint(c)||c.R>200||c.G>220))return "Orb";
+  if((x<=10||x>=54)&&Mint(c))return "Wisps";
+  if(y<=31&&x>=11&&x<=42&&c.R>150&&c.G>150&&c.R-c.B>=25&&c.R-c.B<=70)return "Halo";
+  return "Cloak";}
+ public static Frame Idle(string png){var b=new Bitmap(png);var f=new Frame(64,new List<string>(Order));
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){var c=b.GetPixel(x,y);if(c.A==0)continue;var p=Part(x,y,c);f.L[p][x,y]=c;if(p=="Head"||(p=="Orb"&&y>=36&&y<=46))f.L["Cloak"][x,y]=p=="Head"?C("1D3F4A"):b.GetPixel(Math.Max(0,x-0),y).A>0?C("4FA394"):c;}
+  return f;}
+ static Color C(string h){return ColorTranslator.FromHtml("#"+h);}
+ static string[] Body={"Cloak","Head","Antlers","Orb"};
+ static void Shear(Frame f,string l,int y0,int y1,int dxB){var s=f.L[l];var o=new Color[64,64];for(int y=0;y<64;y++)for(int x=0;x<64;x++){if(s[x,y].A==0)continue;int dx=y<=y0?0:y>=y1?dxB:(int)Math.Round(dxB*(double)(y-y0)/(y1-y0));int X=x+dx;if(X>=0&&X<64)o[X,y]=s[x,y];}f.L[l]=o;}
+ static void All(Frame f,IEnumerable<string> ls,int dx,int dy){foreach(var l in ls)f.Shift(l,dx,dy);}
+ static void Eyes(Frame f,int mode){var h=f.L["Head"];var face=C("F4F1E6");var faceD=C("CFC8B4");
+  foreach(var p in new[]{36,24,37,25,38,25,39,24,43,24,44,25,45,24})h[0,0]=h[0,0];
+  int[] old={36,24,37,25,38,25,39,24,43,24,44,25,45,24};for(int i=0;i<old.Length;i+=2){int x=old[i],y=old[i+1];h[x,y]=x<=39?faceD:face;}
+  int[] p2=mode==0?new[]{36,25,37,25,38,25,39,25,43,25,44,25,45,25}:mode==1?new[]{36,25,37,24,38,24,39,25,43,25,44,24,45,25}:mode==2?new[]{37,24,38,24,37,25,38,25,44,24,45,24,44,25,45,25}:new[]{36,23,38,25,37,24,36,25,38,23,43,23,45,25,44,24,43,25,45,23};
+  var col=mode==2?C("8AFFC4"):C("162026");for(int i=0;i<p2.Length;i+=2)h[p2[i],p2[i+1]]=col;}
+ static void Recolor(Frame f,string l,Func<Color,Color> fn){var a=f.L[l];for(int y=0;y<64;y++)for(int x=0;x<64;x++)if(a[x,y].A>0)a[x,y]=fn(a[x,y]);}
+ static Color Mul(Color c,double k){return Color.FromArgb(c.A,Math.Min(255,(int)(c.R*k)),Math.Min(255,(int)(c.G*k)),Math.Min(255,(int)(c.B*k)));}
+ static Color Lift(Color c,int a){return Color.FromArgb(c.A,Math.Min(255,c.R+a),Math.Min(255,c.G+a),Math.Min(255,c.B+a));}
+ public static List<Frame> Build(Frame idle){var fr=new List<Frame>();Frame f;
+  fr.Add(idle.Copy());
+  // walk (drifting): bobs, the hem ripples, halo trails a beat, wisps drift, orb pulses
+  f=idle.Copy();All(f,Body,0,-1);Shear(f,"Cloak",50,61,1);f.Shift("Wisps",0,1);fr.Add(f);
+  f=idle.Copy();All(f,Body,0,-2);f.Shift("Halo",0,-1);Shear(f,"Cloak",50,61,-1);Recolor(f,"Orb",c=>Lift(c,20));fr.Add(f);
+  f=idle.Copy();All(f,Body,0,-1);f.Shift("Halo",0,-2);Shear(f,"Cloak",50,61,-1);f.Shift("Wisps",0,-1);fr.Add(f);
+  // happy: rises, smiling eyes, halo and orb brighten, wisps lift
+  f=idle.Copy();Eyes(f,1);All(f,Body,0,-2);f.Shift("Halo",0,-2);f.Shift("Wisps",0,-2);Recolor(f,"Halo",c=>Lift(c,25));Recolor(f,"Orb",c=>Lift(c,25));Shear(f,"Cloak",50,61,1);fr.Add(f);
+  // sleep: sinks, head nods, orb and halo dim, z's
+  f=idle.Copy();Eyes(f,0);All(f,Body,0,2);f.Shift("Head",0,1);f.Shift("Antlers",0,1);f.Shift("Halo",0,2);Recolor(f,"Orb",c=>Mul(c,0.7));Recolor(f,"Halo",c=>Mul(c,0.8));Recolor(f,"Wisps",c=>Mul(c,0.75));
+  int[] z={50,6,51,6,52,6,51,7,50,8,51,8,52,8, 54,2,55,2,55,3,54,4,55,4};for(int i=0;i<z.Length;i+=2)f.Put("Fx",z[i],z[i+1],C("CFFFE8"));fr.Add(f);
+  // attack: eyes open and glow, the orb is thrust forward and bursts
+  f=idle.Copy();Eyes(f,2);f.Shift("Orb",4,-1);f.Shift("Head",1,0);f.Shift("Antlers",1,0);Recolor(f,"Orb",c=>Lift(c,30));
+  foreach(var p in new[]{new[]{57,40,0},new[]{59,38,1},new[]{60,42,0},new[]{58,45,1},new[]{61,40,1},new[]{56,36,1},new[]{62,44,0},new[]{55,47,1},new[]{60,35,0}})f.Put("Fx",p[0],p[1],C(p[2]==0?"FFFFFF":"8AFFC4"));
+  fr.Add(f);
+  // cast: raises the orb, halo blazes, wisps gather around, eyes glow
+  f=idle.Copy();Eyes(f,2);f.Shift("Orb",0,-3);All(f,new[]{"Cloak","Head","Antlers"},0,-1);Recolor(f,"Halo",c=>Lift(c,40));Recolor(f,"Orb",c=>Lift(c,35));f.Shift("Wisps",0,-2);
+  foreach(var p in new[]{new[]{27,1},new[]{11,17},new[]{43,17},new[]{27,33},new[]{16,6},new[]{38,6},new[]{16,28},new[]{38,28}})f.Put("Fx",p[0],p[1],C("FFFDE8"));fr.Add(f);
+  // faint: the cloak collapses, head drops, halo and orb fall dim, wisps fade
+  f=idle.Copy();Eyes(f,3);f.Squash(new[]{"Cloak","Head","Antlers"},62,6);f.Shift("Head",0,2);f.Shift("Antlers",0,2);f.Shift("Halo",-2,8);f.Shift("Orb",2,12);
+  Recolor(f,"Halo",c=>Mul(c,0.7));Recolor(f,"Orb",c=>Mul(c,0.6));f.L["Wisps"]=new Color[64,64];fr.Add(f);
+  return fr;}
+ public static string Where(Frame f,Frame idle){var a=f.Flat();var ia=idle.Flat();var s="";for(int y=1;y<63;y++)for(int x=1;x<63;x++){if(a[x,y].A>0)continue;int n=(a[x-1,y].A>0?1:0)+(a[x+1,y].A>0?1:0)+(a[x,y-1].A>0?1:0)+(a[x,y+1].A>0?1:0);int si=(ia[x-1,y].A>0?1:0)+(ia[x+1,y].A>0?1:0)+(ia[x,y-1].A>0?1:0)+(ia[x,y+1].A>0?1:0);if(n>=3&&!(ia[x,y].A==0&&si>=3))s+=x+","+y+" ";}return s;}
+}

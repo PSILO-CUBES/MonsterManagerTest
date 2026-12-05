@@ -1,0 +1,65 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// Yaldabaoth, Abomination's evolution, first idle, 48x48, facing right, no outline, Abomination's colours
+// (plum #8c1256..#240918, bone #c2af8d/#a68f74, green eyes #57ff32) with Skopt's yellows for the light.
+// A lion-dragon head in front of a spiked gold halo, light spilling over the mane; an S-necked serpent body
+// with bone belly plates, a row of small eyes and the Saturn mark; the tail curls up behind with a flame;
+// six spider legs with yellow knuckles stand it up.
+public class Yal {
+ static Color C(string h){return ColorTranslator.FromHtml(h);}
+ static Color P1=C("#a82468"),P2=C("#8c1256"),P3=C("#751e4e"),P4=C("#59183c"),P5=C("#491431"),P6=C("#240918"),
+  Bn=C("#c2af8d"),Bn2=C("#a68f74"),Bn3=C("#51391c"),Gr=C("#57ff32"),Gr2=C("#5da039"),Y1=C("#ffef1a"),Y2=C("#d8c000"),Y3=C("#a88c00"),Rd=C("#d8344a");
+ static void Seg(Frame f,string l,double x0,double y0,double x1,double y1,Color c){int n=(int)(Math.Max(Math.Abs(x1-x0),Math.Abs(y1-y0))*2)+1;for(int i=0;i<=n;i++){double t=(double)i/n;f.Put(l,(int)Math.Round(x0+(x1-x0)*t),(int)Math.Round(y0+(y1-y0)*t),c);}}
+ // a shaded tube along a path of (x,y,radius); light from the upper left
+ static void Tube(Frame f,string l,double[,] p,bool plates){
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){double best=1e9,bt=0,br=1;int bs=0;
+   for(int i=0;i+1<p.GetLength(0);i++){double ax=p[i,0],ay=p[i,1],bx=p[i+1,0],by=p[i+1,1];double vx=bx-ax,vy=by-ay,L2=vx*vx+vy*vy;double u=Math.Max(0,Math.Min(1,((x-ax)*vx+(y-ay)*vy)/L2));
+    double cx=ax+vx*u,cy=ay+vy*u,dx=x-cx,dy=y-cy,d=Math.Sqrt(dx*dx+dy*dy);double r=p[i,2]+(p[i+1,2]-p[i,2])*u;
+    if(d/r<best){best=d/r;br=r;double L=Math.Sqrt(L2);double nx=-vy/L,ny=vx/L;if(nx*0.6+ny*0.8>0){nx=-nx;ny=-ny;}bt=(dx*nx+dy*ny)/r;bs=i;}}   // n points up-left
+   if(best>1)continue;Color c=bt>0.45?P2:bt>-0.1?P3:bt>-0.6?P4:P5;if(bt>0.75&&best>0.6)c=P1;
+   if(plates&&bt<-0.35&&best>0.45){c=((x+y)%3==0)?Bn2:Bn;}
+   f.Put(l,x,y,c);}}
+ static void Leg(Frame f,string l,int ax,int ay,int kx,int ky,int fx,int fy,bool back){Color a=back?P5:P3,b=back?P6:P4;
+  Seg(f,l,ax,ay,kx,ky,a);Seg(f,l,ax,ay-1,kx,ky-1,back?P4:P2);Seg(f,l,kx,ky,fx,fy-2,b);Seg(f,l,kx+(fx>kx?-1:1)*0,ky,fx,fy-2,b);
+  f.Put(l,kx,ky,back?Y3:Y2);f.Put(l,kx,ky-1,back?Y2:Y1);f.Put(l,fx,fy-1,Bn2);f.Put(l,fx,fy,back?Bn3:Bn2);}
+ public static Frame Build(){var f=new Frame(48,new List<string>{"Halo","Back Legs","Tail","Body","Neck","Front Legs","Mane","Head","Marks"});
+  double hx=31,hy=11;
+  // halo: a gold disc with a bright rim and twelve spikes, behind everything
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){double dx=x-hx,dy=y-hy,d=Math.Sqrt(dx*dx+dy*dy);double a=Math.Atan2(dy,dx);double sp=Math.Abs(Math.Cos(a*6));
+   if(d<=8.5)f.Put("Halo",x,y,d<6?Y3:Y2);else if(d<=9.5)f.Put("Halo",x,y,Y1);else if(d<=9.5+sp*sp*sp*4.5)f.Put("Halo",x,y,d<11.5?Y2:Y1);}
+  // body coil along the ground, rising at the back into a curled tail
+  Tube(f,"Tail",new double[,]{{12,34,4},{8,30,3.6},{6,25,3.2},{7,20,2.8},{10,17,2.4},{13,17,2.0},{14,20,1.6},{12,22,1.2}},false);
+  f.Draw("Tail",10,13,Y1,".#.","##.",".##");f.Draw("Tail",10,15,Y2,"#.#",".#.");f.Put("Tail",12,14,Rd);
+  Tube(f,"Body",new double[,]{{8,33,3.8},{14,36,4.6},{21,37,4.8},{26,35,4.6}},false);
+  // the neck rises in an S to the head, plates on its front
+  Tube(f,"Neck",new double[,]{{25,36,4.4},{27,31,4.0},{25,26,3.6},{27,21,3.2},{30,17,3.0}},true);
+  // spider legs: three behind, three in front, knees up high, bone feet on the ground
+  Leg(f,"Back Legs",11,33,5,24,3,46,true);Leg(f,"Back Legs",20,34,19,26,16,46,true);Leg(f,"Back Legs",28,33,37,25,42,46,true);
+  Leg(f,"Front Legs",14,38,8,29,6,46,false);Leg(f,"Front Legs",22,39,25,30,27,46,false);Leg(f,"Front Legs",29,38,40,30,46,46,false);
+  // mane: a ragged ring behind the head, its outer tips lit by the halo
+  var rnd=new Random(7);
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){double dx=x-(hx-1),dy=y-hy,d=Math.Sqrt(dx*dx/1.0+dy*dy);double a=Math.Atan2(dy,dx);
+   double edge=7.4+1.5*Math.Sin(a*7+1)+0.8*Math.Sin(a*13);if(dx>3&&dy>-1)edge-=3;if(dx<0&&dy>2)edge+=2;if(d>edge)continue;
+   Color c=d>edge-1.2?P2:d>edge-2.6?P3:P4;if(d>edge-1.2&&dy<-4)c=Y2;if(dx<-2&&d<edge-1.2&&(x+y)%3==0)c=P5;f.Put("Mane",x,y,c);}
+  // head: brow and skull, a long snout to the right, jaws open, horns swept back
+  f.Draw("Head",30,7,P4,".#####.","#######","########","#########",".########",".##########",".#########");
+  f.Draw("Head",30,7,P3,".###...","###....","##......",".........");
+  f.Draw("Head",31,7,P2,"##");
+  // upper jaw and lower jaw, mouth between
+  f.Draw("Head",34,12,P3,"#######");f.Draw("Head",35,13,P6,"######");f.Draw("Head",34,14,P4,"######");f.Draw("Head",35,15,P5,"####");
+  f.Put("Head",37,13,Bn);f.Put("Head",39,13,Bn);f.Put("Head",40,13,Bn);f.Put("Head",36,14,Bn);f.Put("Head",38,14,Bn);
+  f.Put("Head",41,12,P4);f.Put("Head",41,11,P3);f.Put("Head",40,11,P3);f.Put("Head",42,12,P6);
+  f.Draw("Head",41,14,Rd,"##.",".##","..#");                // forked tongue
+  // eye: a glowing green slit with a bright core
+  f.Put("Head",34,9,Gr2);f.Put("Head",35,9,Gr);f.Put("Head",36,9,Gr);f.Put("Head",35,10,Gr2);f.Put("Head",36,8,P6);f.Put("Head",35,8,P6);f.Put("Head",37,8,P6);
+  // horns: bone, swept up and back from the brow
+  Seg(f,"Head",31,6,28,2,Bn);Seg(f,"Head",32,6,29,2,Bn2);f.Put("Head",27,1,Bn2);
+  Seg(f,"Head",34,6,34,2,Bn);Seg(f,"Head",35,6,35,3,Bn2);f.Put("Head",33,1,Bn2);
+  // light spilling over the face: three thin rays crossing the brow
+  foreach(var r in new[]{new[]{29,3,33,8},new[]{36,4,34,7}})Seg(f,"Head",r[0],r[1],r[2],r[3],Y1);
+  // small eyes down the neck, the Saturn mark on the chest
+  foreach(var e in new[]{new[]{28,19},new[]{27,23},new[]{26,27}}){f.Put("Marks",e[0],e[1],Gr);}
+  f.Draw("Marks",24,29,Y1,".#..","###.",".#..",".##.",".#.#");
+  // eyes along the coil
+  foreach(var e in new[]{new[]{11,32},new[]{16,34},new[]{20,35}})f.Put("Marks",e[0],e[1],Gr);
+  return f;}
+}

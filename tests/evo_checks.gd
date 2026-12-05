@@ -22,7 +22,7 @@ func _run() -> void:
 	_check(not menu.visible, "closed to begin with")
 	await _key(KEY_M)
 	_check(menu.visible and not ranch.hud.visible, "M opens it, over the ranch")
-	_check(menu.ids.slice(0, 10) == ["zygot", "tidlet", "slimie", "puff", "glow", "lizard", "redhorn", "pibble", "fluff", "egg"] and menu.ids.size() == 45 and menu.selected == 0, "opens on the baby you have")
+	_check(menu.ids.slice(0, 10) == ["zygot", "tidlet", "slimie", "puff", "glow", "lizard", "redhorn", "pibble", "fluff", "egg"] and menu.ids.size() == 57 and menu.selected == 0, "opens on the baby you have")
 	_check(menu.tree()["into"].size() == 4, "four evolutions")
 	await _shot("1_hidden")
 	await _key(KEY_M)
@@ -77,11 +77,11 @@ func _run() -> void:
 	_check(menu.selected == 3, "clicking a baby in the strip picks it")
 	await _hold(KEY_D, 3)
 	_check(menu.selected == 4, "D moves along it")
-	menu.select(44)
+	menu.select(56)
 	await _hold(KEY_D, 3)
 	_check(menu.selected == 0, "and round to the start")
 	await _hold(KEY_A, 3)
-	_check(menu.selected == 44, "A moves back")
+	_check(menu.selected == 56, "A moves back")
 	menu.select(menu.ids.find("sob"))
 	_check(menu.tree()["before"].size() == 2 and menu.tree()["into"].size() == 2, "a rookie shows both ends")
 	await _shot("3_both_ends")
@@ -93,8 +93,7 @@ func _run() -> void:
 		menu.select(menu.ids.find(look))
 		await _shot("6_" + look)
 	game.reveal_evolutions = false
-	for pair in [["sob", "mourner"], ["chubby", "snoobb"], ["gablino", "crasher"], ["skopt", "abomination"],
-			["helmer", "bird_knight"], ["croc", "fire_dog"], ["luna", "holy_snake"]]:
+	for pair in [["sob", "mourner"], ["chubby", "snoobb"], ["gablino", "crasher"]]:
 		var rookie := RaisedMonster.create_grown({"name": pair[0].capitalize(), "sprite": pair[0],
 				"species": pair[0], "stage": "rookie", "color": Color.GRAY})
 		rookie.lived = rookie.stage_since + RanchData.STAGE_DAYS["rookie"] * RanchData.DAY_SECONDS
@@ -103,6 +102,36 @@ func _run() -> void:
 		rookie.lived = rookie.stage_since + RanchData.STAGE_DAYS["challenger"] * RanchData.DAY_SECONDS
 		rookie.grow_up()
 		_check(rookie.sprite == rookie.root and rookie.stage == "baby", "and %s is then reincarnated" % pair[1])
+	var twisted := RaisedMonster.create_grown({"name": "Abomination", "sprite": "abomination",
+			"species": "abomination", "stage": "challenger", "color": Color.GRAY})
+	twisted.lived = twisted.stage_since + RanchData.STAGE_DAYS["challenger"] * RanchData.DAY_SECONDS
+	twisted.grow_up()
+	_check(twisted.sprite == "yaldabaoth" and twisted.stage == "master" and twisted.grew_from == "abomination", "Abomination grows into Yaldabaoth")
+	twisted.lived = twisted.stage_since + RanchData.STAGE_DAYS["master"] * RanchData.DAY_SECONDS
+	twisted.grow_up()
+	_check(twisted.sprite == twisted.root and twisted.stage == "baby", "which is then reincarnated")
+	for from in ["fire_dog", "mach"]:
+		var hound := RaisedMonster.create_grown({"name": from.capitalize(), "sprite": from,
+				"species": from, "stage": "challenger", "color": Color.GRAY})
+		hound.lived = hound.stage_since + RanchData.STAGE_DAYS["challenger"] * RanchData.DAY_SECONDS
+		hound.grow_up()
+		_check(hound.sprite == "twin_dog" and hound.stage == "master" and hound.grew_from == from, "%s grows into Twin Dog" % from)
+	var digger := RaisedMonster.create_grown({"name": "Drillop", "sprite": "drillop",
+			"species": "drillop", "stage": "challenger", "color": Color.GRAY})
+	digger.lived = digger.stage_since + RanchData.STAGE_DAYS["challenger"] * RanchData.DAY_SECONDS
+	digger.grow_up()
+	_check(digger.sprite == "sand_bear" and digger.stage == "master", "Drillop grows into Sand Bear")
+	var guard := RaisedMonster.create_grown({"name": "Bird Knight", "sprite": "bird_knight",
+			"species": "bird_knight", "stage": "challenger", "color": Color.GRAY})
+	guard.lived = guard.stage_since + RanchData.STAGE_DAYS["challenger"] * RanchData.DAY_SECONDS
+	guard.grow_up()
+	_check(guard.sprite == "gold_ox" and guard.stage == "master", "Bird Knight grows into Gold Ox")
+	var quick := RaisedMonster.create_grown({"name": "Mach", "sprite": "mach",
+			"species": "mach", "stage": "challenger", "color": Color.GRAY})
+	quick.stats["speed"] += 40
+	quick.lived = quick.stage_since + RanchData.STAGE_DAYS["challenger"] * RanchData.DAY_SECONDS
+	quick.grow_up()
+	_check(quick.sprite == "needle_wyrm", "Mach with pure speed grows into Needle Wyrm")
 	menu.select(0)
 	# Dragged by distances on the screen, whatever size the window is.
 	var to_window: Transform2D = root.get_final_transform()
@@ -139,10 +168,10 @@ func _run() -> void:
 	for i in 3:
 		await process_frame
 	_check(menu._traced == "zygot", "the mouse over a monster traces it")
-	_check(menu._traced_arrows().size() == 13, "pointing at a baby traces its arrows, and on from them")
+	_check(menu._traced_arrows().size() == 33, "pointing at a baby traces its arrows, and on from them")
 	await _shot("4_trace_baby")
 	menu.trace("keewee")
-	_check(menu._traced_arrows().size() == 4, "and at a shared evolution, both ways to it and one on")
+	_check(menu._traced_arrows().size() == 10, "and at a shared evolution, both ways to it and one on")
 	await _shot("4_trace_shared")
 	menu.trace("")
 	var seen_before: Dictionary = game.evolution_seen.duplicate()

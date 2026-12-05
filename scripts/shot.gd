@@ -69,6 +69,9 @@ func _physics_process(delta: float) -> void:
 			continue
 		if position.distance_to(target.position) > attack["width"] * 0.5 + arena.hit_pad(target):
 			continue
+		if target.has_passive("mirror") and not target.is_invulnerable() and randf() < MonsterData.MIRROR_CHANCE:
+			reflect(target)
+			return
 		var hp_before := target.hp
 		if arena.land_hit(attacker, attack, target):
 			_burst()
@@ -83,6 +86,23 @@ func _physics_process(delta: float) -> void:
 	if left <= 0.0 or arena.battle_over or ArenaFloor.depth(_start + direction * _flown - ArenaFloor.CENTER) <= 0.0:
 		_burst()
 		_end()
+
+
+## Sent back by `by`, at whoever shot it. It is that one's shot from here on.
+func reflect(by: Monster) -> void:
+	var back := attacker.position - position
+	direction = back.normalized() if back != Vector2.ZERO else -direction
+	attack = attack.duplicate()
+	attack["speed"] = attack["speed"] * MonsterData.MIRROR_SPEED
+	# Far enough to get there.
+	left = maxf(float(attack["range"]), back.length() + Monster.RADIUS * 2.0)
+	_start = position
+	_flown = 0.0
+	_passed.clear()
+	_passed.append(by)
+	attacker = by
+	arena.popup(by.position, "REFLECT", Color.SKY_BLUE)
+	queue_redraw()
 
 
 func _grab(target: Monster, damage: float) -> void:
@@ -147,6 +167,13 @@ func _end() -> void:
 func _draw() -> void:
 	if attack.has("vine"):
 		_draw_vine()
+	# A charged blast is a ball of fire as wide as it hits.
+	if attack.has("charge"):
+		var radius: float = attack["width"] * 0.5
+		draw_circle(Vector2.ZERO, radius, Color("d95a20"))
+		draw_circle(Vector2.ZERO, radius * 0.65, Color("f5a030"))
+		draw_circle(Vector2.ZERO, radius * 0.3, Color("fbf236"))
+		return
 	_draw_piece(attack["shot"], Vector2.ZERO)
 	# A wave is drawn across its whole width.
 	if attack.has("weave"):

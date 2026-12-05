@@ -61,7 +61,7 @@ const ZOOMS: Array[float] = [1.0, 1.25, 1.5, 2.0, 2.5, 3.0]
 const GRID_STEP := 32.0
 
 ## The monsters in the strip, by sheet (the babies, then the rookies, then the
-## challengers), and which one is on screen.
+## challengers, then the veterans), and which one is on screen.
 var ids: Array[String] = []
 ## The trees: what each monster can become (evolution_data.gd). Replaced in tests.
 var data: Dictionary = EvolutionData.all_trees()
@@ -130,10 +130,12 @@ func _ready() -> void:
 
 	var babies := _babies()
 	var rookies := _grown_from(babies)
-	ids.assign(babies + rookies + _grown_from(rookies))
+	var challengers := _grown_from(rookies)
+	var veterans := _grown_from(challengers)
+	ids.assign(babies + rookies + challengers + veterans)
 	var x := 0.0
 	for i in ids.size():
-		if i == babies.size() or i == babies.size() + rookies.size():
+		if i in [babies.size(), babies.size() + rookies.size(), ids.size() - veterans.size()]:
 			var divider := ColorRect.new()
 			divider.color = RanchArt.GOLD
 			divider.position = Vector2(x + (STAGE_GAP - PICK_GAP) / 2.0 - 2.0, 8.0)

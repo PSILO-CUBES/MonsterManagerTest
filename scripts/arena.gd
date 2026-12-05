@@ -14,6 +14,7 @@ signal return_requested(player_won: bool)
 const MONSTER_SCENE := preload("res://scenes/monster.tscn")
 const ClickSparks := preload("res://scripts/visuals/click_sparks.gd")
 const FieldBubble := preload("res://scripts/field_bubble.gd")
+const TideWave := preload("res://scripts/tide_wave.gd")
 const Shot := preload("res://scripts/shot.gd")
 const FireTrail := preload("res://scripts/fire_trail.gd")
 const Burst := preload("res://scripts/spore_burst.gd")
@@ -131,7 +132,7 @@ func _start_free_battle() -> void:
 	for i in challengers.size():
 		var challenger := challengers[i]
 		var fighter := _spawn_monster(challenger.species_id, Monster.PLAYER_TEAM, TEAM_SPAWNS[i],
-				1.0, challenger.combat_stats())
+				1.0, challenger.combat_stats(), challenger.grew_from)
 		# It goes by its own name and looks.
 		fighter.display_name = challenger.display_name()
 		fighter.name_label.text = fighter.display_name
@@ -157,6 +158,41 @@ func _process(_delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	_shake_left = maxf(0.0, _shake_left - delta)
 	_follow(1.0 - exp(-VIEW_SPEED * delta))
+	if not battle_over:
+		_shine(team, delta)
+		_shine(enemies, delta)
+		for monster in team + enemies:
+			_charge_into(monster)
+
+
+## Whoever has Radiance feeds MP to its side nearby, not to itself.
+func _shine(group: Array[Monster], delta: float) -> void:
+	for source in group:
+		if source.is_down() or not source.has_passive("radiance"):
+			continue
+		for other in group:
+			var near := other.position.distance_to(source.position) <= MonsterData.RADIANCE_RANGE
+			if near and other != source and not other.is_down():
+				other.gain_mp(MonsterData.RADIANCE_MP * delta)
+
+
+## A rampage ends on the first opponent in its way, or at the wall.
+func _charge_into(runner: Monster) -> void:
+	if not runner.is_rampaging():
+		return
+	var attack := runner.attack
+	for target in opponents_of(runner):
+		if target.is_down() or target.is_invulnerable() or runner.position.distance_to(target.position) \
+				> attack["width"] * 0.5 + hit_pad(target):
+			continue
+		if land_hit(runner, attack, target):
+			target.knock_back(runner.aim, attack["knockback"], attack["stagger"])
+			reward_hit(runner, attack, target)
+			_shake_left = SHAKE_TIME
+			runner.end_rampage()
+			return
+	if ArenaFloor.depth(runner.position + runner.aim * Monster.RADIUS - ArenaFloor.CENTER) <= Monster.RADIUS * 0.5:
+		runner.end_rampage()
 
 
 ## Moves the view towards your monster, `weight` of the way there.
@@ -298,6 +334,13 @@ func popup(at: Vector2, text: String, color: Color) -> void:
 
 func _on_struck(attacker: Monster, attack: Dictionary, direction: Vector2) -> void:
 	if battle_over:
+		return
+	# A great weight coming down: dust well past where it hits.
+	if attack.has("crater"):
+		_show_burst(attacker.landing, attack["range"] * 1.35, Color("a8a090"), 0.6)
+		_show_burst(attacker.landing, attack["range"], Color("e8e0d0"), 0.35)
+	# A rampage hits only what it runs into, as it goes (_charge_into()).
+	if attack.has("rampage"):
 		return
 	if attack.has("shot"):
 		var shot := Shot.new()
@@ -483,9 +526,28 @@ func land_hit(attacker: Monster, attack: Dictionary, target: Monster) -> bool:
 	var at := target.position
 	var spored := not target.spore.is_empty()
 	var hp_before := target.hp
+	if attacker.has_passive("kindling") and target.is_burning():
+		damage *= MonsterData.KINDLING_BONUS
+	if attacker.has_passive("takedown"):
+		damage *= 1.0 + MonsterData.TAKEDOWN_BONUS * attacker.takedowns
+	# Before the hit, so that the one that downs it counts.
+	if not target.is_down() and not target.is_invulnerable() and not attacker in target.hit_by:
+		target.hit_by.append(attacker)
+	if attacker.has_passive("grief"):
+		damage *= 1.0 + MonsterData.GRIEF_BONUS * (1.0 - attacker.hp / attacker.max_hp)
+	if _is_sheltered(target):
+		damage *= 1.0 - MonsterData.SANCTUARY_SHARE
+	var guard := _guard_of(target)
+	var covered := damage * MonsterData.BODYGUARD_SHARE if guard != null else 0.0
+	damage -= covered
+	var shatter := MonsterData.FREEZE_BREAK if target.is_frozen() else 1.0
 	if target.receive_hit(damage, attack["special"], attack.get("stagger", 0.0)):
-		popup(at, MonsterData.shown(damage), Color.YELLOW if attacker.team == Monster.PLAYER_TEAM else Color.TOMATO)
+		if guard != null:
+			popup(guard.position, MonsterData.shown(covered), Color.SKY_BLUE)
+			guard.drain(covered)
+		popup(at, MonsterData.shown(damage * shatter), Color.YELLOW if attacker.team == Monster.PLAYER_TEAM else Color.TOMATO)
 		_after_hit(attacker, attack, target, minf(damage, hp_before))
+		_call_tide(target)
 		if spored:
 			_burst_spore(target)
 		elif attack.has("spores"):
@@ -496,19 +558,72 @@ func land_hit(attacker: Monster, attack: Dictionary, target: Monster) -> bool:
 	return false
 
 
+## Whether a teammate with Sanctuary is near `target`. Several do not add up.
+func _is_sheltered(target: Monster) -> bool:
+	for other in (team if target.team == Monster.PLAYER_TEAM else enemies):
+		if other != target and not other.is_down() and other.has_passive("sanctuary") 				and other.position.distance_to(target.position) <= MonsterData.SANCTUARY_RANGE:
+			return true
+	return false
+
+
+## The teammate near `target` that takes part of its hits, null without one.
+func _guard_of(target: Monster) -> Monster:
+	if target.is_invulnerable():
+		return null
+	for other in (team if target.team == Monster.PLAYER_TEAM else enemies):
+		if other != target and not other.is_down() and other.has_passive("bodyguard") \
+				and other.position.distance_to(target.position) <= MonsterData.BODYGUARD_RANGE:
+			return other
+	return null
+
+
+## Whoever on `target`'s side has Tidecall may send it a wave.
+func _call_tide(target: Monster) -> void:
+	if target.is_down():
+		return
+	for other in (team if target.team == Monster.PLAYER_TEAM else enemies):
+		if other != target and not other.is_down() and other.has_passive("tidecall") 				and randf() < MonsterData.TIDE_CHANCE:
+			send_tide(other, target)
+
+
+func send_tide(caster: Monster, ally: Monster) -> void:
+	var wave := TideWave.new()
+	wave.arena = self
+	wave.caster = caster
+	wave.ally = ally
+	wave.position = caster.position
+	units.add_child(wave)
+
+
 ## What the passives of the two do about a hit that landed.
 func _after_hit(attacker: Monster, attack: Dictionary, target: Monster, damage: float) -> void:
 	# Melee: a physical hit that is not a projectile.
 	if target.is_thorny() and not attack.get("uses_int", false) and not attack.has("shot"):
-		var back := damage * MonsterData.THORNS_SHARE
+		var share := MonsterData.THORNS_2_SHARE if target.has_passive("thorns_2") else MonsterData.THORNS_SHARE
+		var back := damage * share
 		popup(attacker.position, MonsterData.shown(back), Color.ORCHID)
 		attacker.drain(back)
+	# After the hit, so the one that lights the fire is not itself raised.
+	if attacker.has_passive("kindling") and not attack["special"] and randf() < MonsterData.KINDLING_CHANCE:
+		target.ignite(MonsterData.damage_for(attacker.stats["int"], MonsterData.KINDLING_DOT, target.stats["wis"]),
+				MonsterData.KINDLING_BURN, MonsterData.KINDLING_TICK)
+	if attacker.has_passive("heavy_hits") and randf() < MonsterData.HEAVY_HITS_CHANCE:
+		target.stagger_for(MonsterData.HEAVY_HITS_STAGGER)
+	# A field of bubbles is an ability, though its bubbles hit like basic ones.
+	if attacker.has_passive("frostbite") and not attack["special"] and not attack.has("mines"):
+		target.chill()
+	if attack.has("fear"):
+		target.frighten(attacker.position, attack["fear"])
+	if attack.has("ignites"):
+		target.ignite(MonsterData.damage_for(attacker.stats["int"], attack["dot"], target.stats["wis"]),
+				attack["burn"], attack["tick"])
 	if attack.has("leech") and not attacker.is_down():
 		var drunk := damage * float(attack["leech"])
 		attacker.heal(drunk)
 		popup(attacker.position, "+" + MonsterData.shown(drunk), Color.LIGHT_GREEN)
-	if target.passive() == "mitosis" and not target.is_down() and randf() < MonsterData.MITOSIS_CHANCE:
-		var healed := target.max_hp * MonsterData.MITOSIS_HEAL
+	var better := target.has_passive("mitosis_2")
+	if (better or target.has_passive("mitosis")) and not target.is_down() 			and randf() < (MonsterData.MITOSIS_2_CHANCE if better else MonsterData.MITOSIS_CHANCE):
+		var healed := target.max_hp * (MonsterData.MITOSIS_2_HEAL if better else MonsterData.MITOSIS_HEAL)
 		target.heal(healed)
 		popup(target.position, "+" + MonsterData.shown(healed), Color.LIGHT_GREEN)
 
@@ -549,6 +664,11 @@ func reward_hit(attacker: Monster, attack: Dictionary, first_hit: Monster) -> vo
 
 
 func _on_went_down(monster: Monster) -> void:
+	# A takedown: whoever had a hand in it, not only the last hit.
+	for other in monster.hit_by:
+		if is_instance_valid(other) and not other.is_down() and other.has_passive("takedown"):
+			other.takedowns += 1
+			popup(other.position, "POWER UP", Color.GOLD)
 	if monster == focus_target:
 		focus_target = null
 	if _all_down(enemies):
@@ -616,11 +736,11 @@ func _build_walls() -> void:
 
 
 func _spawn_monster(id: String, team_id: int, at: Vector2, scale_factor: float,
-		stat_override := {}) -> Monster:
+		stat_override := {}, grew_from := "") -> Monster:
 	var monster: Monster = MONSTER_SCENE.instantiate()
 	monster.position = at
 	units.add_child(monster)
-	monster.setup(id, team_id, scale_factor, stat_override)
+	monster.setup(id, team_id, scale_factor, stat_override, grew_from)
 	monster.struck.connect(_on_struck)
 	monster.went_down.connect(_on_went_down)
 	monster.revived.connect(func(m: Monster) -> void: popup(m.position, "REVIVED", Color.GOLD))

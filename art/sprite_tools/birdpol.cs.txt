@@ -1,0 +1,35 @@
+using System; using System.Drawing; using System.Collections.Generic; using System.Linq;
+// Polish of the user's birdman (64x64, layered). Every layer keeps its colours and pixels; each colour gets a
+// 5-step ramp (cool shadows, warm lights) and the tone comes from a soft volume: the whole body silhouette for the
+// big form plus the layer's own shape, light from the upper left. Feathers stay bright (narrow range), the shield
+// becomes a lit dome with a rim, eyes/talons/strap untouched. No outline.
+public class BirdPol {
+ const int N=64;
+ static double[,] Blur(bool[,] m,int r,int pass){var h=new double[N,N];for(int y=0;y<N;y++)for(int x=0;x<N;x++)h[x,y]=m[x,y]?1:0;
+  for(int p=0;p<pass;p++){var o=new double[N,N];for(int y=0;y<N;y++)for(int x=0;x<N;x++){double s=0;int n=0;for(int j=-r;j<=r;j++)for(int i=-r;i<=r;i++){int X=x+i,Y=y+j;n++;if(X>=0&&Y>=0&&X<N&&Y<N)s+=h[X,Y];}o[x,y]=s/n;}h=o;}return h;}
+ static int Tone(double[,] h,int x,int y,double k){double gx=(x+1<N?h[x+1,y]:0)-(x>0?h[x-1,y]:0),gy=(y+1<N?h[x,y+1]:0)-(y>0?h[x,y-1]:0);
+  double nx=-gx*k,ny=-gy*k,l=Math.Sqrt(nx*nx+ny*ny+1);double d=(-0.45*nx-0.55*ny+0.7)/l-0.10*(x-30)/30.0;return d>0.93?4:d>0.80?3:d>0.54?2:d>0.33?1:0;}
+ static int Cl(double v){return Math.Max(0,Math.Min(255,(int)Math.Round(v)));}
+ static Color Ramp(Color c,int t){double[] f={0.66,0.82,1,1.16,1.3};double k=f[t];
+  if(t<2)return Color.FromArgb(c.A,Cl(c.R*k),Cl(c.G*k+2*(2-t)),Cl(c.B*k+9*(2-t)));
+  if(t>2)return Color.FromArgb(c.A,Cl(c.R*k+6*(t-2)),Cl(c.G*k+3*(t-2)),Cl(c.B*k));return c;}
+ static bool Bright(Color c){int mx=Math.Max(c.R,Math.Max(c.G,c.B)),mn=Math.Min(c.R,Math.Min(c.G,c.B));return mx>120&&mx-mn>60;}
+ public static Frame Run(Frame src){var f=src.Copy();
+  string[] keep={"Layer 11","Layer 8","Layer 15"};          // eyes, talons, strap
+  string[] body={"Layer 4","Layer 9","Layer 16","Layer 5","Layer 7","Layer 6","Layer 3","Layer 10"};
+  var uni=new bool[N,N];foreach(var k in body)for(int y=0;y<N;y++)for(int x=0;x<N;x++)if(src.L[k][x,y].A>0)uni[x,y]=true;
+  var big=Blur(uni,3,3);
+  foreach(var k in src.Order){if(keep.Contains(k))continue;var a=src.L[k];var m=new bool[N,N];for(int y=0;y<N;y++)for(int x=0;x<N;x++)m[x,y]=a[x,y].A>0;var own=Blur(m,2,2);
+   bool shield=k=="Layer 1"||k=="Layer 2";
+   for(int y=0;y<N;y++)for(int x=0;x<N;x++){var c=a[x,y];if(c.A==0)continue;
+    double[,] h=own;int t;
+    if(shield){t=Tone(own,x,y,shield?4.0:3.0);}
+    else{var hh=new double[3,3];t=ToneMix(big,own,x,y);}
+    if(Bright(c))t=Math.Max(1,Math.Min(3,t));
+    f.L[k][x,y]=Ramp(c,t);}}
+  // shield rim: a lit edge on the upper left, a dark one lower right
+  var s=src.L["Layer 1"];for(int y=1;y<N-1;y++)for(int x=1;x<N-1;x++){if(s[x,y].A==0)continue;bool edge=s[x-1,y].A==0||s[x+1,y].A==0||s[x,y-1].A==0||s[x,y+1].A==0;if(!edge)continue;
+   bool ul=(s[x-1,y].A==0&&x<12)||(s[x,y-1].A==0&&y<34);f.L["Layer 1"][x,y]=ul?Ramp(s[x,y],4):Ramp(s[x,y],0);}
+  return f;}
+ static int ToneMix(double[,] a,double[,] b,int x,int y){var h=new double[N,N];for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){int X=x+i,Y=y+j;if(X<0||Y<0||X>=N||Y>=N)continue;h[X,Y]=a[X,Y]*0.55+b[X,Y]*0.45;}return Tone(h,x,y,3.0);}
+}

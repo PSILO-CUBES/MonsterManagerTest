@@ -1,0 +1,74 @@
+using System; using System.Drawing; using System.Collections.Generic; using System.Linq;
+// Sleeping Garden full sheet: walk 1-4 as the user fixed them (far leg over the body shade), then happy, sleep,
+// attack, cast (eyes open, tree blooms), faint. Parts move as layers; legs shear from the hip.
+public class GFull {
+ const int N=64;
+ static Color C(string h){return ColorTranslator.FromHtml("#"+h);}
+ static Color[,] ShearDown(Color[,] a,int y0,int y1,int D,int lift){var o=new Color[N,N];
+  for(int y=0;y<N;y++)for(int x=0;x<N;x++){if(a[x,y].A==0)continue;double s=y<=y0?0:y>=y1?1:(y-y0)/(double)(y1-y0);
+   int dx=(int)Math.Round(D*s),dy=(s>0.65?-lift:0);int X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<N&&Y<N)o[X,Y]=a[x,y];}return o;}
+ static Color[,] ShearUp(Color[,] a,int y0,int y1,int D,int Dy){var o=new Color[N,N];
+  for(int y=0;y<N;y++)for(int x=0;x<N;x++){if(a[x,y].A==0)continue;double s=y>=y1?0:y<=y0?1:(y1-y)/(double)(y1-y0);int X=x+(int)Math.Round(D*s),Y=y+(int)Math.Round(Dy*s);if(X>=0&&X<N&&Y>=0&&Y<N)o[X,Y]=a[x,y];}return o;}
+ static bool Pink(Color c){int v=c.ToArgb()&0xFFFFFF;return v==0xB89DB2||v==0xA2869C||v==0xD5BFCF||v==0xEBDDE6||v==0xF8F0F5;}
+ static string[] Upper={"Tail","Body","Tree","Moss","Blossom","Face"};
+ public static Frame Base(Frame f0,Bitmap user){
+  // underlay under the near legs (not the far leg)
+  var under=(Color[,])f0.L["Body"].Clone();
+  foreach(var L in new[]{"Back Leg","Front Leg","Far Leg"}){var a=f0.L[L];
+   for(int pass=0;pass<4;pass++){var add=new List<Tuple<int,int,Color>>();
+    for(int y=0;y<N;y++)for(int x=0;x<N;x++){if(a[x,y].A==0||under[x,y].A>0)continue;
+     foreach(var d in new[]{new Point(-1,0),new Point(1,0),new Point(0,-1)}){int X=x+d.X,Y=y+d.Y;if(X<0||Y<0||X>=N||Y>=N)continue;if(under[X,Y].A>0){add.Add(Tuple.Create(x,y,under[X,Y]));break;}}}
+    foreach(var t in add)under[t.Item1,t.Item2]=t.Item3;}}
+  f0.L["Body"]=under;
+  // far leg drawn over the body, as the user fixed it
+  f0.Order.Remove("Far Leg");f0.Order.Insert(f0.Order.IndexOf("Body")+1,"Far Leg");
+  var fl=f0.L["Far Leg"];
+  for(int y=40;y<N;y++)for(int x=46;x<N;x++){var c=user.GetPixel(x*2,y*2);if(c.A>0&&Pink(c)){fl[x,y]=Color.FromArgb(255,c.R,c.G,c.B);}}
+  return f0;}
+ static void Petal(Frame f,int x,int y){f.Put("Petals",x,y,C("FAD3FF"));f.Put("Petals",x+1,y,C("EBB9F1"));}
+ static void Eye(Frame f,string mode){var a=f.L["Face"];for(int y=38;y<46;y++)for(int x=40;x<49;x++)a[x,y]=Color.Empty;var k=C("414141");
+  if(mode=="line")for(int x=42;x<=46;x++){a[x,42]=k;a[x,43]=k;}
+  if(mode=="happy"){foreach(var p in new[]{new Point(42,43),new Point(43,42),new Point(44,42),new Point(45,42),new Point(46,43)})a[p.X,p.Y]=k;}
+  if(mode=="open"){for(int y=40;y<=43;y++)for(int x=43;x<=46;x++)a[x,y]=k;a[43,40]=Color.Empty;a[46,43]=Color.Empty;a[44,41]=Color.White;a[45,41]=Color.White;a[44,40]=k;}
+  if(mode=="x"){foreach(var p in new[]{new Point(42,40),new Point(43,41),new Point(44,42),new Point(45,43),new Point(46,44),new Point(46,40),new Point(45,41),new Point(43,43),new Point(42,44)})a[p.X,p.Y]=k;}}
+ static void Bloom(Frame f){var b=f.L["Blossom"];var o=(Color[,])b.Clone();
+  for(int y=1;y<N-1;y++)for(int x=1;x<N-1;x++){if(b[x,y].A>0)continue;int n=(b[x-1,y].A>0?1:0)+(b[x+1,y].A>0?1:0)+(b[x,y-1].A>0?1:0)+(b[x,y+1].A>0?1:0);
+   }
+  var up=new Dictionary<int,string>{{0xB47AC4,"D39ADC"},{0xD39ADC,"EBB9F1"},{0xEBB9F1,"FAD3FF"},{0xFAD3FF,"FFF0FF"},{0xFFF0FF,"FFFFFF"}};
+  for(int y=0;y<N;y++)for(int x=0;x<N;x++){if(b[x,y].A==0)continue;int v=b[x,y].ToArgb()&0xFFFFFF;if(up.ContainsKey(v))o[x,y]=C(up[v]);}
+  f.L["Blossom"]=o;}
+ public static List<Frame> Build(Frame b){
+  var fr=new List<Frame>();
+  int[][] P={new[]{0,0,0,0,0,0,0,0},new[]{2,-1,-1,-1,1,0,0,-1},new[]{0,0,0,0,0,0,0,0},new[]{-1,2,1,1,0,1,1,-1}};
+  for(int i=0;i<4;i++){var f=b.Copy();var p=P[i];
+   f.L["Front Leg"]=ShearDown(b.L["Front Leg"],40,62,p[0],p[4]);f.L["Back Leg"]=ShearDown(b.L["Back Leg"],31,51,p[1],p[5]);
+   f.L["Far Leg"]=ShearDown(b.L["Far Leg"],45,52,p[2],p[6]);f.L["Tail"]=ShearUp(b.L["Tail"],19,29,p[3],0);
+   if(p[7]!=0)foreach(var L in Upper)f.Shift(L,0,p[7]);fr.Add(f);}
+  // 4 happy: hop up 2, tail tip up and forward, happy eyes, petals puff out
+  {var f=b.Copy();Eye(f,"happy");f.L["Tail"]=ShearUp(b.L["Tail"],19,29,1,0);
+   foreach(var L in Upper.Concat(new[]{"Far Leg","Back Leg","Front Leg"}))f.Shift(L,0,-2);
+   foreach(var p in new[]{new Point(8,8),new Point(20,4),new Point(44,6),new Point(50,12),new Point(2,20)})Petal(f,p.X,p.Y);fr.Add(f);}
+  // 5 sleep: body settles 2 rows onto the legs, tail tip droops, eyes stay a closed line
+  {var f=b.Copy();f.L["Tail"]=ShearUp(b.L["Tail"],19,29,1,2);f.Squash(Upper.Concat(new[]{"Far Leg"}),48,2);
+   f.L["Front Leg"]=ShearDown(b.L["Front Leg"],40,62,1,0);f.L["Back Leg"]=ShearDown(b.L["Back Leg"],31,51,-1,0);fr.Add(f);}
+  // 6 attack: lunge forward 3, front leg reaching, back leg pushing, tail swept back, petals thrown ahead
+  {var f=b.Copy();foreach(var L in Upper.Concat(new[]{"Far Leg"}))f.Shift(L,3,1);
+   f.L["Front Leg"]=ShearDown(b.L["Front Leg"],40,62,5,1);f.Shift("Front Leg",3,1);f.L["Back Leg"]=ShearDown(b.L["Back Leg"],31,51,-3,0);f.Shift("Back Leg",1,0);
+   f.L["Tail"]=ShearUp(f.L["Tail"],19,30,-2,1);
+   foreach(var p in new[]{new Point(59,30),new Point(61,36),new Point(58,40)})Petal(f,p.X,p.Y);fr.Add(f);}
+  // 7 cast: eyes open, tree blooms (canopy grows), petals rise, body up 1
+  {var f=b.Copy();Eye(f,"open");Bloom(f);foreach(var L in Upper)f.Shift(L,0,-1);
+   foreach(var p in new[]{new Point(6,10),new Point(14,4),new Point(30,1),new Point(42,3),new Point(50,8),new Point(56,14),new Point(1,16)})Petal(f,p.X,p.Y);fr.Add(f);}
+  // 8 faint: body collapses 4 rows, legs splay, tail limp, x eye, petals falling
+  {var f=b.Copy();Eye(f,"x");f.L["Tail"]=ShearUp(b.L["Tail"],19,29,3,4);f.Squash(Upper.Concat(new[]{"Far Leg"}),50,4);
+   f.L["Front Leg"]=ShearDown(b.L["Front Leg"],40,62,4,0);f.Squash(new[]{"Front Leg"},64,0);
+   f.L["Back Leg"]=ShearDown(b.L["Back Leg"],31,51,-4,0);f.Shift("Back Leg",0,2);f.L["Far Leg"]=ShearDown(f.L["Far Leg"],49,56,3,0);
+   foreach(var p in new[]{new Point(12,54),new Point(24,58),new Point(52,58)})Petal(f,p.X,p.Y);fr.Add(f);}
+  return fr;}
+ public static string Holes(Frame f,Frame idle){var a=f.Flat();var b=idle.Flat();var s="";for(int y=1;y<N-1;y++)for(int x=1;x<N-1;x++){if(a[x,y].A>0)continue;int n=(a[x-1,y].A>0?1:0)+(a[x+1,y].A>0?1:0)+(a[x,y-1].A>0?1:0)+(a[x,y+1].A>0?1:0);if(n>=3)s+=x+","+y+" ";}return s;}
+ public static string Diff(Frame f,Bitmap u,int i){var a=f.Flat();int d=0;string w="";for(int y=0;y<N;y++)for(int x=0;x<N;x++){var c=u.GetPixel((i%3)*128+x*2,(i/3)*128+y*2);if(a[x,y].ToArgb()!=c.ToArgb()&&!(a[x,y].A==0&&c.A==0)){d++;w+=x+","+y+" ";}}return d+" "+w;}
+}
+public static class GFix{ public static void Apply(List<Frame> fr,Bitmap u){var f0=fr[0];if(!f0.Order.Contains("Fix")){f0.Order.Add("Fix");}
+ foreach(var f in fr)if(!f.L.ContainsKey("Fix"))f.L["Fix"]=new Color[64,64];
+ for(int i=0;i<4;i++){var a=fr[i].Flat();for(int y=0;y<64;y++)for(int x=0;x<64;x++){var c=u.GetPixel((i%3)*128+x*2,(i/3)*128+y*2);if(a[x,y].ToArgb()==c.ToArgb()||(a[x,y].A==0&&c.A==0))continue;
+  if(c.A==0){foreach(var k in fr[i].Order)fr[i].L[k][x,y]=Color.Empty;}else fr[i].L["Fix"][x,y]=c;}}}}

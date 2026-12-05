@@ -1,0 +1,31 @@
+using System; using System.Drawing; using System.Drawing.Imaging;
+// The user's winged serpent with the head turned three-quarters toward the player: shorter snout, taller face,
+// both eyes and both nostrils showing. Body, wings and fin untouched.
+public class Head {
+ static Color C(string h){return ColorTranslator.FromHtml("#"+h);}
+ public static void Run(string src,string outp){
+  var b=new Bitmap(src);var o=new Bitmap(b);
+  string E="329FE2",F="6CC4F2",G="1D5A96",H="0B1430",I="FFF36A",A="BFE4F4";
+  // clear the old profile head (body colours only, rows 10-22, x>=40)
+  foreach(var y in new[]{10,11,12,13,14,15,16,17,18,19,20,21,22})for(int x=40;x<64;x++){var c=b.GetPixel(x,y);if(c.A==0)continue;int v=c.ToArgb()&0xFFFFFF;
+   if(v==0x329FE2||v==0x6CC4F2||v==0x1D5A96||v==0x0B1430||v==0xFFF36A)o.SetPixel(x,y,Color.Transparent);}
+  int[][] R={new[]{11,47,50},new[]{12,45,53},new[]{13,43,55},new[]{14,42,57},new[]{15,41,58},new[]{16,40,59},new[]{17,40,60},new[]{18,40,60},new[]{19,40,59},new[]{20,40,58},new[]{21,40,56},new[]{22,40,48}};
+  var m=new bool[64,64];foreach(var r in R)for(int x=r[1];x<=r[2];x++)m[x,r[0]]=true;
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){if(!m[x,y])continue;
+   bool top=!m[x,y-1],bot=!m[x,y+1]&&y<22,right=!m[x+1,y];string c=y<=15?F:E;
+   if(top)c=(x>=45&&x<=51)?A:F;else if(right&&y>=15)c=G;else if(bot)c=G;
+   if(y==18&&x>=42&&x<=46)c=F;
+   o.SetPixel(x,y,C(c));}
+  // neck join: keep the neck's own dark edge under the chin
+  // mouth along the side, curving up at the corner
+  for(int x=50;x<=58;x++)o.SetPixel(x,19,C(G));o.SetPixel(49,18,C(G));o.SetPixel(59,18,C(G));
+  // near eye: heavy brow, yellow iris
+  foreach(var x in new[]{48,49,50,51})o.SetPixel(x,15,C(H));
+  o.SetPixel(49,16,C(H));o.SetPixel(50,16,C(I));o.SetPixel(51,16,C(I));o.SetPixel(52,16,C(H));
+  foreach(var x in new[]{50,51,52})o.SetPixel(x,17,C(H));
+  // far eye, smaller, past the bridge of the snout
+  o.SetPixel(55,15,C(H));o.SetPixel(56,15,C(H));o.SetPixel(56,16,C(I));o.SetPixel(57,16,C(H));
+  // nostrils facing the player
+  o.SetPixel(58,17,C(H));o.SetPixel(60,17,C(H));
+  o.Save(outp,ImageFormat.Png);}
+}

@@ -1,0 +1,45 @@
+using System; using System.Drawing; using System.Drawing.Imaging; using System.Collections.Generic;
+// Sand bear pixelized at 64: silhouette by coverage, body tone from the block's own brightness (keeps the dune ripples)
+// on a 5-tone sand ramp, small dark details (claws, nose, mouth, eye) kept when they fill a quarter of a cell.
+public class BearPx {
+ public static int N=64; public static Color[,] O;
+ public static string Run(string src,string outp,string big){var b=new Bitmap(src);int W=b.Width,H=b.Height;
+  var bd=b.LockBits(new Rectangle(0,0,W,H),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);var px=new int[W*H];System.Runtime.InteropServices.Marshal.Copy(bd.Scan0,px,0,px.Length);b.UnlockBits(bd);
+  Func<int,bool> fg=v=>{int a=(v>>24)&255,r=(v>>16)&255,g=(v>>8)&255,bb=v&255;return a>128&&!(r>235&&g>235&&bb>235);};
+  int x0=W,y0=H,x1=0,y1=0;for(int y=0;y<H;y++)for(int x=0;x<W;x++)if(fg(px[y*W+x])){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+  double S=Math.Max(x1-x0+1,y1-y0+1)/62.0; double ox=(x0+x1)/2.0-32*S, oy=y1+1-63*S;
+  var ramp=new[]{ColorTranslator.FromHtml("#6e4a2e"),ColorTranslator.FromHtml("#85593a"),ColorTranslator.FromHtml("#9a6a48"),ColorTranslator.FromHtml("#ad7d58"),ColorTranslator.FromHtml("#c09470")};
+  O=new Color[N,N];var lum=new double[N,N];var on=new bool[N,N];double lo=1e9,hi=-1e9;var det=new Color[N,N];
+  for(int cy=0;cy<N;cy++)for(int cx=0;cx<N;cx++){int n=0,tot=0,dk=0,rd=0,wt=0;double L=0;
+   for(int y=(int)(oy+cy*S);y<(int)(oy+(cy+1)*S);y++)for(int x=(int)(ox+cx*S);x<(int)(ox+(cx+1)*S);x++){tot++;if(x<0||y<0||x>=W||y>=H)continue;int v=px[y*W+x];if(!fg(v))continue;n++;
+    int r=(v>>16)&255,g=(v>>8)&255,bb=v&255;
+    if(r<50&&g<50&&bb<50)dk++;else if(r>90&&g<40&&bb<40)rd++;else if(r>200&&g>200&&bb>200)wt++;else{L+=r*0.3+g*0.59+bb*0.11;}}
+   int body=n-dk-rd-wt; if(n<0.5*tot)continue; on[cx,cy]=true;
+   if(dk>=0.3*tot)det[cx,cy]=Color.FromArgb(255,20,14,12);else if(rd>=0.25*tot)det[cx,cy]=Color.FromArgb(255,110,14,10);
+   lum[cx,cy]=body>0?L/body:-1;if(body>0){lo=Math.Min(lo,lum[cx,cy]);hi=Math.Max(hi,lum[cx,cy]);}}
+  // soften the sand texture: each tone is a 3x3 average, so ripples stay but single-cell noise goes
+  var sm=new double[N,N];for(int cy=0;cy<N;cy++)for(int cx=0;cx<N;cx++){double s=0;double w=0;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){int x=cx+i,y=cy+j;if(x<0||y<0||x>=N||y>=N||!on[x,y]||lum[x,y]<0)continue;double k=(i==0&&j==0)?2:1;s+=lum[x,y]*k;w+=k;}sm[cx,cy]=w>0?s/w:-1;}
+  lum=sm;
+  for(int cy=0;cy<N;cy++)for(int cx=0;cx<N;cx++){if(!on[cx,cy])continue;if(det[cx,cy].A>0){O[cx,cy]=det[cx,cy];continue;}
+   double t=lum[cx,cy]<0?0.5:(lum[cx,cy]-lo)/(hi-lo+1e-9);int k=Math.Min(4,Math.Max(0,(int)Math.Round(t*4)));O[cx,cy]=ramp[k];}
+  Png(O,outp,1,false);Png(O,big,8,true);return string.Format("S={0:F2} box {1},{2}-{3},{4}",S,x0,y0,x1,y1);}
+ public static void Png(Color[,] a,string file,int k,bool bg){int n=a.GetLength(0);var b=new Bitmap(n*k,n*k,PixelFormat.Format32bppArgb);
+  for(int y=0;y<n*k;y++)for(int x=0;x<n*k;x++){var c=a[x/k,y/k];b.SetPixel(x,y,c.A>0?c:(bg?Color.FromArgb(255,120,200,120):Color.FromArgb(0,0,0,0)));}b.Save(file,ImageFormat.Png);}
+}
+public class BearFace {
+ static Color C(string h){return ColorTranslator.FromHtml("#"+h);}
+ static void P(string h,params int[] p){for(int i=0;i<p.Length;i+=2)BearPx.O[p[i],p[i+1]]=C(h);}
+ public static void Run(string outp,string big){var O=BearPx.O;
+  // the source's thick black lips go back to fur; the mouth is redrawn small: thin dark rim, dark throat, fangs, nose, eye
+  for(int y=0;y<10;y++)for(int x=28;x<40;x++)if(O[x,y].A>0&&O[x,y].R<40)O[x,y]=C("ad7d58");
+  P("1e1410",30,1,31,1,30,2,31,2);           // nose
+  P("c09470",32,1,32,2);                     // muzzle top lit
+  P("9a1a12",35,2); P("2a0806",36,2);        // eye
+  P("4a2c1c",31,3,31,4,31,5,31,6,34,4,35,5,35,6,32,7,33,7,34,7); // thin lip rim
+  P("ece2cc",32,3,33,4,32,6,34,6);           // fangs
+  P("3a0806",32,4,32,5,33,5,33,6);           // throat
+  P("6a1a14",34,5);                          // tongue
+  // claws, one dark curved pixel at each toe tip
+  P("1e1410",6,4,7,2,8,1,10,1,48,12,50,12,51,13,52,15);
+  BearPx.Png(O,outp,1,false);BearPx.Png(O,big,8,true);}
+}

@@ -1,6 +1,6 @@
 extends CanvasLayer
-## A testing tool, opened with F1 on the ranch: one button per monster, each
-## click putting one more of it on the ranch, already hatched. Below them, the skins
+## A testing tool, opened with F1 on the ranch: one button per monster, in a tab
+## for each stage, each click putting one more of it on the ranch, already hatched. Below them, the skins
 ## of the island and of the battle arena to try on, and a button that takes away your
 ## gems, achievements and bought skins.
 
@@ -87,7 +87,7 @@ const SPAWNS: Array[Dictionary] = [
 			"species": "fire_dog", "stage": "challenger"},
 	{"name": "Seraph", "sprite": "seraph", "color": Color("fbd96b"),
 			"species": "seraph", "stage": "challenger"},
-	{"name": "Prophecy", "sprite": "prophecy", "color": Color("26224a"),
+	{"name": "Calamdy", "sprite": "prophecy", "color": Color("26224a"),
 			"species": "prophecy", "stage": "challenger"},
 	{"name": "Drillop", "sprite": "drillop", "color": Color("e8e8ee"),
 			"species": "drillop", "stage": "challenger"},
@@ -103,9 +103,35 @@ const SPAWNS: Array[Dictionary] = [
 			"species": "mach", "stage": "challenger"},
 	{"name": "Brainoscope", "sprite": "brainoscope", "color": Color("b8c4c0"),
 			"species": "brainoscope", "stage": "challenger"},
+	{"name": "Ferret", "sprite": "ferret", "color": Color("848ba8"),
+			"species": "ferret", "stage": "master"},
+	{"name": "Yaldabaoth", "sprite": "yaldabaoth", "color": Color("8a1155"),
+			"species": "yaldabaoth", "stage": "master"},
+	{"name": "Twin Dog", "sprite": "twin_dog", "color": Color("2a2ac0"),
+			"species": "twin_dog", "stage": "master"},
+	{"name": "Sand Bear", "sprite": "sand_bear", "color": Color("9a6a48"),
+			"species": "sand_bear", "stage": "master"},
+	{"name": "Gold Ox", "sprite": "gold_ox", "color": Color("c8952a"),
+			"species": "gold_ox", "stage": "master"},
+	{"name": "Snow Fox", "sprite": "snow_fox", "color": Color("dd00bb"),
+			"species": "snow_fox", "stage": "master"},
+	{"name": "Birdman", "sprite": "birdman", "color": Color("5a4a28"),
+			"species": "birdman", "stage": "master"},
+	{"name": "Veil Spirit", "sprite": "veil_spirit", "color": Color("4a9a94"),
+			"species": "veil_spirit", "stage": "master"},
+	{"name": "Orrery", "sprite": "orrery", "color": Color("5a43b0"),
+			"species": "orrery", "stage": "master"},
+	{"name": "Bell Warden", "sprite": "bell_warden", "color": Color("b78438"),
+			"species": "bell_warden", "stage": "master"},
+	{"name": "Sleeping Guardian", "sprite": "sleeping_guardian", "color": Color("d68ae0"),
+			"species": "sleeping_guardian", "stage": "master"},
+	{"name": "Needle Wyrm", "sprite": "needle_wyrm", "color": Color("329fe2"),
+			"species": "needle_wyrm", "stage": "master"},
 ]
 
-var buttons := GridContainer.new()
+## The stages that get a tab, and what each tab says.
+const TABS := {"baby": "Babies", "rookie": "Rookies", "challenger": "Challengers",
+		"master": "Veterans"}
 
 
 func _ready() -> void:
@@ -129,17 +155,28 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", Color("fff1d6"))
 	rows.add_child(title)
-	buttons.columns = 6
-	buttons.add_theme_constant_override("h_separation", 8)
-	buttons.add_theme_constant_override("v_separation", 8)
-	rows.add_child(buttons)
-	for entry in SPAWNS:
-		var button := Button.new()
-		button.text = entry["name"]
-		button.custom_minimum_size = Vector2(100.0, 48.0)
-		button.focus_mode = Control.FOCUS_NONE
-		button.pressed.connect(func() -> void: spawn_chosen.emit(entry))
-		buttons.add_child(button)
+	var tabs := TabContainer.new()
+	tabs.tab_alignment = TabBar.ALIGNMENT_CENTER
+	tabs.tab_focus_mode = Control.FOCUS_NONE
+	# As tall as the fullest tab, so the buttons below stay put.
+	tabs.use_hidden_tabs_for_min_size = true
+	rows.add_child(tabs)
+	for stage: String in TABS:
+		var grid := GridContainer.new()
+		grid.name = TABS[stage]
+		grid.columns = 6
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 8)
+		tabs.add_child(grid)
+		for entry in SPAWNS:
+			if entry["stage"] != stage:
+				continue
+			var button := Button.new()
+			button.text = entry["name"]
+			button.custom_minimum_size = Vector2(130.0, 48.0)
+			button.focus_mode = Control.FOCUS_NONE
+			button.pressed.connect(func() -> void: spawn_chosen.emit(entry))
+			grid.add_child(button)
 
 	var skins := HBoxContainer.new()
 	skins.alignment = BoxContainer.ALIGNMENT_CENTER

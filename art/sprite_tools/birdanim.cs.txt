@@ -1,0 +1,44 @@
+using System; using System.Drawing; using System.Collections.Generic; using System.Linq;
+// 9-frame sheet for the polished birdman (64x64, cell 128). The user's layers are kept and grouped: head (head,
+// eyes, beak, crest), shield arm (arm, shield, boss), near arm, two legs each with its own talons, body.
+public class BirdAnim {
+ static string[] HeadG={"Layer 9","Layer 11","Layer 10","Layer 14","Layer 13","Layer 12"};
+ static string[] ShieldG={"Layer 3","Layer 1","Layer 2"};
+ static string[] LegA={"Layer 6","Talons A"}; static string[] LegB={"Layer 7","Talons B"};
+ static string[] Torso={"Layer 17","Layer 4","Layer 15","Layer 16"};
+ static string[] Upper(){return HeadG.Concat(ShieldG).Concat(Torso).Concat(new[]{"Layer 5"}).ToArray();}
+ public static Frame Idle(Frame src){var order=new List<string>();foreach(var k in src.Order){if(k=="Layer 8"){order.Add("Talons A");order.Add("Talons B");}else order.Add(k);}order.Add("Fx");
+  var f=new Frame(64,order);foreach(var k in src.Order)if(k!="Layer 8")f.L[k]=(Color[,])src.L[k].Clone();
+  var t=src.L["Layer 8"];for(int y=0;y<64;y++)for(int x=0;x<64;x++)if(t[x,y].A>0)f.L[x<29?"Talons A":"Talons B"][x,y]=t[x,y];return f;}
+ static Color C(string h){return ColorTranslator.FromHtml("#"+h);}
+ static void Sh(Frame f,IEnumerable<string> g,int dx,int dy){foreach(var l in g)f.Shift(l,dx,dy);}
+ static void Eyes(Frame f,bool happy){var e=f.L["Layer 11"];for(int y=0;y<64;y++)for(int x=0;x<64;x++)if(e[x,y].A>0&&e[x,y].R>150)e[x,y]=Color.Empty;
+  var d=C("24221E");if(happy){f.Put("Layer 11",20,9,d);f.Put("Layer 11",26,9,d);f.Put("Layer 11",27,9,d);}else{f.Put("Layer 11",20,10,d);f.Put("Layer 11",26,10,d);f.Put("Layer 11",27,10,d);}}
+ static Color First(Frame f,string l){var a=f.L[l];for(int y=0;y<64;y++)for(int x=0;x<64;x++)if(a[x,y].A>0)return a[x,y];return Color.White;}
+ static void Feather(Frame f,int x,int y,Color c){f.Put("Fx",x,y,c);f.Put("Fx",x+1,y-1,c);f.Put("Fx",x+1,y,Color.FromArgb(255,Math.Min(255,c.R+50),Math.Min(255,c.G+50),Math.Min(255,c.B+50)));}
+ public static List<Frame> Build(Frame idle){var fr=new List<Frame>();Frame f;var U=Upper();
+  var cT=First(idle,"Layer 12");var cG=First(idle,"Layer 13");var cO=First(idle,"Layer 14");
+  fr.Add(idle.Copy());
+  f=idle.Copy();Sh(f,LegA,0,-1);f.Shift("Layer 5",1,0);Sh(f,ShieldG,-1,0);fr.Add(f);
+  f=idle.Copy();f.Squash(U,46,1);fr.Add(f);
+  f=idle.Copy();Sh(f,LegB,0,-1);f.Shift("Layer 5",-1,0);Sh(f,ShieldG,1,0);fr.Add(f);
+  // happy: dips, throws the near arm and shield up, smiling eyes, crest flicks
+  f=idle.Copy();Eyes(f,true);f.Squash(U,46,1);f.Shift("Layer 5",0,-3);Sh(f,ShieldG,0,-2);Sh(f,new[]{"Layer 12","Layer 13","Layer 14"},0,-1);fr.Add(f);
+  // sleep: slumps, head low, eyes shut, shield lowered, z's
+  f=idle.Copy();Eyes(f,false);f.Squash(U,46,3);Sh(f,HeadG,0,2);Sh(f,ShieldG,0,2);
+  int[] z={38,4,39,4,40,4,39,5,38,6,39,6,40,6, 42,1,43,1,43,2,42,3,43,3};for(int i=0;i<z.Length;i+=2)f.Put("Fx",z[i],z[i+1],C("E8E8E0"));fr.Add(f);
+  // attack: lunging beak peck behind the raised shield, speed lines off the beak
+  f=idle.Copy();Sh(f,Torso,-1,1);f.Shift("Layer 5",-2,1);Sh(f,HeadG,-3,2);Sh(f,ShieldG,-1,-1);
+  foreach(var p in new[]{new[]{10,14},new[]{11,14},new[]{12,14},new[]{9,16},new[]{10,16},new[]{11,16},new[]{11,18},new[]{12,18}})f.Put("Fx",p[0],p[1],C("F4F0E4"));fr.Add(f);
+  // cast: shield and arm raised, crest bright, feathers swirl around it
+  f=idle.Copy();Sh(f,ShieldG,0,-5);f.Shift("Layer 5",0,-3);
+  Feather(f,46,10,cT);Feather(f,50,22,cG);Feather(f,48,34,cO);Feather(f,4,18,cG);Feather(f,8,10,cO);Feather(f,14,52,cT);Feather(f,50,48,cT);Feather(f,40,2,cG);fr.Add(f);
+  // faint: collapses, head down, eyes shut, shield dropped to the ground
+  f=idle.Copy();Eyes(f,false);f.Squash(U.Where(l=>!ShieldG.Contains(l)).Concat(new[]{"Layer 6","Layer 7"}),55,7);Sh(f,HeadG,-1,2);Sh(f,ShieldG,0,15);fr.Add(f);
+  foreach(var g in fr)for(int k=0;k<8;k++)Fill(g,idle);
+  return fr;}
+ public static void Fill(Frame f,Frame idle){var a=f.Flat();var ia=idle.Flat();var fx=f.L["Fx"];for(int y=1;y<63;y++)for(int x=1;x<63;x++){if(a[x,y].A>0)continue;bool nf=false;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)if(fx[x+i,y+j].A>0)nf=true;if(nf)continue;
+  var nb=new[]{a[x-1,y],a[x+1,y],a[x,y-1],a[x,y+1]};int s=nb.Count(c=>c.A>0);int si=(ia[x-1,y].A>0?1:0)+(ia[x+1,y].A>0?1:0)+(ia[x,y-1].A>0?1:0)+(ia[x,y+1].A>0?1:0);if(s<3||(ia[x,y].A==0&&si>=3))continue;
+  Color best=Color.Empty;int bl=9999;foreach(var c in nb){if(c.A==0)continue;int l=c.R+c.G+c.B;if(l<bl){bl=l;best=c;}}if(best!=Color.Empty)f.L["Layer 4"][x,y]=best;}}
+ public static string Where(Frame f,Frame idle){var a=f.Flat();var ia=idle.Flat();var s="";for(int y=1;y<63;y++)for(int x=1;x<63;x++){if(a[x,y].A>0)continue;int n=(a[x-1,y].A>0?1:0)+(a[x+1,y].A>0?1:0)+(a[x,y-1].A>0?1:0)+(a[x,y+1].A>0?1:0);int si=(ia[x-1,y].A>0?1:0)+(ia[x+1,y].A>0?1:0)+(ia[x,y-1].A>0?1:0)+(ia[x,y+1].A>0?1:0);if(n>=3&&!(ia[x,y].A==0&&si>=3))s+=x+","+y+" ";}return s;}
+}

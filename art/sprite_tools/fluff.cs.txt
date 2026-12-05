@@ -1,0 +1,102 @@
+using System; using System.Drawing; using System.Collections.Generic; using System.Linq;
+// Sleeping Garden: the user's 64x64 sketch polished. Outline kept; fur shaded as one volume (body, head bump, limbs),
+// far limbs a tone back, tree/moss/blossom with their own ramps, sloth eye patch, closed eye, nose, long claws.
+public class Fluff {
+ public const int N=64;
+ public static string[] Order={"Tail","Far Leg","Body","Tree","Moss","Blossom","Back Leg","Front Leg","Claws","Face","Petals"};
+ static Color C(string h){return ColorTranslator.FromHtml("#"+h);}
+ static double[,] Blur(bool[,] m,int r,int pass){var h=new double[N,N];for(int y=0;y<N;y++)for(int x=0;x<N;x++)h[x,y]=m[x,y]?1:0;
+  for(int p=0;p<pass;p++){var o=new double[N,N];for(int y=0;y<N;y++)for(int x=0;x<N;x++){double s=0;int n=0;for(int j=-r;j<=r;j++)for(int i=-r;i<=r;i++){int X=x+i,Y=y+j;n++;if(X>=0&&Y>=0&&X<N&&Y<N)s+=h[X,Y];}o[x,y]=s/n;}h=o;}return h;}
+ static double Light(double[,] h,int x,int y,double k){double gx=(x+1<N?h[x+1,y]:0)-(x>0?h[x-1,y]:0),gy=(y+1<N?h[x,y+1]:0)-(y>0?h[x,y-1]:0);
+  double nx=-gx*k,ny=-gy*k,l=Math.Sqrt(nx*nx+ny*ny+1);return (-0.45*nx-0.55*ny+0.7)/l;}
+ static int T(double d){return d>0.92?4:d>0.78?3:d>0.56?2:d>0.36?1:0;}
+ // fur: dark -> light (the sketch's white and grey, a touch warm)
+ static string[] Fur={"ABABAF","C9C9CC","E2E2E4","F3F3F4","FFFFFF"};
+ static string[] FurP={"B89DB2","D5BFCF","EBDDE6","F8F0F5","FFFFFF"};
+ static string[] Bark={"3B3524","544C34","716749","8A7F5E","A69A72"};
+ static string[] Moss={"2D3F28","3F5638","557149","6D8A56","89A66A"};
+ static string[] Pink={"B47AC4","D39ADC","EBB9F1","FAD3FF","FFF0FF"};
+ static char[,] Map; public static bool Extras=false;
+ static bool[,] Mask(Func<int,int,bool> f){var m=new bool[N,N];for(int y=0;y<N;y++)for(int x=0;x<N;x++)m[x,y]=f(x,y);return m;}
+ public static Frame Run(string sketch){
+  var b=new Bitmap(sketch);Map=new char[N,N];
+  for(int y=0;y<N;y++)for(int x=0;x<N;x++){var c=b.GetPixel(x,y);int v=c.ToArgb()&0xFFFFFF;Map[x,y]=c.A==0?'.':v==0xE7E7E7?'g':v==0xFFFFFF?'W':v==0xFAD3FF?'p':v==0x716749?'b':v==0x557149?'m':v==0x414141?'#':'?';}
+  // grey parts by flood fill, named by a seed point
+  var lab=new int[N,N];int nl=0;var seedName=new Dictionary<int,string>();
+  for(int y=0;y<N;y++)for(int x=0;x<N;x++){if(Map[x,y]!='g'||lab[x,y]!=0)continue;nl++;var st=new Stack<Point>();st.Push(new Point(x,y));lab[x,y]=nl;
+   while(st.Count>0){var p=st.Pop();foreach(var d in new[]{new Point(1,0),new Point(-1,0),new Point(0,1),new Point(0,-1)}){int X=p.X+d.X,Y=p.Y+d.Y;if(X<0||Y<0||X>=N||Y>=N||Map[X,Y]!='g'||lab[X,Y]!=0)continue;lab[X,Y]=nl;st.Push(new Point(X,Y));}}}
+  Func<int,int,string> part=(x,y)=>{char c=Map[x,y];if(c=='g'){int l=lab[x,y];if(l==lab[5,38])return "Back Leg";if(l==lab[30,48])return "Front Leg";if(l==lab[54,48])return "Far Leg";if(l==lab[53,24])return "Tail";return "Back";}
+   if(c=='W'||c=='#')return "Body";if(c=='b')return "Tree";if(c=='m')return "Moss";if(c=='p')return "Blossom";return null;};
+  var f=new Frame(N,new List<string>(Order));
+  // ---- fur volume
+  var fur=Mask((x,y)=>"gW#".IndexOf(Map[x,y])>=0);
+  var big=Blur(fur,3,3);
+  var parts=new[]{"Body","Back","Back Leg","Front Leg","Far Leg","Tail"};
+  var own=new Dictionary<string,double[,]>();foreach(var p in parts){var m=Mask((x,y)=>{var q=part(x,y);return q==p||(p=="Body"&&q=="Back");});own[p]=Blur(m,2,2);}
+  var head=Mask((x,y)=>{double dx=(x+0.5-49.5)/9.5,dy=(y+0.5-41)/7.8;return dx*dx+dy*dy<=1&&Map[x,y]=='W'||Map[x,y]=='#';});var hh=Blur(head,2,2);
+  var tree=Mask((x,y)=>"bmp".IndexOf(Map[x,y])>=0);
+  for(int y=0;y<N;y++)for(int x=0;x<N;x++){var p=part(x,y);if(p==null||Array.IndexOf(parts,p)<0)continue;
+   var o=own[p=="Back"?"Body":p];double h0=big[x,y]*0.55+o[x,y]*0.45+(p=="Body"?hh[x,y]*0.35:0);
+   // local height around: sample a 3x3 so Light sees the blend
+   var hm=new double[N,N];for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){int X=x+i,Y=y+j;if(X<0||Y<0||X>=N||Y>=N)continue;hm[X,Y]=big[X,Y]*0.55+o[X,Y]*0.45+(p=="Body"?hh[X,Y]*0.35:0);}
+   double d=Light(hm,x,y,2.6)+0.06-0.10*(y-30)/30.0-0.06*(x-30)/34.0;int t=T(d);
+   if(p=="Back"||p=="Far Leg"||p=="Tail")t=Math.Max(0,t-1);
+   if(p=="Back"&&t>2)t=2;
+   // ambient shadow: fur just under the tree, under a near limb's top edge, and right of the hind leg
+   if(p=="Body"||p=="Back"){for(int k=1;k<=2;k++)if(y-k>=0&&tree[x,y-k]){t=Math.Max(0,t-1);break;}
+    if(y+1<N&&(part(x,y+1)=="Front Leg"))t=Math.Max(0,t-1);
+    if(x-1>=0&&part(x-1,y)=="Back Leg")t=Math.Max(0,t-1);}
+   if(p=="Front Leg"||p=="Back Leg"){if(y-1>=0&&!fur[x,y-1]&&t<3)t++;}
+   // shaggy strands: short diagonal ticks on the mid tones
+   string L=p=="Back"?"Body":p;f.L[L][x,y]=C((L=="Body"?Fur:FurP)[t]);}
+  // ---- tree, moss, blossom
+  var bark=Mask((x,y)=>Map[x,y]=='b');var bh=Blur(bark,1,2);
+  var moss=Mask((x,y)=>Map[x,y]=='m');var mh=Blur(moss,1,2);
+  var pink=Mask((x,y)=>Map[x,y]=='p');var ph=Blur(pink,2,2);
+  // blossom lumps on a hex grid, so the canopy reads as clusters of flowers
+  var lump=new double[N,N];for(int cy=3;cy<34;cy+=4)for(int cx0=0;cx0<64;cx0+=5){double cx=cx0+((cy/4)%2)*2.5;
+   for(int y=0;y<N;y++)for(int x=0;x<N;x++){double dd=Math.Sqrt((x+0.5-cx)*(x+0.5-cx)+(y+0.5-cy)*(y+0.5-cy));lump[x,y]=Math.Max(lump[x,y],Math.Max(0,1-dd/2.9));}}
+  var pl=new double[N,N];for(int y=0;y<N;y++)for(int x=0;x<N;x++)pl[x,y]=ph[x,y]+0.22*lump[x,y]*(pink[x,y]?1:0);
+  for(int y=0;y<N;y++)for(int x=0;x<N;x++){
+   if(bark[x,y]){double d=Light(bh,x,y,2.2)-0.08*(y-22)/12.0;int t=T(d);for(int k=1;k<=2;k++)if(y-k>=0&&pink[x,y-k]){t=Math.Max(0,t-1);break;}
+     f.L["Tree"][x,y]=C(Bark[t]);}
+   if(moss[x,y]){double d=Light(mh,x,y,2.2);int t=T(d);for(int k=1;k<=1;k++)if(y-k>=0&&bark[x,y-k])t=Math.Max(0,t-1);f.L["Moss"][x,y]=C(Moss[t]);}
+   if(pink[x,y]){double d=Light(pl,x,y,2.8)-0.12*(y-12)/14.0;int t=T(d);f.L["Blossom"][x,y]=C(Pink[t]);}}
+  if(Extras){
+  foreach(var p in new[]{new Point(10,28),new Point(17,30),new Point(24,27),new Point(38,34),new Point(42,31),new Point(35,41),new Point(21,32)})
+   if(moss[p.X,p.Y]){f.Put("Moss",p.X,p.Y,C((p.X%2==0)?"FFF4B0":"FFFFFF"));}
+  foreach(var p in new[]{new Point(14,29),new Point(41,35),new Point(28,26)}) if(moss[p.X,p.Y])f.Put("Moss",p.X,p.Y,C("F4B6F6"));
+  // ---- face: eye patch, closed eye, nose, mouth
+  string P0="5C4A3B",P1="776250",EyeC="1C1612";
+  int[][] patch={new[]{41,43,46},new[]{42,41,47},new[]{43,40,48},new[]{44,40,47},new[]{45,39,45},new[]{46,38,42}};
+  foreach(var r in patch)for(int x=r[1];x<=r[2];x++)if(Map[x,r[0]]=='W'||Map[x,r[0]]=='#'){f.L["Body"][x,r[0]]=Color.Empty;f.Put("Face",x,r[0],C((r[0]==41||x==r[2])?P1:P0));}
+  // closed sleepy eye: a lid line drooping at the outer end, a lash at the back
+  foreach(var p in new[]{new Point(42,43),new Point(43,44),new Point(44,44),new Point(45,44),new Point(46,43),new Point(41,43)})f.Put("Face",p.X,p.Y,C(EyeC));
+  foreach(var p in new[]{new Point(43,43),new Point(44,43),new Point(45,43)})f.Put("Face",p.X,p.Y,C("94806A"));   // lid catching light
+  // nose (the sketch's dark mark) with a glint; short flat snout; small calm mouth
+  foreach(var p in new[]{new Point(53,40),new Point(54,40),new Point(52,41),new Point(53,41),new Point(54,41),new Point(52,42),new Point(53,42)}){f.L["Body"][p.X,p.Y]=Color.Empty;f.Put("Face",p.X,p.Y,C("2A201B"));}
+  f.Put("Face",54,40,C("6A5A50"));
+  foreach(var p in new[]{new Point(51,45),new Point(52,45),new Point(53,44)})f.Put("Face",p.X,p.Y,C("8F8983"));
+  foreach(var p in new[]{new Point(49,39),new Point(50,39),new Point(51,39),new Point(50,38),new Point(55,38)})if(Map[p.X,p.Y]=='W')f.L["Body"][p.X,p.Y]=C(Fur[4]);
+  // ---- claws: long, curved, three per paw (far ones darker)
+  string[] Cn={"2C241E","4B4038","776A5C"},Cf={"221C17","3A312A","5A4F45"};
+  Action<string[],Point[]> claw=(pal,pts)=>{for(int i=0;i<pts.Length;i++){var c=i==0?pal[2]:i==pts.Length-1?pal[0]:pal[1];f.Put("Claws",pts[i].X,pts[i].Y,C(c));}};
+  
+  // near front arm (paw at the right end)
+  claw(Cn,new[]{new Point(48,53),new Point(49,53),new Point(50,54),new Point(51,55),new Point(51,56)});
+  claw(Cn,new[]{new Point(48,55),new Point(49,56),new Point(50,57),new Point(50,58)});
+  claw(Cn,new[]{new Point(47,57),new Point(48,58),new Point(48,59)});
+  // far paw
+  claw(Cf,new[]{new Point(55,53),new Point(55,54),new Point(56,55)});
+  claw(Cf,new[]{new Point(57,52),new Point(58,53),new Point(58,54),new Point(59,55)});
+  claw(Cf,new[]{new Point(58,51),new Point(59,51),new Point(60,52),new Point(61,53)});
+  // raised far arm, hooked forward
+  claw(Cf,new[]{new Point(55,18),new Point(56,17),new Point(57,17),new Point(58,18),new Point(58,19)});
+  claw(Cf,new[]{new Point(57,20),new Point(58,20),new Point(59,21),new Point(59,22)});
+  claw(Cf,new[]{new Point(57,22),new Point(58,23),new Point(58,24)});
+  // ---- a few drifting petals
+  foreach(var p in new[]{new Point(10,12),new Point(46,9),new Point(60,13),new Point(2,28),new Point(48,4)}){f.Put("Petals",p.X,p.Y,C("FAD3FF"));f.Put("Petals",p.X+1,p.Y+(p.X%2==0?1:0),C("EBB9F1"));}
+  }
+  for(int y=0;y<N;y++)for(int x=0;x<N;x++)if(Map[x,y]=='#')f.Put("Face",x,y,C("414141"));
+  return f;}
+}

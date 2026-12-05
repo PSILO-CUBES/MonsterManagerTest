@@ -16,7 +16,16 @@ var _buffered_with_mouse := false
 func think(me: Monster, delta: float) -> void:
 	me.move_intent = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 
-	for action in ["attack", "special", "dodge"]:
+	if me.is_charging():
+		_buffered_with_mouse = _buffered_with_mouse or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		var at := _aim(me, me.attack)
+		if at != Vector2.ZERO:
+			me.aim = at.normalized()
+			me.facing = me.aim
+		if not Input.is_action_pressed("attack"):
+			me.let_go = true
+
+	for action in ["attack", "special", "ability_e", "dodge"]:
 		if Input.is_action_just_pressed(action):
 			_buffered = action
 			_buffer_left = BUFFER_TIME
@@ -25,7 +34,7 @@ func think(me: Monster, delta: float) -> void:
 			if action == "special" and not me.special_ready():
 				print("[Player] special not ready (MP %.0f/%.0f)" % [me.mp, me.max_mp])
 				arena.popup(me.position, me.special_problem(), Color.GRAY)
-			elif action != "special" and me.tired:
+			elif action in ["attack", "dodge"] and me.tired:
 				arena.popup(me.position, "tired!", Color.GRAY)
 
 	if _buffered == "":
@@ -37,6 +46,9 @@ func think(me: Monster, delta: float) -> void:
 		"special":
 			if me.special_ready():
 				done = me.try_special(_aim(me, me.special_attack()))
+		"ability_e":
+			if me.ultimate_ready():
+				done = me.try_ultimate(_aim(me, me.ultimate_attack()))
 		"dodge":
 			done = me.try_dodge(me.move_intent)
 	_buffer_left -= delta

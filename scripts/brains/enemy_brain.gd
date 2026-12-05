@@ -34,6 +34,9 @@ func think(me: Monster, delta: float) -> void:
 	if me.tired:
 		me.move_intent = -direction * 0.4
 		return
+	if me.ultimate_ready() and distance <= AttackShape.reach(me.ultimate_attack()) * 0.8:
+		if me.try_ultimate(to):
+			return
 	if me.special_ready() and distance <= AttackShape.reach(me.special_attack()) * 0.8:
 		if me.try_special(to):
 			print("[%s] uses %s on %s" % [me.display_name, me.attack["id"], target.display_name])

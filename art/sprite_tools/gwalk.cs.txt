@@ -1,0 +1,34 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// Sleeping Garden walk: the user's walk-1 sketch shaded (Fluff), then legs sheared from the hip (top stays attached,
+// foot moves, lifted foot up 1), tail tip sways, body lifts 1 on the step frames. Underlay keeps the body solid.
+public class GWalk {
+ const int N=64;
+ static Color[,] ShearDown(Color[,] a,int y0,int y1,int D,int lift){var o=new Color[N,N];
+  for(int y=0;y<N;y++)for(int x=0;x<N;x++){if(a[x,y].A==0)continue;double s=y<=y0?0:y>=y1?1:(y-y0)/(double)(y1-y0);
+   int dx=(int)Math.Round(D*s),dy=(s>0.65?-lift:0);int X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<N&&Y<N)o[X,Y]=a[x,y];}return o;}
+ static Color[,] ShearUp(Color[,] a,int y0,int y1,int D){var o=new Color[N,N];   // tip at y0 moves, base y1 fixed
+  for(int y=0;y<N;y++)for(int x=0;x<N;x++){if(a[x,y].A==0)continue;double s=y>=y1?0:y<=y0?1:(y1-y)/(double)(y1-y0);int X=x+(int)Math.Round(D*s);if(X>=0&&X<N)o[X,y]=a[x,y];}return o;}
+ public static List<Frame> Build(Frame f0){
+  // underlay: body colour under leg pixels that border the body
+  var body=f0.L["Body"];var under=(Color[,])body.Clone();
+  foreach(var L in new[]{"Back Leg","Front Leg","Far Leg"}){var a=f0.L[L];
+   for(int pass=0;pass<4;pass++){var add=new List<Tuple<int,int,Color>>();
+    for(int y=0;y<N;y++)for(int x=0;x<N;x++){if(a[x,y].A==0||under[x,y].A>0)continue;
+     foreach(var d in new[]{new Point(-1,0),new Point(1,0),new Point(0,-1)}){int X=x+d.X,Y=y+d.Y;if(X<0||Y<0||X>=N||Y>=N)continue;if(under[X,Y].A>0){add.Add(Tuple.Create(x,y,under[X,Y]));break;}}}
+    foreach(var t in add)under[t.Item1,t.Item2]=t.Item3;}}
+  f0.L["Body"]=under;
+  var fr=new List<Frame>();
+  // D for front, back, far leg, tail; lift flags; body dy
+  int[][] P={new[]{0,0,0,0,0,0,0,0},new[]{2,-1,-1,-1,1,0,0,-1},new[]{0,0,0,0,0,0,0,0},new[]{-1,2,1,1,0,1,1,-1}};
+  string[] upper={"Tail","Body","Tree","Moss","Blossom","Claws","Face","Petals"};
+  for(int i=0;i<4;i++){var f=f0.Copy();var p=P[i];
+   f.L["Front Leg"]=ShearDown(f0.L["Front Leg"],40,62,p[0],p[4]);
+   f.L["Back Leg"]=ShearDown(f0.L["Back Leg"],31,51,p[1],p[5]);
+   f.L["Far Leg"]=ShearDown(f0.L["Far Leg"],45,52,p[2],p[6]);
+   f.L["Tail"]=ShearUp(f0.L["Tail"],19,29,p[3]);
+   if(p[7]!=0)foreach(var L in upper)f.Shift(L,0,p[7]);
+   fr.Add(f);}
+  return fr;}
+ // clear pixel with 3+ filled sides
+ public static string Holes(Frame f){var a=f.Flat();var s="";for(int y=1;y<N-1;y++)for(int x=1;x<N-1;x++){if(a[x,y].A>0)continue;int n=(a[x-1,y].A>0?1:0)+(a[x+1,y].A>0?1:0)+(a[x,y-1].A>0?1:0)+(a[x,y+1].A>0?1:0);if(n>=3)s+=x+","+y+" ";}return s;}
+}

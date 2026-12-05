@@ -33,7 +33,8 @@ func _draw() -> void:
 		RanchArt.text(self, str(place), Vector2(24.0, 33.0), RanchArt.BIG, RanchArt.ACCENT)
 
 	MonsterShade.show_portrait(_portrait, monster.sprite, Vector2(middle, 168.0),
-			1.0, Color.WHITE, monster.color())
+			MonsterShade.fit_shrink(monster.sprite, Vector2(size.x - 24.0, 132.0)), Color.WHITE,
+			monster.color())
 
 	var refusal := monster.battle_refusal()
 	if refusal != "":

@@ -68,6 +68,8 @@ var brain: Brain
 var is_player_controlled := false
 ## The sprite shown instead of the placeholder shape, null without one.
 var art: CreatureView
+## The sheet it shows, "" without one.
+var art_sprite := ""
 ## How far the name and bars move up to clear a sprite's head (zero or less).
 var overhead := 0.0
 
@@ -88,6 +90,23 @@ var stored := 0.0        # damage it has taken while biding
 var _bristling := false  # thorns for as long as the boost lasts
 var _pace := 1.0          # how a trail underfoot changes its walk
 var _pace_left := 0.0
+## Frostbite: the basic hits it has taken while slowed, and how long the slow and
+## the freeze still last.
+var chill_hits := 0
+var _chill_left := 0.0
+var _frozen_left := 0.0
+## Charging an attack: seconds so far, and when it lets go. A brain that holds a button
+## sets "let_go" itself; others let go at "_goal".
+var charged := 0.0
+var let_go := false
+var _goal := 0.0
+var _uncharged := {}
+## Who has hit it this battle, and how many takedowns it has had a part in.
+var hit_by: Array[Monster] = []
+var takedowns := 0
+## Seconds left running in fear, and which way.
+var _fear_left := 0.0
+var _fear_way := Vector2.ZERO
 var _lived_again := false  # its second life is spent
 var _rising_left := 0.0
 var _boost := {}          # what its stats are multiplied by for now
@@ -111,11 +130,13 @@ var _jolt_age := JOLT_TIME  # below zero while it has yet to come
 
 ## Call after adding to the scene tree. Pass `stat_override` to use a raised
 ## monster's stats, stamina and bond instead of the ones in the data file.
-func setup(id: String, team_id: int, scale_factor := 1.0, stat_override := {}) -> void:
+func setup(id: String, team_id: int, scale_factor := 1.0, stat_override := {},
+		grew_from := "") -> void:
 	if not MonsterData.MONSTERS.has(id):
 		push_error("[Monster] Unknown monster id: '%s'" % id)
 		return
-	data = MonsterData.MONSTERS[id]
+	data = MonsterData.MONSTERS[id].duplicate()
+	data.merge(MonsterData.kit_for(id, grew_from), true)
 	monster_id = id
 	team = team_id
 	display_name = data["name"]
@@ -140,6 +161,7 @@ func setup(id: String, team_id: int, scale_factor := 1.0, stat_override := {}) -
 ## Replaces the placeholder shape with a sheet from sprite_data.gd. Call once,
 ## after setup(). `dye` as in MonsterShade.material_for().
 func show_art(sprite: String, dye := Color.TRANSPARENT) -> void:
+	art_sprite = sprite
 	body_shape.hide()
 	$Visual/Nose.hide()
 	rotate_visual = false
@@ -225,6 +247,16 @@ func special_problem() -> String:
 	return "" if mp >= MonsterData.SPECIAL_COST else "not charged"
 
 
+func ultimate_attack() -> Dictionary:
+	if data["ultimate"] == "":
+		return {}
+	return MonsterData.ATTACKS[data["ultimate"]]
+
+
+func ultimate_ready() -> bool:
+	return data["ultimate"] != "" and mp >= MonsterData.ULTIMATE_COST
+
+
 func is_leaping() -> bool:
 	return state == State.WINDUP and attack.has("leap")
 
@@ -255,9 +287,21 @@ func try_special(direction: Vector2) -> bool:
 	if state != State.FREE or not special_ready():
 		return false
 	mp -= MonsterData.SPECIAL_COST
-	_start_attack(data["special"], true, direction)
+	var id: String = data["special"]
+	if special_attack().has("random"):
+		id = MonsterData.random_abilities().pick_random()
+	_start_attack(id, true, direction)
 	_special_cooldown = attack.get("cooldown", 0.0)
-	print("[%s] SPECIAL: %s" % [display_name, data["special"]])
+	print("[%s] SPECIAL: %s" % [display_name, id])
+	return true
+
+
+func try_ultimate(direction: Vector2) -> bool:
+	if state != State.FREE or not ultimate_ready():
+		return false
+	mp -= MonsterData.ULTIMATE_COST
+	_start_attack(data["ultimate"], true, direction)
+	print("[%s] ULTIMATE: %s" % [display_name, data["ultimate"]])
 	return true
 
 
@@ -274,7 +318,7 @@ func try_dodge(direction: Vector2) -> bool:
 
 
 func gain_mp(amount: float) -> void:
-	if data["special"] == "" or mp >= max_mp:
+	if (data["special"] == "" and data["ultimate"] == "") or mp >= max_mp:
 		return
 	var was_ready := special_ready()
 	mp = minf(max_mp, mp + amount)
@@ -286,6 +330,7 @@ func gain_mp(amount: float) -> void:
 func receive_hit(damage: float, from_special: bool, stagger := 0.0) -> bool:
 	if is_down() or is_invulnerable():
 		return false
+	damage = _shatter(damage)
 	var taken := minf(damage, hp)
 	hp = maxf(0.0, hp - damage)
 	_store(taken)
@@ -295,18 +340,80 @@ func receive_hit(damage: float, from_special: bool, stagger := 0.0) -> bool:
 		_go_down()
 	elif team == PLAYER_TEAM:
 		_invulnerable = MonsterData.HURT_INVULNERABLE
-		if not _is_steady():
+		if not _is_steady() and not is_feared():
 			_enter(State.STAGGER, stagger if stagger > 0.0 else MonsterData.STAGGER_TIME)
-	elif from_special and not _is_steady():
+	elif from_special and not _is_steady() and not is_feared():
 		# Enemies shrug off basic hits but a special interrupts them.
 		_enter(State.STAGGER, stagger if stagger > 0.0 else MonsterData.STAGGER_TIME * 3.0)
 	return true
+
+
+## Staggers it whatever the hit was, unless it is doing something hits leave alone.
+func stagger_for(seconds: float) -> void:
+	if not is_down() and not _is_steady() and (state != State.STAGGER or state_time < seconds):
+		_enter(State.STAGGER, seconds)
+
+
+## A hit of Frostbite: slows, and freezes on the last of the count.
+func chill() -> void:
+	if is_down() or is_frozen():
+		return
+	_chill_left = MonsterData.FROST_SLOW_TIME
+	chill_hits += 1
+	if chill_hits >= MonsterData.FROST_HITS:
+		chill_hits = 0
+		_chill_left = 0.0
+		_frozen_left = MonsterData.FREEZE_TIME
+		_enter(State.STAGGER, MonsterData.FREEZE_TIME)
+		print("[%s] is frozen" % display_name)
+
+
+func is_chilled() -> bool:
+	return _chill_left > 0.0
+
+
+func is_frozen() -> bool:
+	return _frozen_left > 0.0
+
+
+## What `damage` comes to: more if it breaks the ice, which frees it.
+func _shatter(damage: float) -> float:
+	if not is_frozen():
+		return damage
+	_frozen_left = 0.0
+	_enter(State.FREE, 0.0)
+	return damage * MonsterData.FREEZE_BREAK
+
+
+## Cannot act, and runs from `from` for a while.
+func frighten(from: Vector2, seconds: float) -> void:
+	if is_down():
+		return
+	_fear_way = (position - from).normalized() if position != from else Vector2.RIGHT
+	_fear_left = seconds
+	_enter(State.STAGGER, seconds)
+
+
+func is_feared() -> bool:
+	return _fear_left > 0.0 and state == State.STAGGER
+
+
+## Charging on until it runs into something.
+func is_rampaging() -> bool:
+	return state == State.STRIKE and attack.has("rampage")
+
+
+## The charge is over: it has run into something.
+func end_rampage() -> void:
+	if is_rampaging():
+		_enter(State.RECOVER, attack["recover"] * recovery_scale)
 
 
 ## Damage over time: it neither staggers nor can be dodged.
 func drain(damage: float) -> void:
 	if is_down() or _rising_left > 0.0:
 		return
+	damage = _shatter(damage)
 	var taken := minf(damage, hp)
 	hp = maxf(0.0, hp - damage)
 	_store(taken)
@@ -323,7 +430,8 @@ func heal(amount: float) -> void:
 ## Pushes it `distance` pixels towards `direction` and staggers it, `delay` seconds from now.
 func knock_back(direction: Vector2, distance: float, stagger: float, delay := 0.0,
 		follow_up := false) -> void:
-	if is_down() or (_knock_immune > 0.0 and not follow_up) or is_biding():
+	if is_down() or (_knock_immune > 0.0 and not follow_up) or is_biding() \
+			or is_rampaging():
 		return
 	_knock = direction.normalized() * distance / KNOCK_SLIDE
 	_knock_stagger = stagger
@@ -348,8 +456,8 @@ func jolt_offset() -> Vector2:
 	return _jolt * (1.0 - _jolt_age / JOLT_TIME)
 
 
-func passive() -> String:
-	return data.get("passive", "")
+func has_passive(which: String) -> bool:
+	return which in data["passives"]
 
 
 func add_spore(from: Dictionary, seconds: float) -> void:
@@ -373,7 +481,7 @@ func is_stalking() -> bool:
 
 ## Whether hits leave what it is doing alone.
 func _is_steady() -> bool:
-	return is_leaping() or is_biding() or is_stalking()
+	return is_leaping() or is_biding() or is_stalking() or is_rampaging()
 
 
 func is_biding() -> bool:
@@ -404,7 +512,7 @@ func bristle() -> void:
 
 
 func is_thorny() -> bool:
-	return passive() == "thorns" or (is_boosted() and _bristling)
+	return has_passive("thorns") or has_passive("thorns_2") or (is_boosted() and _bristling)
 
 
 func is_guarding() -> bool:
@@ -440,13 +548,15 @@ func set_pace(scale_by: float) -> void:
 func _walk_scale() -> float:
 	var quick := _haste_scale if is_hasted() else 1.0
 	var trail := _pace if _pace_left > 0.0 else 1.0
-	return maxf(quick, trail) if trail >= 1.0 else quick * trail
+	var chilled := MonsterData.FROST_SLOW if is_chilled() else 1.0
+	return (maxf(quick, trail) if trail >= 1.0 else quick * trail) * chilled
 
 
 ## Gets back up instead of going down, once.
 func _live_again() -> void:
 	_lived_again = true
-	hp = max_hp * MonsterData.SECOND_LIFE_HEAL
+	hp = max_hp * (MonsterData.SECOND_LIFE_2_HEAL if has_passive("second_life_2")
+			else MonsterData.SECOND_LIFE_HEAL)
 	_burn_left = 0.0
 	spore = {}
 	_rising_left = MonsterData.SECOND_LIFE_TIME
@@ -488,7 +598,7 @@ func stand_down() -> void:
 	_burn_left = 0.0
 	_haste_left = 0.0
 	_end_boost()
-	var dashing: bool = state == State.STRIKE and attack.get("lunge", false)
+	var dashing: bool = state == State.STRIKE and attack.get("lunge", false) and not attack.has("rampage")
 	if not is_down() and not dashing:
 		_enter(State.FREE, 0.0)
 
@@ -506,6 +616,11 @@ func _start_attack(attack_id: String, is_special: bool, direction: Vector2) -> v
 	elif attack.has("leap") or attack.has("throw"):
 		landing = _landing_for(direction.limit_length(AttackShape.reach(attack)))
 	stored = 0.0
+	charged = 0.0
+	let_go = false
+	if attack.has("charge"):
+		_uncharged = attack.duplicate()
+		_goal = INF if is_player_controlled else randf_range(0.2, 1.0) * float(attack["charge"])
 	_enter(State.WINDUP, attack["windup"])
 
 
@@ -523,6 +638,27 @@ func _enter(new_state: State, duration: float) -> void:
 	state_time = duration
 	state_length = duration
 	_knock_length = 0.0
+
+
+func is_charging() -> bool:
+	return state == State.WINDUP and attack.has("charge")
+
+
+## Holds the windup while it charges, growing the attack.
+func _charge(delta: float) -> void:
+	charged = minf(charged + delta, attack["charge"])
+	var share := charged / float(attack["charge"])
+	var full: Dictionary = attack["full"]
+	for key: String in full:
+		attack[key] = lerpf(_uncharged[key], full[key], share)
+	if share >= attack["ignite_at"]:
+		attack["ignites"] = true
+	if let_go or charged >= _goal or share >= 1.0:
+		# What is left of the windup, then it fires.
+		_goal = -1.0
+		let_go = true
+	else:
+		state_time = state_length
 
 
 func _advance_state() -> void:
@@ -565,6 +701,11 @@ func _update_timers(delta: float) -> void:
 
 	_haste_left = maxf(0.0, _haste_left - delta)
 	_pace_left = maxf(0.0, _pace_left - delta)
+	_fear_left = maxf(0.0, _fear_left - delta)
+	_frozen_left = maxf(0.0, _frozen_left - delta)
+	_chill_left = maxf(0.0, _chill_left - delta)
+	if _chill_left <= 0.0:
+		chill_hits = 0
 	_rising_left = maxf(0.0, _rising_left - delta)
 	if _boost_left > 0.0:
 		_boost_left -= delta
@@ -591,6 +732,8 @@ func _update_timers(delta: float) -> void:
 				_knock_length = _knock_stagger
 			_knock_stagger = 0.0
 
+	if is_charging() and _goal >= 0.0:
+		_charge(delta)
 	if state != State.FREE and state != State.DOWN:
 		state_time -= delta
 		if state_time <= 0.0:
@@ -628,9 +771,13 @@ func _physics_process(delta: float) -> void:
 				# Evenly, so that it arrives as the windup ends.
 				velocity = (landing - position) / maxf(state_time, delta)
 				collision_mask = LAYER_WALLS
+		State.STAGGER:
+			if is_feared():
+				velocity = _fear_way * move_speed * MonsterData.FEAR_PACE
+				facing = _fear_way
 		State.STRIKE:
 			if attack.get("lunge", false):
-				velocity = aim * (attack["range"] / attack["strike"])
+				velocity = aim * float(attack.get("rampage", attack["range"] / attack["strike"]))
 				if attack.has("back"):
 					velocity = -velocity
 				if not attack.get("stops", false):
@@ -656,6 +803,10 @@ func _update_visual() -> void:
 	var tint := Color.WHITE
 	if _flash > 0.0:
 		tint = Color(3, 3, 3)
+	elif is_frozen():
+		tint = Color(0.5, 1.2, 2.2)
+	elif is_chilled():
+		tint = Color(0.75, 0.95, 1.5)
 	elif is_burning():
 		tint = Color(1.5, 0.8, 0.5)
 	elif is_biding():
@@ -707,7 +858,7 @@ func _pose_art() -> void:
 
 
 func _go_down() -> void:
-	if passive() == "second_life" and not _lived_again:
+	if (has_passive("second_life") or has_passive("second_life_2")) and not _lived_again:
 		_live_again()
 		return
 	_enter(State.DOWN, 0.0)

@@ -1,0 +1,58 @@
+using System; using System.Drawing; using System.Collections.Generic; using System.Linq;
+// 9-frame sheet for the gold ox (64x64, cell 128). Parts by position and shade: halo, head (with horns), tail,
+// two near legs (gold) and two far legs (dark), body. Joints underlaid in the body so moves leave no holes.
+public class OxAnim {
+ public static string[] Order={"Tail","Far Hind Leg","Far Front Leg","Body","Near Hind Leg","Near Front Leg","Head","Halo","Fx"};
+ static bool Dark(Color c){return c.R<70;}
+ static bool Pale(Color c){return c.R>140&&c.G>140&&c.B>100&&Math.Abs(c.R-c.B)<70;}
+ static string Part(int x,int y,Color c){
+  if((x-49.5)*(x-49.5)+(y-10.5)*(y-10.5)<=56)return "Halo";
+  if((x<=7&&y>=31)||(x<=8&&y>=45))return "Tail";
+  if(Pale(c)&&x>=33&&y<=28)return "Head";
+  if(y>=41&&x>=40&&x<=49&&Dark(c))return "Far Front Leg";
+  if((x>=47&&y>=20&&y<=54)||(x>=44&&y>=20&&y<=40))return "Head";
+  if(y>=40&&x>=15&&x<=27&&Dark(c))return "Far Hind Leg";
+  if(y>=42&&x>=9&&x<=21)return "Near Hind Leg";
+  if(y>=40&&x>=30&&x<=40)return "Near Front Leg";
+  return "Body";}
+ public static Frame Idle(string png){var b=new Bitmap(png);var f=new Frame(64,new List<string>(Order));var P=new string[64,64];
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){var c=b.GetPixel(x,y);if(c.A==0)continue;P[x,y]=Part(x,y,c);f.L[P[x,y]][x,y]=c;}
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){var p=P[x,y];if(p==null||p=="Body"||p=="Halo")continue;bool near=false;
+   for(int j=-3;j<=3&&!near;j++)for(int i=-3;i<=3;i++){int X=x+i,Y=y+j;if(X<0||Y<0||X>63||Y>63)continue;if(P[X,Y]=="Body"){near=true;break;}}
+   if(near&&y<=50)f.L["Body"][x,y]=b.GetPixel(x,y);}
+  return f;}
+ static Color H(string h){return ColorTranslator.FromHtml("#"+h);}
+ static void Pts(Frame f,string l,string col,params int[] p){for(int i=0;i<p.Length;i+=2)f.Put(l,p[i],p[i+1],H(col));}
+ static string[] Up={"Tail","Body","Head"};
+ static string[] Legs={"Far Hind Leg","Far Front Leg","Near Hind Leg","Near Front Leg"};
+ static void EyeShut(Frame f){var h=f.L["Head"];var gold=h[47,36];foreach(var r in new[]{new[]{46,50},new[]{55,57}})for(int y=32;y<=34;y++)for(int x=r[0];x<=r[1];x++)if(h[x,y].A>0)h[x,y]=gold;Pts(f,"Head","2e1c10",46,33,47,33,48,33,49,33,55,33,56,33);Pts(f,"Head","2e1c10",50,32);}
+ static void Halo(Frame f,Func<Color,Color> fn){var h=f.L["Halo"];for(int y=0;y<64;y++)for(int x=0;x<64;x++)if(h[x,y].A>0&&!Dark(h[x,y]))h[x,y]=fn(h[x,y]);}
+ static Color Hot(Color c){return c.G<150?H("FFB52E"):H("FFE97F");}
+ static Color Dim(Color c){return c.G<150?H("A8461C"):H("C88A2A");}
+ public static List<Frame> Build(Frame idle){var fr=new List<Frame>();Frame f;
+  fr.Add(idle.Copy());
+  // walk: diagonal pairs step, the body bobs between them, the halo floats against it
+  f=idle.Copy();f.Shift("Near Front Leg",1,-1);f.Shift("Far Hind Leg",1,-1);f.Shift("Tail",0,-1);fr.Add(f);
+  f=idle.Copy();f.Squash(Up,40,1);f.Shift("Halo",0,-1);fr.Add(f);
+  f=idle.Copy();f.Shift("Far Front Leg",1,-1);f.Shift("Near Hind Leg",1,-1);f.Shift("Tail",0,1);fr.Add(f);
+  // happy: head up, eyes shut in a smile, tail flicks, halo blazes
+  f=idle.Copy();EyeShut(f);f.Shift("Head",0,-1);f.Shift("Tail",-1,-2);Halo(f,Hot);f.Shift("Halo",0,-1);fr.Add(f);
+  // sleep: kneels a little, head sinks, eyes shut, halo dims and lowers, z's
+  f=idle.Copy();EyeShut(f);f.Squash(Up,40,2);f.Shift("Head",0,2);f.Shift("Tail",0,1);Halo(f,Dim);f.Shift("Halo",0,2);
+  Pts(f,"Fx","FFE97F",34,3,35,3,36,3,35,4,34,5,35,5,36,5, 38,0,39,0,39,1,38,2,39,2);fr.Add(f);
+  // attack: horns-first charge, head low and forward, dust kicked up behind, halo flares
+  f=idle.Copy();f.Shift("Head",2,3);f.Shift("Body",1,1);f.Shift("Tail",0,-1);f.Shift("Near Front Leg",2,0);f.Shift("Far Front Leg",2,0);Halo(f,Hot);f.Shift("Halo",1,1);
+  Pts(f,"Fx","C8A46A",4,60,5,59,7,58,6,61,9,59,2,61,26,60,28,59,27,61);Pts(f,"Fx","E8D8B8",3,59,8,57,29,58);
+  Pts(f,"Fx","FFE97F",63,26,62,30,63,34,61,38);fr.Add(f);
+  // cast: head raised, the sun halo throws rays
+  f=idle.Copy();f.Shift("Head",0,-1);Halo(f,Hot);
+  Pts(f,"Fx","FFE97F",49,1,49,2,49,3,57,10,58,10,59,10,41,10,40,10,39,10,43,4,42,3,55,4,56,3,43,16,42,17,55,16,56,17);
+  Pts(f,"Fx","FFB52E",49,0,60,10,38,10,41,2,57,2,41,18,57,18);fr.Add(f);
+  // faint: the ox drops onto its hooves, head down, eyes shut, halo goes dull and sinks
+  f=idle.Copy();EyeShut(f);f.Squash(Up.Concat(Legs),52,6);f.Shift("Head",0,2);Halo(f,Dim);f.Shift("Halo",-1,9);fr.Add(f);
+  foreach(var g in fr)for(int k=0;k<3;k++)Fill(g,idle);
+  return fr;}
+ static void Fill(Frame f,Frame idle){var a=f.Flat();var ia=idle.Flat();for(int y=1;y<63;y++)for(int x=1;x<63;x++){if(a[x,y].A>0||f.L["Fx"][x,y].A>0)continue;var nb=new[]{a[x-1,y],a[x+1,y],a[x,y-1],a[x,y+1]};int s=nb.Count(c=>c.A>0);int si=(ia[x-1,y].A>0?1:0)+(ia[x+1,y].A>0?1:0)+(ia[x,y-1].A>0?1:0)+(ia[x,y+1].A>0?1:0);if(s<3||(ia[x,y].A==0&&si>=3))continue;
+  Color best=Color.Empty;int bl=9999;foreach(var c in nb){if(c.A==0)continue;int l=c.R+c.G+c.B;if(l<bl){bl=l;best=c;}}if(best!=Color.Empty)f.L["Body"][x,y]=best;}}
+ public static string Where(Frame f,Frame idle){var a=f.Flat();var ia=idle.Flat();var s="";for(int y=1;y<63;y++)for(int x=1;x<63;x++){if(a[x,y].A>0)continue;int n=(a[x-1,y].A>0?1:0)+(a[x+1,y].A>0?1:0)+(a[x,y-1].A>0?1:0)+(a[x,y+1].A>0?1:0);int si=(ia[x-1,y].A>0?1:0)+(ia[x+1,y].A>0?1:0)+(ia[x,y-1].A>0?1:0)+(ia[x,y+1].A>0?1:0);if(n>=3&&!(ia[x,y].A==0&&si>=3))s+=x+","+y+" ";}return s;}
+}

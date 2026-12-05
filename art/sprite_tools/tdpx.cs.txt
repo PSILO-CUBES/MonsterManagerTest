@@ -1,0 +1,43 @@
+using System; using System.Drawing; using System.Drawing.Imaging; using System.Collections.Generic; using System.Linq;
+// Pixelizes the user's two-headed dog at 64x64 from its part layers (TwParts): each cell takes the part that fills it
+// and that part's own colour from the drawing; small coloured details (eyes, mouth, teeth, cuffs, tips) kept when they
+// cover a quarter of a cell; a part behind another part of the same colour gets one darker shade along that edge.
+public class TdPx {
+ public static int N=64; public static double S=16, OX=-12, OY=-26;
+ static int[] Pal={0x0000B6,0x333333,0x890000,0x5C0087,0xFF7400,0x191919,0xFFE97F,0x000000,0x000089,0x8C8C8C,0xFFFFFF,0x9FD3F0};
+ static bool Base(int p){return p==0||p==1||p==5||p==8;}
+ static int Near(int r,int g,int b){int bi=0;double bd=1e18;for(int i=0;i<Pal.Length;i++){int pr=(Pal[i]>>16)&255,pg=(Pal[i]>>8)&255,pb=Pal[i]&255;double d=(r-pr)*(r-pr)+(g-pg)*(g-pg)+(b-pb)*(b-pb);if(d<bd){bd=d;bi=i;}}return bi;}
+ public static int[,] Own=new int[N,N]; public static int[,] Col=new int[N,N];
+ public static Frame Run(){
+  var lab=TwParts.Lab; var raw=TwParts.Raw; int W=TwParts.W,H=TwParts.H; var order=TwParts.Order; int nl=order.Length;
+  // the far-left flame and its dark stem are the fire tail's tip, behind the head
+  int ft=Array.IndexOf(order,"Fire Tail");
+  for(int y=250;y<346;y++)for(int x=216;x<258;x++){int i=y*W+x;if(lab[i]<0)continue;int v=raw[i];int r=(v>>16)&255,g=(v>>8)&255,b=v&255;
+   bool fl=r>110&&b<60&&(g>60||r>g+60); if(y<=310||(!fl&&x>=226&&x<=252))lab[i]=ft;}
+  var cnt=new int[N,N,nl]; var hist=new int[N,N,nl,Pal.Length]; var tot=new int[N,N];
+  for(int y=0;y<H;y++)for(int x=0;x<W;x++){int i=y*W+x;int l=lab[i];if(l<0)continue;int cx=(int)Math.Floor((x-OX)/S),cy=(int)Math.Floor((y-OY)/S);if(cx<0||cy<0||cx>=N||cy>=N)continue;
+   int v=raw[i];cnt[cx,cy,l]++;tot[cx,cy]++;hist[cx,cy,l,Near((v>>16)&255,(v>>8)&255,v&255)]++;}
+  var thin=new HashSet<int>{Array.IndexOf(order,"Fire Tail"),Array.IndexOf(order,"Water Tail"),Array.IndexOf(order,"Fire Flames")};
+  double area=S*S;
+  for(int cy=0;cy<N;cy++)for(int cx=0;cx<N;cx++){Own[cx,cy]=-1;
+   int best=-1;double bw=0;for(int l=0;l<nl;l++){double w=cnt[cx,cy,l]*(thin.Contains(l)?2.2:1);if(w>bw){bw=w;best=l;}}
+   bool on=tot[cx,cy]>=0.5*area||(best>=0&&thin.Contains(best)&&cnt[cx,cy,best]>=0.28*area);
+   if(!on)continue; Own[cx,cy]=best;
+   // colour: a detail colour covering a quarter of the cell wins, else the part's most common colour without its lines
+   int pc=-1,pn=0;for(int p=0;p<Pal.Length;p++){int n=0;for(int l=0;l<nl;l++)n+=hist[cx,cy,l,p];if(!Base(p)&&n>=0.25*area&&n>pn){pn=n;pc=p;}}
+   if(pc<0){int bn=-1;for(int p=0;p<Pal.Length;p++){if(p==5||p==8)continue;int n=hist[cx,cy,best,p];if(n>bn){bn=n;pc=p;}}if(bn<=0)pc=0;}
+   Col[cx,cy]=pc;}
+  // fill one-cell notches in the outline (3 of 4 sides filled) with the part above or beside
+  for(int it=0;it<2;it++)for(int cy=1;cy<N-1;cy++)for(int cx=1;cx<N-1;cx++){if(Own[cx,cy]>=0)continue;int n=0,o=-1,oc=0;int[] ddx={0,-1,1,0},ddy={-1,0,0,1};for(int k=0;k<4;k++){int m=Own[cx+ddx[k],cy+ddy[k]];if(m>=0){n++;if(o<0){o=m;oc=Col[cx+ddx[k],cy+ddy[k]];}}}if(n>=3){Own[cx,cy]=o;Col[cx,cy]=oc;}}
+  var f=new Frame(N,new List<string>(order));
+  for(int cy=0;cy<N;cy++)for(int cx=0;cx<N;cx++){int l=Own[cx,cy];if(l<0)continue;int c=Pal[(Col[cx,cy]==0&&Half(order[l])=="F")?7:Col[cx,cy]];Color cc=Color.FromArgb(255,(c>>16)&255,(c>>8)&255,c&255);
+   // shade along the edge where a part of the same half sits in front of this one
+   bool behind=false;int[] dx={1,-1,0,0},dy={0,0,1,-1};
+   for(int k=0;k<4;k++){int nx=cx+dx[k],ny=cy+dy[k];if(nx<0||ny<0||nx>=N||ny>=N)continue;int m=Own[nx,ny];if(m>l&&!(order[m]=="Water Head"&&order[l]=="Water Body")&&Half(order[m])==Half(order[l])&&Col[nx,ny]==Col[cx,cy]&&Base(Col[cx,cy]))behind=true;}
+   if(behind)cc=Color.FromArgb(255,(int)(cc.R*0.62),(int)(cc.G*0.62),(int)(cc.B*0.62));
+   f.L[order[l]][cx,cy]=cc;}
+  return f;}
+ static string Half(string s){return s.StartsWith("Water")?"W":"F";}
+ public static void Png(Color[,] a,string file,int k,bool bg){int n=a.GetLength(0);var b=new Bitmap(n*k,n*k,PixelFormat.Format32bppArgb);
+  for(int y=0;y<n*k;y++)for(int x=0;x<n*k;x++){var c=a[x/k,y/k];b.SetPixel(x,y,c.A>0?c:(bg?Color.FromArgb(255,120,200,120):Color.FromArgb(0,0,0,0)));}b.Save(file,ImageFormat.Png);}
+}

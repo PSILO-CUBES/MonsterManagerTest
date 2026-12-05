@@ -1,0 +1,31 @@
+using System; using System.Drawing; using System.Drawing.Imaging; using System.Collections.Generic;
+// Polish of the user's fixed two-headed dog (64x64): each colour area gets a soft volume (blurred mask, seams from the
+// user's own dark lines split the parts), lit from the upper left, in its own colour ramp. No outline.
+public class TdPol {
+ public static int N=64; public static Color[,] A;
+ static Color C(int h){return Color.FromArgb(255,(h>>16)&255,(h>>8)&255,h&255);}
+ static int H(Color c){return c.ToArgb()&0xFFFFFF;}
+ // ramps: deep, shadow, base, light, highlight
+ static Dictionary<int,int[]> Ramp=new Dictionary<int,int[]>{
+  {0x333333,new[]{0x202020,0x292929,0x333333,0x444444,0x575757}},
+  {0x0000B6,new[]{0x00007C,0x00009A,0x0000B6,0x0F22D2,0x2647EA}},
+  {0x890000,new[]{0x5C0000,0x700000,0x890000,0xA01208,0xB82414}},
+  {0x5C0087,new[]{0x3E005E,0x4A0070,0x5C0087,0x7012A2,0x8424B8}},
+  {0xFFE97F,new[]{0xD8BC58,0xE8D06A,0xFFE97F,0xFFF2AE,0xFFF8D0}}};
+ public static double[,] Height(Func<int,int,bool> inMat){var m=new double[N,N];for(int y=0;y<N;y++)for(int x=0;x<N;x++)m[x,y]=inMat(x,y)?1:0;
+  for(int p=0;p<2;p++){var o=new double[N,N];for(int y=0;y<N;y++)for(int x=0;x<N;x++){double s=0;int n=0;for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){int xx=x+i,yy=y+j;n++;if(xx>=0&&yy>=0&&xx<N&&yy<N)s+=m[xx,yy];}o[x,y]=s/n;}m=o;}return m;}
+ public static Color[,] Run(string src){var b=new Bitmap(src);A=new Color[N,N];var o=new Color[N,N];
+  for(int y=0;y<N;y++)for(int x=0;x<N;x++){A[x,y]=b.GetPixel(x,y);o[x,y]=A[x,y];}
+  foreach(var kv in Ramp){int mat=kv.Key;var r=kv.Value;
+   var h=Height((x,y)=>A[x,y].A>0&&H(A[x,y])==mat);
+   for(int y=0;y<N;y++)for(int x=0;x<N;x++){if(A[x,y].A==0||H(A[x,y])!=mat)continue;
+    double gx=(x+1<N?h[x+1,y]:0)-(x>0?h[x-1,y]:0),gy=(y+1<N?h[x,y+1]:0)-(y>0?h[x,y-1]:0);
+    double nx=-gx*2.6,ny=-gy*2.6,nz=1,l=Math.Sqrt(nx*nx+ny*ny+nz*nz);nx/=l;ny/=l;nz/=l;
+    double d=-0.45*nx-0.55*ny+0.7*nz;
+    int t=d>0.93?4:d>0.80?3:d>0.52?2:d>0.30?1:0;o[x,y]=C(r[t]);}}
+  // flames: a hot core where a flame pixel is surrounded by flame
+  for(int y=1;y<N-1;y++)for(int x=1;x<N-1;x++){if(H(A[x,y])!=0xFF7400)continue;int n=0;int[] dx={1,-1,0,0},dy={0,0,1,-1};for(int k=0;k<4;k++){int c=H(A[x+dx[k],y+dy[k]]);if(c==0xFF7400)n++;}if(n>=3)o[x,y]=C(0xFFC22A);}
+  return o;}
+ public static void Png(Color[,] a,string file,int k,bool bg){int n=a.GetLength(0);var b=new Bitmap(n*k,n*k,PixelFormat.Format32bppArgb);
+  for(int y=0;y<n*k;y++)for(int x=0;x<n*k;x++){var c=a[x/k,y/k];b.SetPixel(x,y,c.A>0?c:(bg?Color.FromArgb(255,120,200,120):Color.FromArgb(0,0,0,0)));}b.Save(file,ImageFormat.Png);}
+}

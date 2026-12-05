@@ -4,6 +4,7 @@ extends Node2D
 
 ## Screen pixels per art pixel, as on the ranch.
 const ART_PIXEL := 2.0
+const MonsterShade := preload("res://scripts/visuals/monster_shade.gd")
 ## How much the rings are squashed top to bottom to lie on the ground.
 const FLAT := 0.45
 
@@ -22,7 +23,7 @@ func _physics_process(_delta: float) -> void:
 
 func _draw() -> void:
 	var feet := Vector2(0.0, Monster.ART_FEET)
-	var shadow := RanchArt.texture("props/shadow")
+	var shadow := MonsterShade.shadow_for(monster.art_sprite)
 	var span := shadow.get_size() * ART_PIXEL
 	draw_texture_rect(shadow, Rect2(feet - span / 2.0, span), false)
 	if monster.is_leaping():

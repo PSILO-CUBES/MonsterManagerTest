@@ -1,0 +1,45 @@
+using System; using System.Drawing; using System.Collections.Generic; using System.Linq;
+// Yaldabaoth's nine frames at 64x64, from yaldabaoth64_idle.aseprite. Same poses as the 48 sheet, at the new size.
+// Neck split at y29 so the head (Halo, Mane, Face, Neck Top) can move. Face: near eye x37-40 y14-15, far eye x45-46 y14,
+// teeth y21-22 x39-51, lower jaw y23 x42-50, tongue x51-54 y21-24.
+public class YalAnim64 {
+ const int N=64;
+ static Color C(string h){return ColorTranslator.FromHtml(h);}
+ static Color D=C("#240918"),Fc=C("#e2d6b8"),E=C("#7d6a52"),B=C("#a68f74"),Y=C("#fff23a"),Y1=C("#ffef1a"),Gr=C("#57ff32"),Rd=C("#d8344a"),W=Color.White;
+ static Frame Split(Frame b){var order=new List<string>(b.Order);order.Insert(order.IndexOf("Mane"),"Neck Top");order.Add("Fx");var f=new Frame(N,order);
+  foreach(var n in b.Order)f.L[n]=(Color[,])b.L[n].Clone();
+  for(int y=0;y<=29;y++)for(int x=0;x<N;x++){var c=f.L["Neck"][x,y];if(c.A>0){f.L["Neck Top"][x,y]=c;f.L["Neck"][x,y]=new Color();}}
+  return f;}
+ static void Mv(Frame f,IEnumerable<string> g,int dx,int dy){foreach(var n in g)f.Shift(n,dx,dy);}
+ static bool Is(Color a,Color b){return a.A>0&&a.ToArgb()==b.ToArgb();}
+ static void Swap(Frame f,int x0,int y0,int x1,int y1,Func<Color,bool> m,Color to){for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)if(m(f.L["Face"][x,y]))f.Put("Face",x,y,to);}
+ static bool EyeC(Color c){return c.A>0&&(Is(c,Gr)||Is(c,Y));}
+ static void Tint(Frame f,string n,double k){var L=f.L[n];for(int y=0;y<N;y++)for(int x=0;x<N;x++){var c=L[x,y];if(c.A==0)continue;L[x,y]=k<1?Color.FromArgb(c.A,(int)(c.R*k),(int)(c.G*k),(int)(c.B*k)):Color.FromArgb(c.A,Math.Min(255,(int)(c.R+(255-c.R)*(k-1))),Math.Min(255,(int)(c.G+(255-c.G)*(k-1))),Math.Min(255,(int)(c.B+(255-c.B)*(k-1))));}}
+ static void Spark(Frame f,int x,int y,Color c){f.Draw("Fx",x-1,y-1,c,".#.","###",".#.");}
+ static void ShutMouth(Frame f){Swap(f,38,21,55,25,c=>c.A>0&&!Is(c,C("#7d6a52"))||Is(c,C("#7d6a52")),new Color());
+  for(int x=39;x<=51;x++)f.Put("Face",x,21,E);for(int x=41;x<=50;x++)f.Put("Face",x,22,B);for(int x=42;x<=50;x++)f.Put("Face",x,23,E);}
+ public static List<Frame> Build(Frame src){var b=Split(src);string[] all=b.Order.ToArray();
+  string[] head={"Halo","Neck Top","Mane","Face"};string[] trunk={"Tail","Body","Neck"};var fr=new List<Frame>();
+  // walk: a scuttle, legs lifting in turn, the body bobbing, the head a beat behind, the sigil bobbing
+  var w1=b.Copy();
+  var w2=b.Copy();w2.Shift("Front Legs",0,-1);Mv(w2,head,0,1);w2.Shift("Marks",0,-1);
+  var w3=b.Copy();Mv(w3,trunk,0,-1);Mv(w3,head,0,-1);
+  var w4=b.Copy();w4.Shift("Back Legs",0,-1);Mv(w4,head,0,1);w4.Shift("Marks",0,1);
+  fr.Add(w1);fr.Add(w2);fr.Add(w3);fr.Add(w4);
+  // happy: a hop, head up, eyes blazing yellow, halo bright, sparkles
+  var h=b.Copy();Swap(h,34,13,48,16,EyeC,Y);Tint(h,"Halo",1.12);Mv(h,head,1,-1);Spark(h,9,4,Y1);Spark(h,58,5,W);Mv(h,all,0,-3);fr.Add(h);
+  // sleep: head sunk, eyes shut, jaw closed, halo and sigil dim
+  var s=b.Copy();Swap(s,34,13,48,16,EyeC,E);ShutMouth(s);Tint(s,"Halo",0.6);Tint(s,"Marks",0.6);Mv(s,head,-1,4);fr.Add(s);
+  // attack: the head lunges, jaws gape wider, a bite flash
+  var a=b.Copy();for(int x=42;x<=50;x++){a.Put("Face",x,24,E);a.Put("Face",x,23,D);}Mv(a,head,3,1);
+  a.Draw("Fx",57,17,W,"#..",".#.","..#");a.Draw("Fx",58,26,W,"..#",".#.","#..");a.Put("Fx",59,22,W);a.Put("Fx",60,22,W);a.Put("Fx",61,22,W);fr.Add(a);
+  // cast: the halo blazing, the sigil flaring, eyes yellow, sparks
+  var c=b.Copy();Tint(c,"Halo",1.2);Swap(c,34,13,48,16,EyeC,Y);foreach(var p in new[]{new[]{10,8},new[]{18,8},new[]{9,18},new[]{19,18},new[]{14,7}})c.Put("Fx",p[0],p[1],Y1);
+  Spark(c,4,20,W);Spark(c,56,32,Y1);Spark(c,27,3,W);Mv(c,head,0,-1);fr.Add(c);
+  // faint: head slumped onto the body, X eyes, tongue lolling, halo dark and slipped, sigil dim
+  var t=b.Copy();Swap(t,34,13,48,16,EyeC,Fc);ShutMouth(t);t.Draw("Face",37,13,D,"#.#",".#.","#.#");t.Draw("Face",45,13,D,"#.#",".#.","#.#");
+  t.Put("Face",49,22,Rd);t.Put("Face",49,23,Rd);t.Put("Face",50,24,Rd);Tint(t,"Halo",0.45);Tint(t,"Marks",0.4);Mv(t,head,-1,8);t.Shift("Halo",0,3);t.Shift("Marks",0,5);fr.Add(t);
+  var base0=b.Flat();foreach(var f in fr)Fill(f,base0);return fr;}
+ static void Fill(Frame f,Color[,] base0){var o=f.Flat();for(int y=1;y<N-1;y++)for(int x=1;x<N-1;x++){if(Frame.On(o[x,y])||!Frame.On(base0[x,y]))continue;
+   if(Frame.On(o[x-1,y])&&Frame.On(o[x+1,y])&&o[x-1,y].A==255)f.Put("Neck",x,y,o[x-1,y]);else if(Frame.On(o[x,y-1])&&Frame.On(o[x,y+1]))f.Put("Neck",x,y,o[x,y-1]);}}
+}

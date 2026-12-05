@@ -31,6 +31,8 @@ var battles := 0
 var hatched := false
 ## Clicks an egg has had so far, out of RanchData.EGG_TAPS.
 var taps := 0
+## The species it last evolved from, "" if it has not: its kit may come from it.
+var grew_from := ""
 ## Seconds spent as an egg.
 var brooded := 0.0
 ## Seconds lived since hatching.
@@ -213,6 +215,7 @@ func _evolve() -> String:
 	var was_named_so := nickname == _form_name()
 	# A dyed baby into a dyed form keeps its own colour, as Slimie does into Chubby.
 	var keeps_dye := SpriteData.is_dyed(sprite) and SpriteData.is_dyed(branch["sprite"])
+	grew_from = species_id
 	sprite = branch["sprite"]
 	species_id = branch["sprite"]
 	if not keeps_dye:
@@ -254,6 +257,7 @@ func _reincarnate() -> String:
 	if was_named_so:
 		nickname = EvolutionData.TREES[root]["name"]
 	stage = "baby"
+	grew_from = ""
 	stats = _species_stats()
 	stage_stats = stats.duplicate()
 	stage_since = lived

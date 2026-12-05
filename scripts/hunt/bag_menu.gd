@@ -75,7 +75,8 @@ func _card(monster: RaisedMonster, is_fresh: bool) -> PanelContainer:
 	var portrait := Sprite2D.new()
 	window.add_child(portrait)
 	MonsterShade.show_portrait(portrait, monster.sprite, Vector2((CARD.x - 36.0) / 2.0, 114.0),
-			1.0, Color.WHITE, monster.color())
+			MonsterShade.fit_shrink(monster.sprite, Vector2(CARD.x - 36.0, 114.0)), Color.WHITE,
+			monster.color())
 	column.add_child(window)
 
 	var release := Button.new()

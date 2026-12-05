@@ -47,6 +47,7 @@ const HIDE_SECONDS := Vector2(8.0, 16.0)
 const DUCK_SECONDS := 0.4
 const CreatureScene := preload("res://scenes/creature_view.tscn")
 const Hearts := preload("res://scripts/ranch/hearts.gd")
+const MonsterShade := preload("res://scripts/visuals/monster_shade.gd")
 const HP_BAR := Vector2(72.0, 9.0)
 
 ## Who it is, an entry of HuntData.NODES[...]["wild"].
@@ -606,7 +607,7 @@ func _nearest_food() -> RanchItem:
 
 
 func _draw() -> void:
-	var shadow := RanchArt.texture("props/shadow")
+	var shadow := MonsterShade.shadow_for(entry["sprite"])
 	# Smaller than the picture's own size: these are small monsters on open ground.
 	var span := (shadow.get_size() * 0.6).round() * RanchArt.PX
 	draw_texture_rect(shadow, Rect2(RanchArt.snap(Vector2(0.0, RanchArt.FEET) - span / 2.0), span), false)

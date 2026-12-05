@@ -5,6 +5,8 @@ const SHADER := preload("res://scripts/visuals/monster_shade.gdshader")
 
 ## One material per sheet, and per colour of a "dyed" one, made the first time it is needed.
 static var _materials := {}
+## What each sheet's standing frame covers, in sheet pixels, measured once.
+static var _sizes := {}
 
 
 ## `sprite` is a sheet in sprite_data.gd. `dye` is the monster's own colour, which only
@@ -44,6 +46,36 @@ static func show_portrait(node: Sprite2D, sprite: String, feet: Vector2,
 	node.position = (feet - sheet["feet"] * scale_by).round()
 	node.self_modulate = tint
 	node.material = material_for(sprite, dye)
+
+
+## The shadow a monster throws: the usual one, or a wider one under a big monster,
+## so that it still looks like it stands on the ground.
+static func shadow_for(sprite: String) -> Texture2D:
+	var usual := RanchArt.texture("props/shadow")
+	# In art pixels, as it is on the ranch.
+	var painted: float = _size_of(sprite).x * SpriteData.SHEETS[sprite]["scale"] / RanchArt.PX
+	var width := roundi(painted * 0.65)
+	return RoomPainter.shadow(width) if width > usual.get_width() else usual
+
+
+## `shrink`, or as much less as a still picture needs to fit in `room`, in steps
+## of a third of it so that its pixels stay even.
+static func fit_shrink(sprite: String, room: Vector2, shrink := 1.0) -> float:
+	var span: Vector2 = _size_of(sprite) * SpriteData.SHEETS[sprite]["scale"] * shrink
+	var thirds := 3
+	while thirds > 1 and (span.x * thirds / 3.0 > room.x or span.y * thirds / 3.0 > room.y):
+		thirds -= 1
+	return shrink * thirds / 3.0
+
+
+static func _size_of(sprite: String) -> Vector2:
+	if not _sizes.has(sprite):
+		var sheet: Dictionary = SpriteData.SHEETS[sprite]
+		var cell := Vector2i(sheet["cell"], sheet["cell"])
+		var frame: Vector2i = sheet["idle"][0]
+		var image := RanchArt.texture("sprites/" + sprite).get_image()
+		_sizes[sprite] = Vector2(image.get_region(Rect2i(frame * cell, cell)).get_used_rect().size)
+	return _sizes[sprite]
 
 
 ## Which rows each frame of a sheet covers, as the shader reads them.

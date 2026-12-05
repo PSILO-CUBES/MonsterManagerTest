@@ -1,0 +1,55 @@
+using System; using System.Drawing; using System.Collections.Generic; using System.Linq;
+// 9-frame sheet for the standing snow fox (64x64, cell 128), from Fox3's layered idle. Three bigger psychic shards
+// float around it and move every frame. Face details ride on the head; the body holds copies under each joint.
+public class FoxAnim {
+ static Color C(string h){return ColorTranslator.FromHtml("#"+h);}
+ static string[] Legs={"Far Hind Leg","Far Front Leg","Near Hind Leg","Near Front Leg"};
+ static string[] Up={"Tail","Body","Head"};
+ public static int[][] Base={new[]{5,31},new[]{40,9},new[]{56,46}};
+ public static Frame Idle(){var f=Fox3.Run();var d=f.L["Details"];
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){var c=d[x,y];if(c.A==0)continue;string to=y<=27?"Head":Legs.FirstOrDefault(l=>f.L[l][x,y].A>0)??"Body";f.L[to][x,y]=c;d[x,y]=Color.Empty;}
+  f.L["Fx"]=new Color[64,64];
+  // the body keeps the neck under the head
+  var h=f.L["Head"];for(int y=18;y<64;y++)for(int x=0;x<64;x++)if(h[x,y].A>0&&f.L["Body"][x,y].A==0){bool near=false;for(int j=-2;j<=2&&!near;j++)for(int i=-2;i<=2;i++){int X=x+i,Y=y+j;if(X>=0&&Y>=0&&X<64&&Y<64&&f.L["Body"][X,Y].A>0&&h[X,Y].A==0){near=true;break;}}if(near)f.L["Body"][x,y]=h[x,y];}
+  return f;}
+ // a shard: pale ice diamond lit from the upper left, magenta core; dim for sleep/faint
+ static void Shard(Frame f,int x,int y,bool dim){string A="F9FBFF",B="CDEBFA",Cc="9FC8E8",D="7EA6CC",M1=dim?"9A5A8E":"FF4AD6",M2=dim?"6E3E68":"E000BC";
+  string[] rows={"...A...","..ABC..",".ABBCC.","ABBMCCD",".BMNCD.",".BBNCD.","..BCD..","...D..."};
+  for(int j=0;j<rows.Length;j++)for(int i=0;i<7;i++){char ch=rows[j][i];if(ch=='.')continue;string col=ch=='A'?A:ch=='B'?B:ch=='C'?Cc:ch=='D'?D:ch=='M'?M1:M2;f.Put("Fx",x-3+i,y-4+j,C(col));}}
+ static void Shards(Frame f,int[][] p,bool dim){foreach(var s in p)Shard(f,s[0],s[1],dim);}
+ static int[][] Off(int dx,int dy,int dx2,int dy2,int dx3,int dy3){return new[]{new[]{Base[0][0]+dx,Base[0][1]+dy},new[]{Base[1][0]+dx2,Base[1][1]+dy2},new[]{Base[2][0]+dx3,Base[2][1]+dy3}};}
+ static void Glow(Frame f,int x,int y){foreach(var p in new[]{new[]{-5,0},new[]{5,0},new[]{0,-6},new[]{0,5},new[]{-3,-4},new[]{3,-4},new[]{-3,4},new[]{3,4}})f.Put("Fx",x+p[0],y+p[1],C("FF9AEC"));}
+ static void EyesShut(Frame f){var w=C("E3E9F3");for(int y=16;y<=17;y++){for(int x=20;x<=23;x++)f.Put("Head",x,y,w);for(int x=13;x<=15;x++)f.Put("Head",x,y,w);}
+  foreach(var p in new[]{20,17,21,17,22,17,23,16,14,17,15,17})f.Put("Head",0,0,Color.Empty);
+  int[] l={20,17,21,17,22,17,23,16,13,17,14,17,15,17};for(int i=0;i<l.Length;i+=2)f.Put("Head",l[i],l[i+1],C("3A2E52"));}
+ static void EyesHappy(Frame f){var w=C("E3E9F3");for(int y=16;y<=17;y++){for(int x=20;x<=23;x++)f.Put("Head",x,y,w);for(int x=13;x<=15;x++)f.Put("Head",x,y,w);}
+  int[] l={20,17,21,16,22,16,23,17,13,17,14,16,15,17};for(int i=0;i<l.Length;i+=2)f.Put("Head",l[i],l[i+1],C("3A2E52"));}
+ static void Recolor(Frame f,string layer,string from,string to){var a=f.L[layer];var cf=C(from).ToArgb();for(int y=0;y<64;y++)for(int x=0;x<64;x++)if(a[x,y].A>0&&a[x,y].ToArgb()==cf)a[x,y]=C(to);}
+ public static List<Frame> Build(Frame idle){var fr=new List<Frame>();Frame f;
+  f=idle.Copy();Shards(f,Off(0,0,0,0,0,0),false);fr.Add(f);
+  // walk: diagonal pairs step forward (left), body bobs between, tail sways, shards drift
+  f=idle.Copy();f.Shift("Near Front Leg",-1,-1);f.Shift("Far Hind Leg",-1,-1);f.Shift("Tail",1,0);Shards(f,Off(0,-1,1,0,0,1),false);fr.Add(f);
+  f=idle.Copy();f.Squash(Up,44,1);Shards(f,Off(0,-1,1,-1,0,0),false);fr.Add(f);
+  f=idle.Copy();f.Shift("Far Front Leg",-1,-1);f.Shift("Near Hind Leg",-1,-1);f.Shift("Tail",-1,0);Shards(f,Off(0,0,0,-1,0,-1),false);fr.Add(f);
+  // happy: head up, smiling eyes, tail flicks, shards spread with sparkles
+  f=idle.Copy();EyesHappy(f);f.Shift("Head",0,-1);f.Shift("Tail",1,-1);var hp=Off(-1,-2,0,-2,2,-2);Shards(f,hp,false);foreach(var s in hp)Glow(f,s[0],s[1]);fr.Add(f);
+  // sleep: lies down, head low, eyes shut, shards dim and settle, z's
+  f=idle.Copy();EyesShut(f);f.Squash(Up.Concat(Legs),57,4);f.Shift("Head",0,2);Shards(f,Off(1,10,4,11,-2,8),true);
+  foreach(var p in new[]{30,4,31,4,32,4,31,5,30,6,31,6,32,6, 34,1,35,1,35,2,34,3,35,3})f.Put("Fx",0,0,Color.Empty);
+  int[] z={29,8,30,8,31,8,30,9,29,10,30,10,31,10, 33,5,34,5,34,6,33,7,34,7};for(int i=0;i<z.Length;i+=2)f.Put("Fx",z[i],z[i+1],C("CDEBFA"));f.L["Fx"][0,0]=Color.Empty;fr.Add(f);
+  // attack: braces and lunges, the shards shoot ahead of the snout in a line, eyes and gem flare
+  f=idle.Copy();foreach(var l in new[]{"Head","Body","Tail"})f.Shift(l,-1,0);f.Shift("Head",-1,1);f.Shift("Near Front Leg",-1,0);f.Shift("Far Front Leg",-1,0);
+  Recolor(f,"Head","E000BC","FF4AD6");var ap=new[]{new[]{3,14},new[]{3,24},new[]{3,34}};Shards(f,ap,false);
+  foreach(var s in ap)for(int k=4;k<=7;k++)f.Put("Fx",s[0]+k,s[1],C(k<6?"FF9AEC":"FF4AD6"));fr.Add(f);
+  // cast: head raised, shards in a ring over the head, the gem blazes
+  f=idle.Copy();f.Shift("Head",0,-1);Recolor(f,"Head","E000BC","FF4AD6");var cp=new[]{new[]{10,6},new[]{30,4},new[]{20,-0+3}};
+  cp=new[]{new[]{8,9},new[]{34,6},new[]{6,30}};Shards(f,cp,false);foreach(var s in cp)Glow(f,s[0],s[1]);
+  foreach(var p in new[]{new[]{16,10},new[]{19,6},new[]{22,10},new[]{19,14}})f.Put("Fx",p[0],p[1],C("FF9AEC"));fr.Add(f);
+  // faint: collapses, head down, eyes shut, shards fall dim to the ground
+  f=idle.Copy();EyesShut(f);f.Squash(Up.Concat(Legs),57,8);f.Shift("Head",-1,3);f.Shift("Tail",0,2);Shards(f,new[]{new[]{5,57},new[]{13,50},new[]{59,57}},true);fr.Add(f);
+  foreach(var g in fr)for(int k=0;k<3;k++)Fill(g,idle);
+  return fr;}
+ static void Fill(Frame f,Frame idle){var a=f.Flat();var ia=idle.Flat();var fx=f.L["Fx"];for(int y=1;y<63;y++)for(int x=1;x<63;x++){if(a[x,y].A>0)continue;bool nearFx=false;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)if(fx[x+i,y+j].A>0)nearFx=true;if(nearFx)continue;
+  var nb=new[]{a[x-1,y],a[x+1,y],a[x,y-1],a[x,y+1]};int s=nb.Count(c=>c.A>0);int si=(ia[x-1,y].A>0?1:0)+(ia[x+1,y].A>0?1:0)+(ia[x,y-1].A>0?1:0)+(ia[x,y+1].A>0?1:0);if(s<3||(ia[x,y].A==0&&si>=3))continue;
+  Color best=Color.Empty;int bl=9999;foreach(var c in nb){if(c.A==0||c.B<c.R)continue;int l=c.R+c.G+c.B;if(l<bl){bl=l;best=c;}}if(best!=Color.Empty)f.L["Body"][x,y]=best;}}
+}

@@ -1,0 +1,50 @@
+using System; using System.Drawing; using System.Collections.Generic; using System.Linq;
+// 9-frame sheet for the bell warden (64x64, cell 128), from art_preview/bell_warden_idle.png. Parts by position and
+// colour: bell (with crown, rim and patina), eyes, chain, ball, left foot, right foot. The chain bends (sheared from its
+// top) so it stays fixed to the bell when the ball swings.
+public class BellAnim {
+ public static string[] Order={"Left Foot","Right Foot","Chain","Bell","Eyes","Ball","Fx"};
+ static bool Grey(Color c){return Math.Abs(c.R-c.B)<24&&Math.Abs(c.R-c.G)<24&&c.R<200;}
+ static bool Teal(Color c){return c.G>150&&c.B>120&&c.R<200;}
+ static string Part(int x,int y,Color c){
+  double bx=x+0.5-7.5,by=y+0.5-53.5;if(bx*bx+by*by<=7.6*7.6&&Grey(c)&&x<=15)return "Ball";
+  if(y>=54&&Grey(c))return x<32?"Left Foot":"Right Foot";
+  if(x<=15&&y>=26&&y<=47&&Grey(c))return "Chain";
+  if(x>=33&&x<=47&&y>=28&&y<=33&&(Teal(c)||c.R>220))return "Eyes";
+  return "Bell";}
+ public static Frame Idle(string png){var b=new Bitmap(png);var f=new Frame(64,new List<string>(Order));
+  var win=b.GetPixel(40,36);for(int y=0;y<64;y++)for(int x=0;x<64;x++){var c=b.GetPixel(x,y);if(c.A==0)continue;var p=Part(x,y,c);f.L[p][x,y]=c;if(p=="Eyes")f.L["Bell"][x,y]=win;}return f;}
+ static Color C(string h){return ColorTranslator.FromHtml("#"+h);}
+ static string[] Top={"Bell","Eyes","Chain","Ball"};
+ static void Shear(Frame f,string l,int y0,int y1,int dxBottom){var s=f.L[l];var o=new Color[64,64];for(int y=0;y<64;y++)for(int x=0;x<64;x++){if(s[x,y].A==0)continue;int dx=y<=y0?0:y>=y1?dxBottom:(int)Math.Round(dxBottom*(double)(y-y0)/(y1-y0));int X=x+dx;if(X>=0&&X<64)o[X,y]=s[x,y];}f.L[l]=o;}
+ static void Swing(Frame f,int dx,int dy){Shear(f,"Chain",28,47,dx);if(dy!=0)f.Shift("Chain",0,0);f.Shift("Ball",dx,dy);}
+ public static Color Glow;
+ static void EyeDraw(Frame f,int[] pts){f.L["Eyes"]=new Color[64,64];for(int i=0;i<pts.Length;i+=2)f.Put("Eyes",pts[i],pts[i+1],Glow);}
+ static void Arc(Frame f,double cx,double cy,double r,double a0,double a1,string col){for(double a=a0;a<=a1;a+=1.5){double t=a*Math.PI/180;int x=(int)Math.Round(cx+r*Math.Cos(t)),y=(int)Math.Round(cy+r*Math.Sin(t));if(x>=0&&y>=0&&x<64&&y<64)f.Put("Fx",x,y,C(col));}}
+ public static List<Frame> Build(Frame idle){var fr=new List<Frame>();Frame f;
+  Glow=Color.Empty;var e=idle.L["Eyes"];for(int y=0;y<64&&Glow==Color.Empty;y++)for(int x=0;x<64;x++)if(e[x,y].A>0&&e[x,y].R<200){Glow=e[x,y];break;}
+  fr.Add(idle.Copy());
+  // walk: one foot steps, the bell drops onto it, the other foot steps; the ball swings against the step
+  f=idle.Copy();f.Shift("Left Foot",1,-1);Swing(f,1,0);fr.Add(f);
+  f=idle.Copy();f.Squash(Top,54,1);Swing(f,0,0);fr.Add(f);
+  f=idle.Copy();f.Shift("Right Foot",1,-1);Swing(f,-1,0);fr.Add(f);
+  // happy: hops, eyes smile, the bell rings
+  f=idle.Copy();foreach(var l in Order)if(l!="Fx")f.Shift(l,0,-2);Swing(f,-1,-1);
+  EyeDraw(f,new[]{35,31,36,30,37,30,38,31, 43,31,44,30,45,30,46,31});
+  Arc(f,32,8,14,-40,-10,"F4D58A");Arc(f,32,8,14,190,220,"F4D58A");Arc(f,32,8,17,-35,-15,"F9E8B8");Arc(f,32,8,17,195,215,"F9E8B8");fr.Add(f);
+  // sleep: settles low on its feet, eyes shut to lines, z's
+  f=idle.Copy();f.Squash(Top,54,2);EyeDraw(f,new[]{35,33,36,33,37,33,38,33, 43,33,44,33,45,33,46,33});
+  int[] z={52,6,53,6,54,6,53,7,52,8,53,8,54,8, 56,2,57,2,57,3,56,4,57,4};for(int i=0;i<z.Length;i+=2)f.Put("Fx",z[i],z[i+1],C("CFF5EC"));fr.Add(f);
+  // attack: leans in, the ball swings up behind, a ring of sound blasts forward
+  f=idle.Copy();foreach(var l in Top)f.Shift(l,1,0);Swing(f,-2,-7);
+  Arc(f,40,32,22,-45,45,"7EE8D0");Arc(f,40,32,25,-40,40,"CFF5EC");Arc(f,40,32,22.5,-45,45,"7EE8D0");fr.Add(f);
+  // cast: rings out, waves on both sides, eyes blaze
+  f=idle.Copy();f.Squash(Top,54,-1);var gl=Glow;Glow=C("CFF5EC");EyeDraw(f,new[]{35,30,36,30,37,31,38,31,36,31, 43,31,44,31,45,30,46,30,45,31});Glow=gl;
+  Arc(f,33,30,30,-30,30,"7EE8D0");Arc(f,33,30,30,150,210,"7EE8D0");Arc(f,33,30,33,-22,22,"CFF5EC");Arc(f,33,30,33,158,202,"CFF5EC");
+  Arc(f,32,5,4,180,360,"F4D58A");fr.Add(f);
+  // faint: slumps flat on its feet, eyes go to x's, the ball rolls off to the side
+  f=idle.Copy();f.Squash(Top.Where(l=>l!="Ball").ToArray(),54,4);Swing(f,-1,0);f.Shift("Ball",-1,1);
+  EyeDraw(f,new[]{35,32,37,34,36,33,35,34,37,32, 43,32,45,34,44,33,43,34,45,32});fr.Add(f);
+  return fr;}
+ public static string Where(Frame f,Frame idle){var a=f.Flat();var ia=idle.Flat();var s="";for(int y=1;y<63;y++)for(int x=1;x<63;x++){if(a[x,y].A>0)continue;int n=(a[x-1,y].A>0?1:0)+(a[x+1,y].A>0?1:0)+(a[x,y-1].A>0?1:0)+(a[x,y+1].A>0?1:0);int si=(ia[x-1,y].A>0?1:0)+(ia[x+1,y].A>0?1:0)+(ia[x,y-1].A>0?1:0)+(ia[x,y+1].A>0?1:0);if(n>=3&&!(ia[x,y].A==0&&si>=3))s+=x+","+y+" ";}return s;}
+}

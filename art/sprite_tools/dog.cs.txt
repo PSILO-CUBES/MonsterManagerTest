@@ -1,0 +1,63 @@
+using System; using System.Drawing; using System.Collections.Generic;
+// The two-headed dog, one idle at 48x48, from the user's drawing, rearranged a little so it reads:
+// one sitting body, the black hellhound half crouched on the left snarling left (fire on its ear and head, red mouth,
+// spiked collars on its legs), the calm blue half sitting on the right looking right; two tails behind on the right:
+// blue with a purple tip, black with a flame tip. Light from the upper left, no outline.
+public class Dog {
+ static Color C(string h){return ColorTranslator.FromHtml(h);}
+ static Color[] Bl={C("#3442ec"),C("#1420c8"),C("#0a10a8"),C("#070c84"),C("#04065a")};
+ static Color[] Bk={C("#6a6a72"),C("#4a4a52"),C("#38383e"),C("#28282c"),C("#18181a")};
+ static Color Rd=C("#8a0000"),Rd2=C("#5a0000"),Eye=C("#e01818"),Fg=C("#d8d8d8"),Fg2=C("#9a9a9a"),F1=C("#ffb000"),F2=C("#ff7400"),F3=C("#c03000"),
+  Cr=C("#fee87e"),Cr2=C("#d8c060"),Ey=C("#a8d8ff"),Nk=C("#101014"),Pu=C("#7a20b0"),Pu2=C("#5b0087"),Cl=C("#121212"),Sp=C("#c8c8c8");
+ static double Light(double nx,double ny){double nz=Math.Sqrt(Math.Max(0,1-nx*nx-ny*ny));return -0.45*nx-0.55*ny+0.7*nz;}
+ static Color Pick(Color[] P,double l){return l>0.8?P[0]:l>0.5?P[1]:l>0.2?P[2]:l>-0.15?P[3]:P[4];}
+ static void Ell(Frame f,string ly,double cx,double cy,double rx,double ry,Color[] P){for(int y=0;y<48;y++)for(int x=0;x<48;x++){double nx=(x-cx)/rx,ny=(y-cy)/ry;if(nx*nx+ny*ny>1)continue;f.Put(ly,x,y,Pick(P,Light(nx*0.85,ny*0.85)));}}
+ static void Tube(Frame f,string ly,double[,] p,Color[] P){
+  for(int y=0;y<48;y++)for(int x=0;x<48;x++){double best=1e9,bt=0;
+   for(int i=0;i+1<p.GetLength(0);i++){double ax=p[i,0],ay=p[i,1],bx=p[i+1,0],by=p[i+1,1];double vx=bx-ax,vy=by-ay,L2=vx*vx+vy*vy;double u=Math.Max(0,Math.Min(1,((x-ax)*vx+(y-ay)*vy)/L2));
+    double cx=ax+vx*u,cy=ay+vy*u,dx=x-cx,dy=y-cy,d=Math.Sqrt(dx*dx+dy*dy);double r=p[i,2]+(p[i+1,2]-p[i,2])*u;
+    if(d/r<best){best=d/r;double L=Math.Sqrt(L2);double nx=-vy/L,ny=vx/L;if(nx*0.6+ny*0.8>0){nx=-nx;ny=-ny;}bt=(dx*nx+dy*ny)/r;}}
+   if(best>1)continue;f.Put(ly,x,y,bt>0.6?P[1]:bt>0.1?P[2]:bt>-0.5?P[3]:P[4]);if(bt>0.85&&best>0.7)f.Put(ly,x,y,P[0]);}}
+ static void Tri(Frame f,string ly,double ax,double ay,double bx,double by,double cx,double cy,Color c){for(int y=0;y<48;y++)for(int x=0;x<48;x++){double X=x+0.5,Y=y+0.5;double d1=(X-bx)*(ay-by)-(ax-bx)*(Y-by),d2=(X-cx)*(by-cy)-(bx-cx)*(Y-cy),d3=(X-ax)*(cy-ay)-(cx-ax)*(Y-ay);if(!((d1<0||d2<0||d3<0)&&(d1>0||d2>0||d3>0)))f.Put(ly,x,y,c);}}
+ static void Flame(Frame f,string ly,int x,int y,int h){string[] t=h>=5?new[]{"..o..",".oo..",".oyo.","oyyo.","oyyoo","ryyor",".rrr."}:h>=4?new[]{".o..",".oo.","oyyo","ryyr",".rr."}:new[]{".o.","oyo","ror"};
+  int x0=x-t[0].Length/2,y0=y-t.Length+1;for(int j=0;j<t.Length;j++)for(int i=0;i<t[j].Length;i++){char ch=t[j][i];if(ch=='.')continue;f.Put(ly,x0+i,y0+j,ch=='y'?F1:ch=='o'?F2:F3);}}
+ public static Frame Build(){var f=new Frame(48,new List<string>{"Black Tail","Blue Tail","Blue Body","Blue Leg","Black Body","Black Legs","Blue Head","Black Head","Fire"});
+  // tails, behind on the right
+  Tube(f,"Black Tail",new double[,]{{36,44,1.9},{41,44,1.7},{45,41,1.5},{46,36,1.3},{45,32,1.1}},Bk);Flame(f,"Black Tail",45,31,5);
+  Tube(f,"Blue Tail",new double[,]{{37,38,1.9},{41,35,1.7},{43,29,1.5},{42,24,1.3},{40,21,1.1}},Bl);
+  foreach(var p in new[]{new[]{40,21},new[]{41,21},new[]{40,22},new[]{41,22},new[]{42,23},new[]{41,23},new[]{42,24},new[]{43,24},new[]{40,20}})if(f.L["Blue Tail"][p[0],p[1]].A>0)f.Put("Blue Tail",p[0],p[1],p[0]+p[1]<63?Pu:Pu2);
+  // blue half: haunch, chest and neck rising to the right, front leg and paw
+  Ell(f,"Blue Body",32,38,7.5,7.5,Bl);
+  Tube(f,"Blue Body",new double[,]{{29,38,6},{29,28,5.5},{30,20,4.4},{32,13,3.4}},Bl);
+  Tube(f,"Blue Leg",new double[,]{{33,30,2.5},{34,38,2.3},{34,44,2.1}},Bl);Ell(f,"Blue Leg",35.5,45.2,3.2,1.6,Bl);
+  foreach(int x in new[]{34,36,38})f.Put("Blue Leg",x,46,Bl[4]);
+  // blue head: skull, muzzle to the right, black nose, calm pale eye, two ears (cream inside the tall one), a smirk
+  Tri(f,"Blue Head",27.5,0,27,8,32,7,Bl[2]);Tri(f,"Blue Head",28.2,2.5,28.3,7.5,30.8,7,Cr);f.Put("Blue Head",28,3,Cr2);
+  Tri(f,"Blue Head",35,1,32,7,36.5,7,Bl[3]);
+  Ell(f,"Blue Head",32,9.5,4.6,4.0,Bl);Tube(f,"Blue Head",new double[,]{{34,10.5,2.6},{40,12,1.7}},Bl);
+  f.Put("Blue Head",41,11,Nk);f.Put("Blue Head",42,11,Nk);f.Put("Blue Head",41,12,Nk);f.Put("Blue Head",40,10,Bl[1]);
+  for(int x=35;x<=39;x++)f.Put("Blue Head",x,13,Bl[4]);f.Put("Blue Head",40,12,Bl[4]);f.Put("Blue Head",34,12,Bl[4]);
+  f.Put("Blue Head",34,8,Ey);f.Put("Blue Head",35,8,Nk);f.Put("Blue Head",33,7,Bl[4]);f.Put("Blue Head",34,7,Bl[4]);f.Put("Blue Head",35,7,Bl[4]);
+  // black half: body crouched to the left, in front of the blue at the seam
+  Tube(f,"Black Body",new double[,]{{27,38,5.5},{23,30,5.8},{18,23,4.6},{14,19,3.6}},Bk);
+  // black front legs, reaching forward, spiked collars, claws
+  Tube(f,"Black Legs",new double[,]{{20,29,2.8},{15,37,2.4},{12,44,2.1}},Bk);Ell(f,"Black Legs",10.5,45.3,3.2,1.5,Bk);
+  Tube(f,"Black Legs",new double[,]{{25,34,2.6},{22,40,2.2},{20,44,2.0}},Bk);Ell(f,"Black Legs",18.8,45.3,3.0,1.5,Bk);
+  foreach(var c in new[]{new[]{7,46},new[]{9,47},new[]{11,47},new[]{16,46},new[]{18,47},new[]{20,47}})f.Put("Black Legs",c[0],c[1],Fg2);
+  for(int x=11;x<=15;x++){f.Put("Black Legs",x,40,Cl);f.Put("Black Legs",x,41,Cl);}f.Put("Black Legs",11,39,Sp);f.Put("Black Legs",13,39,Sp);f.Put("Black Legs",15,39,Sp);f.Put("Black Legs",10,41,Sp);
+  for(int x=19;x<=23;x++){f.Put("Black Legs",x,41,Cl);f.Put("Black Legs",x,42,Cl);}f.Put("Black Legs",19,40,Sp);f.Put("Black Legs",21,40,Sp);f.Put("Black Legs",23,40,Sp);
+  // black head: snarling to the left, jaws wide, red inside, fangs, a red eye under a heavy brow, a pointed ear with red inside
+  Tri(f,"Black Head",15,4,12,13,18.5,13,Bk[2]);Tri(f,"Black Head",15,6.5,13.6,12.5,16.8,12.5,Rd);
+  Ell(f,"Black Head",13,16.5,4.6,4.0,Bk);
+  Tube(f,"Black Head",new double[,]{{11,16.5,2.4},{5,17,1.8}},Bk);                      // upper jaw
+  Tube(f,"Black Head",new double[,]{{12,21,1.6},{7,23,1.3}},Bk);                         // lower jaw, dropped
+  for(int y=19;y<=22;y++)for(int x=6;x<=12;x++){if(f.L["Black Head"][x,y].A>0&&y<21)continue;if(x<7+(y-19)&&y>19)continue;if(y==22&&x>11)continue;f.Put("Black Head",x,y,y<21?Rd:Rd2);}
+  for(int x=6;x<=11;x++)f.Put("Black Head",x,19,Rd);
+  f.Put("Black Head",4,17,Nk);f.Put("Black Head",4,18,Nk);f.Put("Black Head",3,17,Nk);
+  foreach(var p in new[]{new[]{6,19},new[]{8,19},new[]{10,19},new[]{6,20},new[]{10,20}})f.Put("Black Head",p[0],p[1],Fg);
+  f.Put("Black Head",8,22,Fg);f.Put("Black Head",10,21,Fg2);f.Put("Black Head",11,18,Bk[4]);
+  f.Put("Black Head",12,15,Eye);f.Put("Black Head",11,15,Rd2);f.Put("Black Head",11,14,Bk[4]);f.Put("Black Head",12,14,Bk[4]);f.Put("Black Head",13,14,Bk[4]);f.Put("Black Head",14,13,Bk[4]);
+  // fire on the ear tip and along the head
+  Flame(f,"Fire",15,4,5);Flame(f,"Fire",11,12,4);Flame(f,"Fire",18,12,3);Flame(f,"Fire",9,13,3);
+  return f;}
+}

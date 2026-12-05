@@ -1,0 +1,21 @@
+Add-Type -Path segm.cs,twparts.cs,anim48.cs,tdpx.cs -ReferencedAssemblies System.Drawing
+[TwParts]::Run('tw/src.png','C:\Users\lSpir\AppData\Local\Temp\claude\s\243923709480\scratchpad\tw',850,700) | Out-Null
+$f=[TdPx]::Run()
+function C($h){ [System.Drawing.Color]::FromArgb([int]('0xFF'+$h)) }
+$blk=C '000000'; $nav=C '000089'; $red=C '890000'; $lb=C '9FD3F0'
+# noses
+foreach($p in @(@(8,30),@(9,30),@(8,31))){ $f.Put('Fire Head',$p[0],$p[1],$blk) }
+foreach($p in @(@(48,15),@(49,15),@(48,16),@(49,16))){ $f.Put('Water Head',$p[0],$p[1],$blk) }
+# eyes: fire red with the pupil in front, water pale blue with the pupil in front
+$f.Put('Fire Head',16,26,$blk); $f.Put('Fire Head',17,26,$red)
+$f.Put('Water Head',40,11,$lb); $f.Put('Water Head',41,11,$blk)
+# the far blue ear, a clean darker triangle behind the head
+$f.Clear('Water Ears',41,3,46,7); $f.Clear('Water Head',41,3,46,7)
+foreach($p in @(@(44,4),@(44,5),@(43,6),@(44,6),@(42,7),@(43,7),@(44,7),@(45,7))){ $f.Put('Water Ears',$p[0],$p[1],$nav) }
+# the white gap inside the fire haunch, as in the drawing
+foreach($p in @(@(29,45),@(29,46),@(28,47),@(28,48),@(28,49),@(28,50),@(28,51))){ foreach($n in $f.Order){ $f.Clear($n,$p[0],$p[1],$p[0],$p[1]) } }
+$flat=$f.Flat()
+$S='C:\Users\lSpir\AppData\Local\Temp\claude\s\243923709480\scratchpad\tw'
+[TdPx]::Png($flat,"$S\px.png",1,$false); [TdPx]::Png($flat,"$S\px_big.png",8,$true)
+$fr=New-Object 'System.Collections.Generic.List[Frame]'; $fr.Add($f)
+[Anim48]::Ase($fr,"$S\px.aseprite") | Out-Null

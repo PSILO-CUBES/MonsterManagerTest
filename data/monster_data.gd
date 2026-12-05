@@ -179,77 +179,176 @@ const MONSTERS := {
 		"name": "Mourner", "color": Color("1e1e1e"),
 		"stats": {"hp": 52, "mp": 45, "atk": 8, "def": 6, "int": 4, "wis": 10, "speed": 4},
 		"stamina": 10, "bond": 8, "attack": "wail_slam", "special": "tears",
+		"passive": "grief", "own_attack": true, "heir_of": "sob",
 	},
 	"snoobb": {
 		"name": "Snoobb", "color": Color(0.41, 0.42, 0.42),
 		"stats": {"hp": 80, "mp": 40, "atk": 9, "def": 9, "int": 7, "wis": 7, "speed": 4},
-		"stamina": 10, "bond": 0, "attack": "slam", "special": "", "passive": "mitosis",
+		"stamina": 10, "bond": 0, "attack": "slam", "special": "body_impact",
+		"own_special": true, "heir_of": "chubby",
 	},
 	"crasher": {
 		"name": "Crasher", "color": Color("6abe30"),
 		"stats": {"hp": 62, "mp": 10, "atk": 15, "def": 12, "int": 1, "wis": 2, "speed": 7},
-		"stamina": 10, "bond": 0, "attack": "bite", "special": "", "passive": "thorns",
+		"stamina": 10, "bond": 0, "attack": "bite", "special": "rampage",
+		"own_special": true, "heir_of": "gablino",
 	},
 	"abomination": {
 		"name": "Abomination", "color": Color("8a1155"),
 		"stats": {"hp": 44, "mp": 26, "atk": 6, "def": 4, "int": 14, "wis": 4, "speed": 9},
-		"stamina": 10, "bond": 8, "attack": "mind_shot", "special": "light_burst",
+		"stamina": 10, "bond": 8, "attack": "mind_shot", "special": "fright",
+		"own_special": true, "heir_of": "skopt",
+	},
+	# The first veteran, from Abomination. Stats are placeholders.
+	"yaldabaoth": {
+		"name": "Yaldabaoth", "color": Color("8a1155"),
+		"stats": {"hp": 54, "mp": 32, "atk": 8, "def": 6, "int": 18, "wis": 6, "speed": 10},
+		"stamina": 12, "bond": 8, "attack": "mind_shot", "special": "fright",
+		"heir_of": "abomination",
+	},
+	# From Fire Dog or Mach. A working name, and the stats are placeholders.
+	"twin_dog": {
+		"name": "Twin Dog", "color": Color("2a2ac0"),
+		"stats": {"hp": 54, "mp": 24, "atk": 18, "def": 7, "int": 9, "wis": 7, "speed": 19},
+		"stamina": 12, "bond": 8, "attack": "swipe", "special": "fire_rush",
+		"heir_of": "fire_dog",
+	},
+	# From Drillop or Fire Dog. The stats are placeholders.
+	"sand_bear": {
+		"name": "Sand Bear", "color": Color("9a6a48"),
+		"stats": {"hp": 84, "mp": 20, "atk": 19, "def": 10, "int": 5, "wis": 7, "speed": 7},
+		"stamina": 12, "bond": 8, "attack": "swipe", "special": "rush",
+		"heir_of": "drillop",
+	},
+	# From Bird Knight or Drillop. A working name, and the stats are placeholders.
+	"gold_ox": {
+		"name": "Gold Ox", "color": Color("c8952a"),
+		"stats": {"hp": 70, "mp": 20, "atk": 18, "def": 18, "int": 5, "wis": 8, "speed": 6},
+		"stamina": 12, "bond": 8, "attack": "stomp", "special": "iron_guard",
+		"heir_of": "bird_knight",
+	},
+	# A veteran, from Fire Cannonier, Mach or Ice Mage. The stats are placeholders.
+	"ferret": {
+		"name": "Ferret", "color": Color("848ba8"),
+		"stats": {"hp": 52, "mp": 32, "atk": 10, "def": 7, "int": 18, "wis": 8, "speed": 19},
+		"stamina": 12, "bond": 8, "attack": "swipe", "special": "rush",
+		"heir_of": "mach",
+	},
+	# From Seraph, Ice Mage or Holy Snake. The stats are placeholders.
+	"snow_fox": {
+		"name": "Snow Fox", "color": Color("dd00bb"),
+		"stats": {"hp": 54, "mp": 44, "atk": 6, "def": 8, "int": 13, "wis": 19, "speed": 12},
+		"stamina": 12, "bond": 8, "attack": "mind_shot", "special": "moonlight",
+		"heir_of": "seraph",
+	},
+	# From Mermaid, Holy Snake or Bird Knight. A working name, placeholder stats.
+	"birdman": {
+		"name": "Birdman", "color": Color("5a4a28"),
+		"stats": {"hp": 68, "mp": 32, "atk": 9, "def": 18, "int": 7, "wis": 17, "speed": 7},
+		"stamina": 12, "bond": 8, "attack": "stomp", "special": "iron_guard",
+		"heir_of": "bird_knight",
+	},
+	# A veteran. A working name, and the stats are placeholders.
+	"bell_warden": {
+		"name": "Bell Warden", "color": Color("b78438"),
+		"stats": {"hp": 90, "mp": 22, "atk": 8, "def": 19, "int": 6, "wis": 9, "speed": 5},
+		"stamina": 12, "bond": 8, "attack": "stomp", "special": "iron_guard",
+		"heir_of": "bird_knight",
+	},
+	# A veteran. A working name, and the stats are placeholders.
+	"orrery": {
+		"name": "Orrery", "color": Color("5a43b0"),
+		"stats": {"hp": 54, "mp": 48, "atk": 5, "def": 8, "int": 20, "wis": 11, "speed": 9},
+		"stamina": 12, "bond": 8, "attack": "mind_shot", "special": "moonlight",
+		"heir_of": "ice_mage",
+	},
+	# A veteran. A working name, and the stats are placeholders.
+	"veil_spirit": {
+		"name": "Veil Spirit", "color": Color("4a9a94"),
+		"stats": {"hp": 82, "mp": 36, "atk": 5, "def": 9, "int": 9, "wis": 19, "speed": 8},
+		"stamina": 12, "bond": 8, "attack": "mind_shot", "special": "moonlight",
+		"heir_of": "seraph",
+	},
+	# The rare veteran, from a Holy Snake that never fought. Placeholder stats.
+	"sleeping_guardian": {
+		"name": "Sleeping Guardian", "color": Color("d68ae0"),
+		"stats": {"hp": 76, "mp": 44, "atk": 4, "def": 14, "int": 11, "wis": 21, "speed": 4},
+		"stamina": 12, "bond": 8, "attack": "mind_shot", "special": "moonlight",
+		"heir_of": "holy_snake",
+	},
+	# From Mach with pure speed. A working name, and the stats are placeholders.
+	"needle_wyrm": {
+		"name": "Needle Wyrm", "color": Color("329fe2"),
+		"stats": {"hp": 48, "mp": 24, "atk": 13, "def": 5, "int": 7, "wis": 7, "speed": 26},
+		"stamina": 12, "bond": 8, "attack": "swipe", "special": "rush",
+		"heir_of": "mach",
 	},
 	# The common ones. Names but Seraph are working names, and moves are borrowed.
 	"bird_knight": {
 		"name": "Bird Knight", "color": Color("4a9b6e"),
 		"stats": {"hp": 66, "mp": 20, "atk": 9, "def": 14, "int": 5, "wis": 9, "speed": 5},
 		"stamina": 10, "bond": 8, "attack": "stomp", "special": "iron_guard",
+		"passive": "bodyguard", "heir_of": "keewee",
 	},
 	"fire_dog": {
 		"name": "Fire Dog", "color": Color("ac3232"),
 		"stats": {"hp": 48, "mp": 18, "atk": 14, "def": 6, "int": 8, "wis": 6, "speed": 14},
 		"stamina": 10, "bond": 8, "attack": "swipe", "special": "fire_rush",
+		"passive": "kindling", "heir_of": "loko",
 	},
 	"seraph": {
 		"name": "Seraph", "color": Color("fbd96b"),
 		"stats": {"hp": 44, "mp": 38, "atk": 6, "def": 6, "int": 10, "wis": 14, "speed": 8},
 		"stamina": 10, "bond": 8, "attack": "mind_shot", "special": "moonlight",
+		"passive": "radiance", "heir_of": "sealeon",
 	},
 	"drillop": {
 		"name": "Drillop", "color": Color("e8e8ee"),
 		"stats": {"hp": 70, "mp": 18, "atk": 14, "def": 8, "int": 4, "wis": 5, "speed": 6},
 		"stamina": 10, "bond": 8, "attack": "swipe", "special": "double_kick",
+		"passive": "heavy_hits", "heir_of": "croc",
 	},
 	"ice_mage": {
 		"name": "Ice Mage", "color": Color("1b35e0"),
 		"stats": {"hp": 44, "mp": 40, "atk": 4, "def": 6, "int": 14, "wis": 9, "speed": 7},
 		"stamina": 10, "bond": 8, "attack": "mind_shot", "special": "mind_wave",
+		"passive": "frostbite", "heir_of": "maaph",
 	},
 	"mermaid": {
 		"name": "Mermaid", "color": Color("d98a3a"),
 		"stats": {"hp": 68, "mp": 30, "atk": 5, "def": 8, "int": 7, "wis": 14, "speed": 6},
 		"stamina": 10, "bond": 8, "attack": "bubble", "special": "moonlight",
+		"passive": "tidecall", "heir_of": "sealeon",
 	},
 	"fire_cannonier": {
 		"name": "Fire Cannonier", "color": Color("c0301c"),
 		"stats": {"hp": 42, "mp": 28, "atk": 8, "def": 5, "int": 13, "wis": 6, "speed": 13},
-		"stamina": 10, "bond": 8, "attack": "bolt", "special": "flare",
+		"stamina": 10, "bond": 8, "attack": "charge_cannon", "special": "flare",
+		"own_attack": true, "heir_of": "embereen",
 	},
 	"holy_snake": {
 		"name": "Holy Snake", "color": Color("bf98d0"),
 		"stats": {"hp": 52, "mp": 38, "atk": 5, "def": 9, "int": 11, "wis": 13, "speed": 9},
 		"stamina": 10, "bond": 8, "attack": "mind_shot", "special": "light_burst",
+		"passive": "sanctuary", "heir_of": "luna",
 	},
 	"mach": {
 		"name": "Mach", "color": Color("639bff"),
 		"stats": {"hp": 48, "mp": 20, "atk": 11, "def": 6, "int": 6, "wis": 7, "speed": 18},
 		"stamina": 10, "bond": 8, "attack": "swipe", "special": "rush",
+		"passive": "takedown", "heir_of": "teddy",
 	},
 	"brainoscope": {
 		"name": "Brainoscope", "color": Color("b8c4c0"),
 		"stats": {"hp": 54, "mp": 32, "atk": 4, "def": 14, "int": 13, "wis": 7, "speed": 5},
 		"stamina": 10, "bond": 8, "attack": "mind_shot", "special": "iron_guard",
+		"passive": "mirror", "heir_of": "sob",
 	},
 	"prophecy": {
-		"name": "Prophecy", "color": Color("26224a"),
+		"name": "Calamdy", "color": Color("26224a"),
 		"stats": {"hp": 55, "mp": 30, "atk": 9, "def": 9, "int": 9, "wis": 9, "speed": 9},
-		"stamina": 10, "bond": 8, "attack": "mind_shot", "special": "light_burst",
+		"stamina": 10, "bond": 8, "attack": "mind_shot", "special": "foretell",
+		"own_special": true, "heir_of": "lopper",
 	},
 	# --- The combat demo's team ---
 	"ember": {
@@ -447,6 +546,72 @@ const ATTACKS := {
 	"haste_trail": {"shape": "circle", "range": 200.0, "width": 44.0,
 			"haste": 3.0, "haste_speed": 1.5, "trail": 4.0, "quicken": 1.3, "slow": 0.65,
 			"windup": 0.12, "strike": 0.05, "recover": 0.10, "damage": 0.0},
+	# The better forms of rookie abilities, for whoever inherits them (UPGRADES).
+	"vine_2": {"shape": "line", "range": 350.0, "width": 16.0, "shot": "vine_tip", "speed": 600.0,
+			"vine": 1.0, "lasts": 2.5, "tick": 0.5, "dot": 0.8, "pull": 90.0, "uses_wis": true,
+			"windup": 0.45, "strike": 0.05, "recover": 0.40, "damage": 1.0},
+	"bide_2": {"shape": "circle", "range": 160.0, "bide": 3.0, "cap": 0.45, "mend": 0.45, "push": 75.0, "stagger": 0.4,
+			"windup": 2.00, "strike": 0.15, "recover": 0.35, "damage": 0.0},
+	"iron_guard_2": {"shape": "circle", "range": 200.0, "buff": 6.0, "boost": {"def": 1.8},
+			"thorns": true,
+			"windup": 0.25, "strike": 0.10, "recover": 0.15, "damage": 0.0},
+	"double_kick_2": {"shape": "line", "range": 80.0, "width": 60.0, "lunge": true, "use": 120.0, "stops": true,
+			"knockback": 55.0, "stagger": 0.4, "then": "second_kick_2",
+			"windup": 0.13, "strike": 0.12, "recover": 0.18, "damage": 1.2},
+	"second_kick_2": {"shape": "line", "range": 90.0, "width": 66.0, "lunge": true,
+			"knockback": 90.0, "stagger": 0.5, "follow_up": true, "stops": true,
+			"windup": 0.18, "strike": 0.12, "recover": 0.35, "damage": 1.8},
+	"rush_2": {"shape": "line", "range": 270.0, "width": 72.0, "lunge": true,
+			"windup": 0.15, "strike": 0.18, "recover": 0.25, "damage": 1.6},
+	"big_bite_2": {"shape": "arc", "range": 105.0, "angle": 110.0, "walk": 0.55, "leech": 0.4,
+			"windup": 0.90, "strike": 0.12, "recover": 0.40, "damage": 4.3},
+	"fire_rush_2": {"shape": "circle", "range": 200.0, "width": 52.0, "uses_int": true,
+			"haste": 4.0, "haste_speed": 1.8, "trail": 5.0, "burn": 3.5, "tick": 0.5, "dot": 0.5,
+			"windup": 0.12, "strike": 0.05, "recover": 0.10, "damage": 0.0},
+	"bubble_field_2": {"shape": "circle", "range": 125.0, "throw": 380.0, "mines": 10, "lasts": 10.0,
+			"uses_int": true, "heal": 0.45,
+			"windup": 0.35, "strike": 0.10, "recover": 0.30, "damage": 1.15},
+	"haste_trail_2": {"shape": "circle", "range": 200.0, "width": 52.0,
+			"haste": 4.0, "haste_speed": 1.6, "trail": 5.0, "quicken": 1.4, "slow": 0.55,
+			"windup": 0.12, "strike": 0.05, "recover": 0.10, "damage": 0.0},
+	"spore_shower_2": {"shape": "circle", "range": 115.0, "throw": 330.0, "uses_int": true,
+			"spores": 10.0, "windup": 0.95, "strike": 0.15, "recover": 0.70, "damage": 2.3},
+	"moonlight_2": {"shape": "circle", "range": 250.0, "uses_wis": true, "heal": 3.0,
+			"windup": 0.85, "strike": 0.20, "recover": 0.45, "damage": 1.8},
+	"body_slam_2": {"shape": "circle", "range": 105.0, "leap": 290.0, "stagger": 0.7, "cooldown": 13.0,
+			"windup": 0.75, "strike": 0.15, "recover": 0.40, "damage": 4.5},
+	"surge_2": {"shape": "circle", "range": 200.0, "buff": 7.0, "boost": {"atk": 1.5, "speed": 1.7},
+			"windup": 0.25, "strike": 0.10, "recover": 0.15, "damage": 0.0},
+	"mind_wave_2": {"shape": "line", "range": 600.0, "width": 82.0, "shot": "mind", "speed": 330.0,
+			"uses_int": true, "weave": 100.0, "weave_length": 260.0, "pierce": true,
+			"windup": 0.35, "strike": 0.05, "recover": 0.35, "damage": 2.8},
+	# Fire Cannonier's: held to charge. Everything under "full" goes from its value here
+	# to that one over "charge" seconds. From "ignite_at" of a full charge it also burns.
+	"charge_cannon": {"shape": "line", "range": 350.0, "width": 18.0, "shot": "needle", "speed": 650.0,
+			"uses_int": true, "cooldown": 0.8, "charge": 1.5,
+			"full": {"range": 550.0, "width": 90.0, "damage": 2.8}, "ignite_at": 0.65,
+			"burn": 3.0, "tick": 0.5, "dot": 0.4,
+			"windup": 0.20, "strike": 0.05, "recover": 0.30, "damage": 0.9},
+	"tears_2": {"shape": "circle", "range": 140.0, "uses_wis": true, "aura": 4.0, "tick": 0.5, "dot": 0.8,
+			"windup": 0.35, "strike": 0.10, "recover": 0.20, "damage": 0.0},
+	"spike_mine_2": {"shape": "circle", "range": 120.0, "use": 300.0, "uses_int": true, "mine": 15.0,
+			"windup": 0.25, "strike": 0.10, "recover": 0.25, "damage": 2.6},
+	# Prophecy's: whichever ability comes up (random_abilities()). The numbers here are
+	# only for the AI and for aiming before it is rolled.
+	"foretell": {"shape": "circle", "range": 250.0, "random": true,
+			"windup": 0.3, "strike": 0.1, "recover": 0.3, "damage": 0.0},
+	# Snoobb's: the body slam, bigger in every way.
+	"body_impact": {"shape": "circle", "range": 140.0, "leap": 280.0, "stagger": 1.0, "cooldown": 15.0,
+			"knockback": 140.0, "crater": true,
+			"windup": 0.95, "strike": 0.18, "recover": 0.55, "damage": 5.5},
+	# Crasher's: a charge that goes on until it runs into an opponent or a wall. "range"
+	# is only how far the AI uses it from and what the windup shows.
+	"rampage": {"shape": "line", "range": 400.0, "width": 60.0, "lunge": true, "rampage": 560.0,
+			"knockback": 110.0, "stagger": 0.9,
+			"windup": 0.55, "strike": 10.0, "recover": 0.50, "damage": 3.2},
+	# Abomination's: a flash that leaves opponents running from it, unable to act.
+	"fright": {"shape": "circle", "range": 160.0, "uses_int": true, "flash": true, "fear": 2.0,
+			"windup": 0.40, "strike": 0.12, "recover": 0.35, "damage": 1.8},
 	# The babies' own: simple and small.
 	"zip_tap": {"shape": "line", "range": 60.0, "width": 40.0, "lunge": true, "stops": true, "light": true, "then": "hop_back",
 			"windup": 0.12, "strike": 0.08, "recover": 0.0, "damage": 1.0},
@@ -506,16 +671,65 @@ const KNOCK_IMMUNITY := 2.0
 
 # Passives, always on.
 const THORNS_SHARE := 0.25      # of a melee hit's damage, sent back to who dealt it
+const THORNS_2_SHARE := 0.35    # the better thorns
+const KINDLING_BONUS := 1.25    # damage dealt to whoever is burning
+const KINDLING_CHANCE := 0.25   # of a basic hit setting its target on fire
+const KINDLING_BURN := 3.0      # seconds, damaged every KINDLING_TICK by KINDLING_DOT of INT
+const KINDLING_TICK := 0.5
+const KINDLING_DOT := 0.4
 const MITOSIS_CHANCE := 0.25    # on being hit
 const MITOSIS_HEAL := 0.05      # of max HP
+const BODYGUARD_RANGE := 150.0  # how near a teammate has to be to be covered
+const BODYGUARD_SHARE := 0.3    # of their hit, taken in their place
 const SPORE_BURST_STAGGER := 0.3
 const SECOND_LIFE_HEAL := 0.5   # of max HP, once a battle
+const SECOND_LIFE_2_HEAL := 0.7  # the better second life
+const RADIANCE_RANGE := 200.0   # how near a teammate has to be
+const RADIANCE_MP := 1.0        # MP a second it gives each
+const HEAVY_HITS_CHANCE := 0.25   # of any hit staggering
+const HEAVY_HITS_STAGGER := 0.4   # seconds
+# Frostbite: each basic hit slows, and every FROST_HITS-th one freezes. Damage breaks the
+# ice and counts for more.
+const FROST_SLOW := 0.65          # times its walk
+const FROST_SLOW_TIME := 4.0      # the count of hits is lost with it
+const FROST_HITS := 5
+const FREEZE_TIME := 1.5
+const FREEZE_BREAK := 1.5         # times the damage that breaks the ice
+# Tidecall: a teammate being hit may call a wave to them from whoever has it.
+const TIDE_CHANCE := 0.15
+const TIDE_SPEED := 520.0
+const TIDE_WIDTH := 70.0
+const TIDE_HEAL := 1.5            # times WIS
+const TIDE_PUSH := 80.0
+const TIDE_STAGGER := 0.3
+const SANCTUARY_RANGE := 150.0   # how near a teammate has to be
+const SANCTUARY_SHARE := 0.2     # of a hit that it takes off
+const TAKEDOWN_BONUS := 0.25     # more damage for each takedown, for the battle
+const MIRROR_CHANCE := 0.5       # of a shot being sent back
+const MIRROR_SPEED := 2.0        # times as fast on the way back
+const MITOSIS_2_CHANCE := 0.3     # the better mitosis
+const MITOSIS_2_HEAL := 0.07
+const GRIEF_BONUS := 0.6          # more damage with no HP left, in proportion above it
+const FEAR_PACE := 0.6           # times its walk, while running in fear
 const SECOND_LIFE_TIME := 1.0   # seconds it takes to get up, out of harm's way
 
 # Specials. MP starts empty and fills when a basic attack hits, two hits to a
 # special, up to the mp stat, so 20 MP holds two specials.
 const SPECIAL_COST := 10.0
 const MP_PER_HIT := 5.0
+const ULTIMATE_COST := 20.0
+
+# What an inherited ability becomes.
+const UPGRADES := {"vine": "vine_2", "bide": "bide_2", "iron_guard": "iron_guard_2",
+		"thorns": "thorns_2",
+		"double_kick": "double_kick_2", "rush": "rush_2", "big_bite": "big_bite_2",
+		"fire_rush": "fire_rush_2",
+		"bubble_field": "bubble_field_2", "haste_trail": "haste_trail_2",
+		"spore_shower": "spore_shower_2", "moonlight": "moonlight_2", "second_life": "second_life_2",
+		"body_slam": "body_slam_2", "surge": "surge_2",
+		"mind_wave": "mind_wave_2",
+		"tears": "tears_2", "spike_mine": "spike_mine_2",
+		"mitosis": "mitosis_2"}
 
 # Every hit is multiplied by this: lower makes all battles longer. Damage and HP have
 # decimals, so that every point of a stat counts; the screen shows whole numbers.
@@ -533,6 +747,38 @@ const BOND_DELAY_MIN := 0.15
 const ENEMY_SCALE_STEP := 0.1
 const ENEMY_SCALE_MIN := 0.5
 const ENEMY_SCALE_MAX := 2.0
+
+
+## What a species fights with: {"attack", "special", "ultimate", "passives"}. One with
+## "heir_of" keeps the basic attack, the ability (improved) and the passive of the
+## species it grew from (`from`, or "heir_of" when that is not known) and adds its own
+## passive. There are at most two passives.
+static func kit_for(id: String, from := "") -> Dictionary:
+	var own: Dictionary = MONSTERS[id]
+	var kit := {"attack": own["attack"], "special": own["special"],
+			"ultimate": own.get("ultimate", ""), "passives": []}
+	if own.has("heir_of"):
+		var past: Dictionary = MONSTERS[from if MONSTERS.has(from) else own["heir_of"]]
+		# Unless it has a basic attack of its own.
+		if not own.has("own_attack"):
+			kit["attack"] = past["attack"]
+		if not own.has("own_special"):
+			kit["special"] = UPGRADES.get(past["special"], past["special"])
+		if past.has("passive"):
+			kit["passives"].append(UPGRADES.get(past["passive"], past["passive"]))
+	if own.has("passive"):
+		kit["passives"].append(own["passive"])
+	return kit
+
+
+## Every ability some species has, for "random".
+static func random_abilities() -> Array[String]:
+	var found: Array[String] = []
+	for entry: Dictionary in MONSTERS.values():
+		var id: String = entry["special"]
+		if id != "" and not ATTACKS[id].has("random") and not id in found:
+			found.append(id)
+	return found
 
 
 static func move_speed_for(speed_stat: float) -> float:

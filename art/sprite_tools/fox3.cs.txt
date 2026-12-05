@@ -1,0 +1,69 @@
+using System; using System.Drawing; using System.Collections.Generic; using System.Linq;
+// Snowy psychic fox, standing, 64x64 veteran. Four clear legs (near pair lit, far pair one shade back), head up,
+// tail rising behind. Body, head and near legs share one volume so nothing reads detached; each part sits on its own
+// layer so the walk can move legs one by one. Light from the upper left, cool shadows, no outline.
+public class Fox3 {
+ public const int N=64;
+ public static string[] Order={"Far Hind Leg","Far Front Leg","Tail","Body","Near Hind Leg","Near Front Leg","Head","Details","Fx"};
+ static bool[,] New(){return new bool[N,N];}
+ static void Ell(bool[,] m,double cx,double cy,double rx,double ry){for(int y=0;y<N;y++)for(int x=0;x<N;x++){double dx=(x+0.5-cx)/rx,dy=(y+0.5-cy)/ry;if(dx*dx+dy*dy<=1)m[x,y]=true;}}
+ static bool InP(double[] p,double x,double y){bool c=false;int n=p.Length/2;for(int i=0,j=n-1;i<n;j=i++){double xi=p[2*i],yi=p[2*i+1],xj=p[2*j],yj=p[2*j+1];if(((yi>y)!=(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c;}return c;}
+ static void Poly(bool[,] m,params double[] p){for(int y=0;y<N;y++)for(int x=0;x<N;x++)if(InP(p,x+0.5,y+0.5))m[x,y]=true;}
+ static void Tube(bool[,] m,double[] pts,double[] rad){int n=pts.Length/2;for(int i=0;i<n-1;i++)for(int s=0;s<=40;s++){double t=s/40.0;double x=pts[2*i]+(pts[2*i+2]-pts[2*i])*t,y=pts[2*i+1]+(pts[2*i+3]-pts[2*i+1])*t,r=rad[i]+(rad[i+1]-rad[i])*t;
+   for(int yy=0;yy<N;yy++)for(int xx=0;xx<N;xx++){double dx=xx+0.5-x,dy=yy+0.5-y;if(dx*dx+dy*dy<=r*r)m[xx,yy]=true;}}}
+ static double[,] Blur(bool[,] m,int r,int pass){var h=new double[N,N];for(int y=0;y<N;y++)for(int x=0;x<N;x++)h[x,y]=m[x,y]?1:0;
+  for(int p=0;p<pass;p++){var o=new double[N,N];for(int y=0;y<N;y++)for(int x=0;x<N;x++){double s=0;int n=0;for(int j=-r;j<=r;j++)for(int i=-r;i<=r;i++){int X=x+i,Y=y+j;n++;if(X>=0&&Y>=0&&X<N&&Y<N)s+=h[X,Y];}o[x,y]=s/n;}h=o;}return h;}
+ static Color C(string h){return ColorTranslator.FromHtml("#"+h);}
+ static string[] W={"929EB6","AEB9CE","CAD3E3","E3E9F3","F9FBFF"};
+ static string[] Mg={"84006C","B00096","E000BC","FF4AD6","FF9AEC"};
+ static int Tone(double[,] h,int x,int y,double k){double gx=(x+1<N?h[x+1,y]:0)-(x>0?h[x-1,y]:0),gy=(y+1<N?h[x,y+1]:0)-(y>0?h[x,y-1]:0);
+  double nx=-gx*k,ny=-gy*k,l=Math.Sqrt(nx*nx+ny*ny+1);double d=(-0.45*nx-0.55*ny+0.7)/l-0.14*(x-20)/30.0-0.12*(y-24)/36.0;return d>0.92?4:d>0.78?3:d>0.56?2:d>0.36?1:0;}
+ public static Frame Run(){
+  var head=New();Ell(head,21,17.5,7,6.2);Poly(head,8.5,22.5, 13.5,16.5, 21,18.5, 20,24.8, 12,24.6);
+  Ell(head,24,22,6,4.3);Poly(head,27,24, 31.5,25.8, 29.5,22.5, 32.5,21.5, 28,19);Poly(head,22,9.5, 30.5,12.5, 29.5,16, 23,13.5);
+  Poly(head,13.5,14, 15.5,3, 21,11);Poly(head,22,11, 29,1.5, 30.8,15);                          // ears
+  var body=New();Ell(body,34,36.5,14,8.4);Ell(body,24,37,7.6,9);Poly(body,17.5,33, 23,23, 31,23.5, 31,34);
+  Poly(body,18.5,35, 15,38.5, 18.5,39, 16.5,42, 20,41.5, 19.5,44.5, 23,43);                        // chest ruff
+  Poly(body,30,29, 33,26.5, 35,29.5);Poly(body,38,28.5, 41,26.8, 42.5,29.5);                       // fur along the back
+  var nf=New();Tube(nf,new double[]{22.5,40, 21.5,51, 20.5,58.5},new double[]{3.8,2.7,2.3});Ell(nf,19.6,60.2,2.9,1.6);
+  var ff=New();Tube(ff,new double[]{28,41, 29,51, 28.5,58.5},new double[]{3.3,2.4,2.0});Ell(ff,27.2,60.2,2.6,1.5);
+  var nh=New();Ell(nh,43,38,7,8.2);Tube(nh,new double[]{44,43, 47.5,50.5, 45.5,58.5},new double[]{3.9,2.7,2.3});Ell(nh,44.6,60.2,2.9,1.6);
+  var fh=New();Tube(fh,new double[]{38,42, 40.5,50.5, 38.8,58.5},new double[]{3.3,2.4,2.0});Ell(fh,38.2,60.2,2.6,1.5);
+  var tail=New();Tube(tail,new double[]{45,33, 51,31, 55.5,26, 57,19, 55.8,12.5, 53.5,7, 50.5,3.2},new double[]{3.5,5,6,5.6,4.6,3,1.2});
+  Poly(tail,58.5,10.5, 61.5,9, 59.5,14);Poly(tail,51,9.5, 47.8,8.5, 51,12.5);Poly(tail,56.5,7, 58.5,4.5, 57.5,9);                       // brush tip
+  Poly(tail,61,18, 63.5,20, 61.5,23);Poly(tail,60,26, 63,28.5, 59,30);Poly(tail,50,22, 47.5,20, 51,18.5);                          // fluff
+  // shared volume: body, head and near legs together
+  var vol=New();foreach(var m in new[]{head,body,nf,nh})for(int y=0;y<N;y++)for(int x=0;x<N;x++)if(m[x,y])vol[x,y]=true;
+  var big=Blur(vol,3,3);var hb=new double[N,N];
+  foreach(var m in new[]{head,body,nh,nf}){var b=Blur(m,2,2);for(int y=0;y<N;y++)for(int x=0;x<N;x++)if(m[x,y])hb[x,y]=Math.Max(hb[x,y],b[x,y]);}
+  var h=new double[N,N];for(int y=0;y<N;y++)for(int x=0;x<N;x++)h[x,y]=big[x,y]*0.55+hb[x,y]*0.45;
+  var f=new Frame(N,new List<string>(Order));
+  // far legs and tail: own volumes, far legs a shade back
+  foreach(var pr in new[]{Tuple.Create(fh,"Far Hind Leg"),Tuple.Create(ff,"Far Front Leg")}){var b=Blur(pr.Item1,1,2);for(int y=0;y<N;y++)for(int x=0;x<N;x++){if(!pr.Item1[x,y])continue;int t=Math.Max(0,Tone(b,x,y,2.4)-1);if(y<44)t=0;f.L[pr.Item2][x,y]=C(W[t]);}}
+  var th=Blur(tail,2,2);for(int y=0;y<N;y++)for(int x=0;x<N;x++){if(!tail[x,y])continue;int t=Tone(th,x,y,2.6);bool tip=y<=15+(x%3==0?2:x%3==1?1:0);if(y<=10)t=Math.Min(4,t+1);if(x<=48&&y>=30)t=Math.Max(0,t-1);f.L["Tail"][x,y]=C((tip?Mg:W)[t]);}
+  for(int y=0;y<N;y++)for(int x=0;x<N;x++){if(!vol[x,y])continue;int t=Tone(h,x,y,3.0);
+   string L=head[x,y]?"Head":nf[x,y]&&y>=41?"Near Front Leg":nh[x,y]&&(y>=40||x>=42)?"Near Hind Leg":"Body";
+   if(L=="Body"&&y>=40&&(nf[x,y]||nh[x,y]))L=nf[x,y]?"Near Front Leg":"Near Hind Leg";
+   if(L=="Near Hind Leg"&&!body[x,y]&&x<=41&&y<=44)t=Math.Max(0,t-1);                       // crease in front of the thigh
+   f.L[L][x,y]=C(W[t]);
+   if(L!="Body"&&body[x,y])f.L["Body"][x,y]=C(W[t]);}                                       // underlay for the walk
+  // ear tips magenta, inner ears lavender
+  for(int y=0;y<=4;y++)for(int x=12;x<32;x++)if(f.L["Head"][x,y].A>0)f.Put("Details",x,y,C(y<=2?"FF4AD6":"E000BC"));
+  int[] inner={25,5,26,5,25,6,26,6,27,6,26,7,27,7,27,8,28,8,27,9,28,9,28,10,28,11,29,11,29,12, 16,6,16,7,17,7,17,8,18,8,18,9,19,9};
+  for(int i=0;i<inner.Length;i+=2)f.Put("Details",inner[i],inner[i+1],C(inner[i]>=27&&inner[i+1]>=9?"8F84AE":"A89CC4"));
+  // forehead gem
+  f.Put("Details",19,10,C("FF4AD6"));f.Put("Details",18,11,C("E000BC"));f.Put("Details",19,11,C("FF9AEC"));f.Put("Details",20,11,C("E000BC"));f.Put("Details",19,12,C("B00096"));
+  f.Put("Details",19,9,C("F3D6F0"));f.Put("Details",17,11,C("E8D6EE"));f.Put("Details",21,11,C("E8D6EE"));
+  // eyes
+  foreach(var p in new[]{new[]{21,16,0},new[]{22,16,0},new[]{20,17,1},new[]{21,17,2},new[]{22,17,3},new[]{23,17,1},new[]{23,16,1},new[]{24,16,1},new[]{25,15,1},new[]{26,15,4},new[]{27,14,4},
+                         new[]{14,16,0},new[]{14,17,1},new[]{15,17,3},new[]{13,16,4}}){string c=p[2]==0?"3A2E52":p[2]==1?"E000BC":p[2]==2?"FFD8F6":p[2]==3?"2A1636":"FF4AD6";f.Put("Details",p[0],p[1],C(c));}
+  int[] nose={8,22,9,22,8,23,9,23,10,23};for(int i=0;i<nose.Length;i+=2)f.Put("Details",nose[i],nose[i+1],C("22202E"));f.Put("Details",8,22,C("4C4A5E"));
+  int[] mouth={11,24,12,24,13,25,14,25,15,25};for(int i=0;i<mouth.Length;i+=2)f.Put("Details",mouth[i],mouth[i+1],C("7A86A0"));
+  // paws: small toe marks
+  foreach(var p in new[]{18,61,20,61,26,61,28,61,37,61,39,61,43,61,45,61})f.Put("Details",0,0,Color.Empty);
+  int[] toes={18,61,20,61,43,61,45,61};for(int i=0;i<toes.Length;i+=2)f.Put("Details",toes[i],toes[i+1],C("AEB9CE"));
+  f.L["Details"][0,0]=Color.Empty;
+  // two ice shards orbiting
+  foreach(var s in new[]{new[]{4,34},new[]{50,46}}){int x=s[0],y=s[1];f.Put("Fx",x,y-2,C("F9FBFF"));f.Put("Fx",x,y-1,C("CDEBFA"));f.Put("Fx",x-1,y,C("CDEBFA"));f.Put("Fx",x,y,C("FF4AD6"));f.Put("Fx",x+1,y,C("9FC8E8"));f.Put("Fx",x,y+1,C("9FC8E8"));f.Put("Fx",x,y+2,C("7EA6CC"));}
+  return f;}
+}
