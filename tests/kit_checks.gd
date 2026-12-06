@@ -38,6 +38,7 @@ func _run() -> void:
 	for case in [["keewee", "vine_2"], ["helmer", "bide_2"], ["steeli", "iron_guard_2"]]:
 		var one = raised.create_grown({"name": case[0].capitalize(), "sprite": case[0],
 				"species": case[0], "stage": "rookie", "color": Color.GRAY})
+		one.stats["hp"] += 100
 		one.lived = one.stage_since + ranch_data.STAGE_DAYS["rookie"] * ranch_data.DAY_SECONDS
 		one.grow_up()
 		var kit: Dictionary = data.kit_for(one.species_id, one.grew_from)

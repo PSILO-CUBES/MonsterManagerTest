@@ -7,7 +7,7 @@ extends MenuScreen
 ## next rank. Opened from the day clock or with C; the days and fights are in ranch_data.gd
 ## and challenge_data.gd.
 
-const CELL := Vector2(210.0, 118.0)
+const CELL := Vector2(210.0, 104.0)
 const GRID_AT := Vector2(150.0, 130.0)
 const GAP := 12.0
 const DAY_PAPER := Color("e7dcc2")
@@ -18,11 +18,11 @@ const GREEN := Color("2d4a3e")
 
 const Summary := preload("res://scripts/battle_summary.gd")
 ## The fights of the picked day, and the case under them.
-const DAY_PANEL := Rect2(150.0, 388.0, 876.0, 168.0)
-const TRAY := Rect2(150.0, 566.0, 876.0, 60.0)
+const DAY_PANEL := Rect2(150.0, 362.0, 876.0, 204.0)
+const TRAY := Rect2(150.0, 576.0, 876.0, 60.0)
 const ROW_TOP := 41.0
-const ROW_STEP := 31.0
-const MOST_ROWS := 4
+const ROW_STEP := 52.0
+const MOST_ROWS := 3
 
 ## Which season is showing, 0 to 3, and the day of it picked, 1 to 8, or 0 for none.
 var season := 0
@@ -56,7 +56,7 @@ func _ready() -> void:
 	right_button.position.x = 1160.0
 	left_button.pressed.connect(step.bind(-1))
 	right_button.pressed.connect(step.bind(1))
-	add_close_button("Close (C)", Rect2(540.0, 640.0, 200.0, 48.0))
+	add_close_button("Close (C)", Rect2(540.0, 652.0, 200.0, 48.0))
 
 
 ## Opens on the season it is now, with today picked.
@@ -213,6 +213,8 @@ func _draw_row(fight: Dictionary, row: Rect2, box: Rect2) -> void:
 	if rank > 0:
 		_text_from("Rank %d" % rank, row.position + Vector2(640.0, 19.0), Color("e8b64a"))
 	_text_to("%d" % fight["money"], Vector2(box.position.x - 12.0, row.position.y + 19.0), RanchArt.GOLD)
+	var rules := ChallengeData.rule_line(fight)
+	_text_from(rules if rules != "" else "No rules", row.position + Vector2(14.0, 39.0), Color("fbf236") if rules != "" else Color("b7c9a8"))
 	if won:
 		Summary.paint_medal(_page, box.get_center(), 10.0, Color("e0b030"))
 	else:

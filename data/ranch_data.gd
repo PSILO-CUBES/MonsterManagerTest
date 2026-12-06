@@ -337,6 +337,8 @@ const STAGES: Array[String] = ["baby", "rookie", "challenger", "master", "legend
 const STAGE_DAYS := {"baby": 3, "rookie": 10, "challenger": 12, "master": 15}
 ## How many points of training one stat must lead by for a form to pick it.
 const CLEAR_LEAD := 2.0
+## Days a legend must have been one before you can reincarnate it. It never does on its own.
+const LEGEND_WAIT_DAYS := 15
 ## Individual values: what a perfect one (IV_MAX) adds to a stat at each stage, less in
 ## proportion. The bonus of a stage takes the place of the one before. They start at a
 ## random 0 to IV_START_MAX and the reincarnation bonus raises them up to IV_MAX.

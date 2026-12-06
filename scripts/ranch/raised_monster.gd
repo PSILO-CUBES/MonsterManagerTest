@@ -296,6 +296,16 @@ func _evolve() -> String:
 	return "Evolved into %s!" % branch["name"]
 
 
+## Whether you may reincarnate it now: a legend that has been one long enough.
+func can_reincarnate() -> bool:
+	return hatched and stage == "legend" and days_in_stage() >= RanchData.LEGEND_WAIT_DAYS
+
+
+## Reincarnates a legend at your word. Returns what happened for the screen, or "".
+func reincarnate_now() -> String:
+	return _reincarnate() if can_reincarnate() else ""
+
+
 ## Back to a baby, with its individual values raised by what it trained this
 ## life, by how far up its line it got (RanchData.IV_BONUS).
 func _reincarnate() -> String:

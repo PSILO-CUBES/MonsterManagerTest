@@ -150,6 +150,10 @@ static func care_rows(monster: RaisedMonster) -> Array:
 		var left := maxi(0, days - monster.days_in_stage())
 		next = "Due now" if left == 0 else "%d day%s" % [left, "" if left == 1 else "s"]
 		after = "Evolves" if EvolutionData.grows(monster.sprite) else "Reincarnates"
+	if monster.stage == "legend":
+		var wait := maxi(0, RanchData.LEGEND_WAIT_DAYS - monster.days_in_stage())
+		next = "Ready" if wait == 0 else "%d day%s" % [wait, "" if wait == 1 else "s"]
+		after = "Press R" if wait == 0 else "Can reincarnate"
 	return [
 		["Food", "%d%%" % roundi(monster.fullness), ""],
 		["Health", "%d%%" % roundi(monster.hp_ratio() * 100.0), ""],

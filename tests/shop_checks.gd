@@ -33,7 +33,7 @@ func _run() -> void:
 	_check(ranch.shop.visible and ranch._menu_open(), "P opens the shop")
 	await _key(KEY_P)
 	_check(not ranch.shop.visible, "P closes it")
-	var owner = game.monsters[0]
+	var owner = load("res://scripts/ranch/raised_monster.gd").create_grown({"name": "Keewee", "sprite": "keewee", "species": "keewee", "stage": "rookie", "color": Color.GRAY})
 	owner.iv = {"atk": 3}
 	var shows := func() -> bool: return str(load("res://scripts/ranch/monster_card.gd").monster_rows(owner, "")).contains("(iv 3)")
 	_check(not shows.call(), "IVs are hidden without the IV Reader")

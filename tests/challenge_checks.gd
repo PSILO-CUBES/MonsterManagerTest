@@ -96,6 +96,22 @@ func _run() -> void:
 	game.new_ranch()
 	_check(game.rank == 0 and game.medals.is_empty() and game.money == 30, "a new ranch starts over")
 
+	# What you may bring.
+	var rooks := load("res://scripts/ranch/raised_monster.gd")
+	var kee = rooks.create_grown({"name": "Keewee", "sprite": "keewee", "species": "keewee", "stage": "rookie", "color": Color.GRAY})
+	var kee2 = rooks.create_grown({"name": "Keewee", "sprite": "keewee", "species": "keewee", "stage": "rookie", "color": Color.GRAY})
+	var no_rules := ChallengeData.CHALLENGES.filter(func(c: Dictionary) -> bool: return not ChallengeData.RULES.has(c["id"]))
+	_check(no_rules.all(func(c: Dictionary) -> bool: return c.get("rank", 0) == 0 or c.get("title", false)), "only the first rank and the title matches have no rules")
+	_check(ChallengeData.RULES.size() == 24 and ChallengeData.RULES.keys().all(func(id: String) -> bool: return ChallengeData.CHALLENGES.any(func(c: Dictionary) -> bool: return c["id"] == id)), "24 fights have rules, all real")
+	var snow := _fight("snow")
+	_check(ChallengeData.rule_line(snow) == "Bring only 1" and ChallengeData.team_limit(snow, 3) == 1 and ChallengeData.team_limit(_fight("meadow"), 3) == 3, "a 1v3 takes only one")
+	_check(ChallengeData.team_refusal(_fight("deep"), [kee]) == "" and ChallengeData.team_refusal(_fight("fang"), [kee]) == "Challenger only", "tier rules")
+	_check(ChallengeData.team_refusal(_fight("spore"), [kee, kee2]) == "All different species" and ChallengeData.team_refusal(_fight("spore"), [kee]) == "", "different species")
+	kee.stats["def"] = 12
+	kee2.stats["def"] = 1
+	_check(ChallengeData.team_refusal(_fight("helm"), [kee]) == "" and ChallengeData.team_refusal(_fight("helm"), [kee, kee2]) != "", "each needs the stat")
+	_check(ChallengeData.team_refusal(_fight("gauntlet"), [kee2, kee]) != "" or kee.stats["atk"] >= 25, "one needs the stat")
+
 	# On the ranch.
 	change_scene_to_file("res://scenes/ranch.tscn")
 	await scene_changed
@@ -115,7 +131,12 @@ func _run() -> void:
 	await _click(cal.left_button.get_global_rect().get_center())
 	await _click(cal.left_button.get_global_rect().get_center())
 	_check(cal.season == 3, "< goes back, round to winter")
+	game.rank = 5
+	cal.picked_day = 7
+	cal._page.queue_redraw()
+	await _frames(3)
 	await _shot("calendar")
+	game.rank = 0
 	await _key(KEY_C)
 	_check(not cal.visible and ranch.hud.visible, "C closes it")
 	var clock = ranch.hud.clock

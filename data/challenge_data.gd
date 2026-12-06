@@ -142,6 +142,104 @@ static func hidden(challenge: Dictionary, rank: int) -> bool:
 	return rank < challenge.get("rank", 0)
 
 
+## What you may bring to a fight, by its id. The early ones (rank 0) have none: just beat
+## them. Rank 1 gets very easy ones, rank 2 one that asks for a little, and from rank 3 you
+## need a build, or a monster strong enough to fight three on its own; rank 4 is harder
+## and rank 5 asks for a good build and strong monsters. Title matches have none.
+##   max N                  bring at most N monsters
+##   tier / tier_max / tier_min   only that tier, that tier or weaker, that tier or stronger
+##   stat, min, each        each (or, if "each" is false, at least one) has that stat that high
+##   different              no two of the same species
+## The stat numbers are placeholders until the stats are tuned.
+const RULES := {
+	"ember": [{"tier_max": "rookie"}],
+	"pibble": [{"different": true}],
+	"tide": [{"max": 2}],
+	"helm": [{"stat": "def", "min": 12, "each": true}],
+	"deep": [{"tier": "rookie"}],
+	"fluff": [{"max": 1}],
+	"gauntlet": [{"stat": "atk", "min": 25, "each": false}],
+	"spore": [{"different": true}],
+	"snow": [{"max": 1}],
+	"flame": [{"stat": "atk", "min": 30, "each": true}],
+	"gears": [{"tier": "rookie"}],
+	"maze": [{"stat": "int", "min": 35, "each": false}],
+	"bruiser": [{"max": 1}, {"stat": "def", "min": 45, "each": true}],
+	"court": [{"stat": "wis", "min": 45, "each": true}],
+	"fang": [{"tier": "challenger"}],
+	"grand": [{"max": 1}, {"stat": "speed", "min": 40, "each": true}],
+	"halo": [{"max": 1}],
+	"knight": [{"max": 1}, {"stat": "def", "min": 50, "each": true}],
+	"ascent": [{"max": 1}, {"stat": "speed", "min": 70, "each": true}],
+	"beast": [{"max": 1}, {"stat": "atk", "min": 65, "each": true}],
+	"master": [{"tier_min": "master"}, {"different": true}],
+	"stars": [{"max": 2}, {"stat": "int", "min": 60, "each": true}],
+	"temple": [{"max": 1}, {"stat": "wis", "min": 70, "each": true}],
+	"wind": [{"tier": "master"}],
+}
+
+
+static func rules_of(challenge: Dictionary) -> Array:
+	return RULES.get(challenge["id"], [])
+
+
+## The rule in a few words.
+static func rule_text(rule: Dictionary) -> String:
+	if rule.has("max"):
+		return "Bring only 1" if rule["max"] == 1 else "Bring up to %d" % rule["max"]
+	for key: String in ["tier", "tier_max", "tier_min"]:
+		if rule.has(key):
+			var name := _tier_name(rule[key])
+			return {"tier": "%s only", "tier_max": "%s or weaker", "tier_min": "%s or stronger"}[key] % name
+	if rule.has("stat"):
+		return "%s has %d %s" % ["Each" if rule["each"] else "One", rule["min"], MonsterData.STAT_LABELS[rule["stat"]]]
+	return "All different species"
+
+
+static func _tier_name(stage: String) -> String:
+	return "Veteran" if stage == "master" else stage.capitalize()
+
+
+## All of a fight's rules on one line, "" if it has none.
+static func rule_line(challenge: Dictionary) -> String:
+	return ", ".join(rules_of(challenge).map(rule_text))
+
+
+## The most monsters the rules let you bring, or the number given if they set no limit.
+static func team_limit(challenge: Dictionary, most: int) -> int:
+	for rule: Dictionary in rules_of(challenge):
+		most = mini(most, rule.get("max", most))
+	return most
+
+
+## The first rule this team breaks, in words, or "" if it keeps them all.
+static func team_refusal(challenge: Dictionary, team: Array) -> String:
+	for rule: Dictionary in rules_of(challenge):
+		if not _keeps(rule, team):
+			return rule_text(rule)
+	return ""
+
+
+static func _keeps(rule: Dictionary, team: Array) -> bool:
+	if rule.has("max"):
+		return team.size() <= rule["max"]
+	for key: String in ["tier", "tier_max", "tier_min"]:
+		if rule.has(key):
+			var wanted: int = RanchData.STAGES.find(rule[key])
+			return team.all(func(m: RaisedMonster) -> bool:
+				var tier := RanchData.STAGES.find(m.stage)
+				return tier == wanted if key == "tier" else (tier <= wanted if key == "tier_max" else tier >= wanted))
+	if rule.has("stat"):
+		var enough := func(m: RaisedMonster) -> bool: return m.stats[rule["stat"]] >= rule["min"]
+		return team.all(enough) if rule["each"] else team.any(enough)
+	var seen := {}
+	for m: RaisedMonster in team:
+		if seen.has(m.species_id):
+			return false
+		seen[m.species_id] = true
+	return true
+
+
 ## Why you cannot enter it now, or "" if you can.
 static func refusal(challenge: Dictionary, rank: int, medals: int) -> String:
 	if rank < challenge.get("rank", 0):

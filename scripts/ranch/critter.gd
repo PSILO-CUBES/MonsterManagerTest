@@ -193,6 +193,18 @@ func take_medicine() -> bool:
 	return true
 
 
+## Reincarnates a legend you chose to, with the scene for it.
+func reincarnate() -> void:
+	var was := monster.sprite
+	var result := monster.reincarnate_now()
+	if result == "":
+		return
+	_changing = true
+	_target = monster.position
+	Game.count("reborn")
+	changed_form.emit(self, result, was)
+
+
 ## Lies down for a while, as after a night.
 func sleep(seconds: float) -> void:
 	_calm_down()

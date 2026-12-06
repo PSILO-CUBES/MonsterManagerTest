@@ -234,6 +234,8 @@ func _choose_fight(team: Array, challenge: Dictionary) -> void:
 	fight_team = team
 	fight_challenge = challenge
 	limit = mini(TEAM_LIMIT, team.size())
+	if not challenge.is_empty():
+		limit = ChallengeData.team_limit(challenge, limit)
 	while picked.size() > limit:
 		picked.pop_back()
 	_show_fighters()
@@ -269,12 +271,17 @@ func _refresh_picks() -> void:
 		button.queue_redraw()
 	var fee: int = RanchData.free_fee(fight_team) if fight_challenge.is_empty() else 0
 	var broke: bool = fee > Game.money
-	next_button.disabled = picked.is_empty() or broke
+	var broken := ChallengeData.team_refusal(fight_challenge, picked) if not fight_challenge.is_empty() else ""
+	next_button.disabled = picked.is_empty() or broke or broken != ""
 	next_button.text = "Fight!" if picked.is_empty() else "Fight! (%dv%d)" % [picked.size(), fight_team.size()]
 	var against: Array = fight_team.map(func(id: String) -> String: return MonsterData.MONSTERS[id]["name"])
 	_title.text = "Who fights? Up to %d" % limit
 	_caption.text = "Hatch a monster first." if fighters.get_child_count() == 0 \
 			else "Against %s. One that gets knocked out ends up hurt." % ", ".join(against)
+	var rules := ChallengeData.rule_line(fight_challenge) if not fight_challenge.is_empty() else ""
+	if rules != "":
+		_caption.text += "
+Rules: %s%s" % [rules, "   (not met: %s)" % broken if broken != "" and not picked.is_empty() else ""]
 
 
 ## Starts the fight with the monsters picked.
@@ -315,10 +322,12 @@ func _show_challenges() -> void:
 	for challenge in held:
 		var refusal := Game.challenge_refusal(challenge)
 		var button := Button.new()
-		button.custom_minimum_size = Vector2(330.0, 190.0)
+		button.custom_minimum_size = Vector2(330.0, 220.0)
 		button.focus_mode = Control.FOCUS_NONE
 		var enemies: Array = challenge["team"].map(func(id: String) -> String: return id.capitalize())
 		var lines := [challenge["name"], ", ".join(enemies), "%d credits" % challenge["money"]]
+		if ChallengeData.rule_line(challenge) != "":
+			lines.append(ChallengeData.rule_line(challenge))
 		if challenge.has("medal"):
 			lines.append("%s%s" % [challenge["medal"], " (won)" if Game.medals.has(challenge["id"]) else ""])
 		if challenge.get("title", false):

@@ -47,6 +47,8 @@ var _grab: Variant = null
 ## or a monster or egg under your hand. Null if none.
 var _hovered: RanchItem
 var _hovered_critter: RanchCritter
+## The legend that R has asked about once.
+var _confirming: RanchCritter
 
 ## The zoom chosen with the wheel, as a position in ZOOMS. Building shows one
 ## step further out, to fit the ranch above the tray.
@@ -252,6 +254,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _menus[menu] != "" and event.is_action_pressed(_menus[menu]):
 			open_menu(menu)
 			return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
+		_try_reincarnate()
+		return
 	if event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_F1:
 		debug_menu.visible = not debug_menu.visible
@@ -299,6 +304,20 @@ func _press() -> void:
 		_held_for = 0.0
 		if held != null:
 			held.pressed = true
+
+
+## R over a legend that is ready: asks, then reincarnates it on the second press.
+func _try_reincarnate() -> void:
+	var critter := _hovered_critter
+	if not is_instance_valid(critter) or not critter.monster.can_reincarnate():
+		_confirming = null
+		return
+	if _confirming != critter:
+		_confirming = critter
+		hud.say("Press R again to reincarnate %s. It starts over as a baby with stronger IVs." % critter.monster.nickname)
+		return
+	_confirming = null
+	critter.reincarnate()
 
 
 func _release() -> void:
