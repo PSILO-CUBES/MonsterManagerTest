@@ -1,17 +1,18 @@
 class_name BattleMenu
 extends MenuScreen
-## Choosing a battle: turn the pyramid and click a kind of battle, pick one to
-## three of your monsters, then the team to fight, which starts the battle. The
-## kinds and the teams are listed in ranch_data.gd.
+## Choosing a battle: turn the pyramid and click a kind of battle, pick the fight, then
+## bring up to as many of your monsters as it has opponents, which starts the battle. The
+## kinds and the teams are listed in ranch_data.gd. The steps on top take you back.
 
 signal battle_chosen(fighters: Array[RaisedMonster], wild: Array)
 ## A challenge battle was picked: your team and the challenge (challenge_data.gd).
 signal challenge_chosen(fighters: Array[RaisedMonster], challenge: Dictionary)
 
-enum Step { PYRAMID, FIGHTERS, OPPONENTS }
+enum Step { PYRAMID, OPPONENTS, FIGHTERS }
 
-## The most monsters you can bring.
+## The most monsters you can bring, and the most opponents a fight has.
 const TEAM_LIMIT := 3
+const STEP_NAMES: Array[String] = ["Battles", "Fight", "Team"]
 
 var pyramid := Pyramid.new(RanchData.BATTLE_MODES)
 var step := Step.PYRAMID
@@ -20,6 +21,13 @@ var mode := 0
 ## Your monsters picked so far, in the order picked. You start in control of the
 ## first.
 var picked: Array[RaisedMonster] = []
+## The fight picked: a team of ids, and for a challenge battle the challenge too. You may
+## bring as many monsters as it has opponents.
+var fight_team: Array = []
+var fight_challenge := {}
+var limit := 1
+## The steps along the top, to go back to one.
+var step_buttons: Array[Button] = []
 
 var _title := Label.new()
 var _caption := Label.new()
@@ -27,6 +35,7 @@ var fighters := HFlowContainer.new()
 ## Holds the fighters, and scrolls when there are more than fit in one row.
 var _fighter_scroll := ScrollContainer.new()
 var opponents := HFlowContainer.new()
+var _opponent_scroll := ScrollContainer.new()
 var next_button := Button.new()
 var back_button := Button.new()
 ## The two ways to control a battle. The one in use stays pressed.
@@ -49,7 +58,14 @@ func _ready() -> void:
 		cards.alignment = FlowContainer.ALIGNMENT_CENTER
 		cards.add_theme_constant_override("h_separation", 18)
 		cards.add_theme_constant_override("v_separation", 18)
-	_screen.add_child(opponents)
+	# The fights scroll, as there are many of them.
+	_opponent_scroll.position = Vector2(40.0, 112.0)
+	_opponent_scroll.size = Vector2(1200.0, 480.0)
+	_opponent_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	opponents.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_opponent_scroll.add_child(opponents)
+	_screen.add_child(_opponent_scroll)
+	_add_steps()
 	_fighter_scroll.position = fighters.position
 	_fighter_scroll.size = fighters.size
 	_fighter_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -60,7 +76,7 @@ func _ready() -> void:
 	next_button.position = Vector2(490.0, 465.0)
 	next_button.size = Vector2(300.0, 56.0)
 	next_button.focus_mode = Control.FOCUS_NONE
-	next_button.pressed.connect(_show_opponents)
+	next_button.pressed.connect(_start)
 	_screen.add_child(next_button)
 
 	_add_label(_caption, 600.0, 18)
@@ -71,6 +87,30 @@ func _ready() -> void:
 	back_button.pressed.connect(back)
 	_screen.add_child(back_button)
 	_add_control_choice()
+
+
+## The steps along the top: Battles, Fight, Team. The ones behind you take you back.
+func _add_steps() -> void:
+	var left := 640.0 - (STEP_NAMES.size() * 156.0 - 6.0) / 2.0
+	for i in STEP_NAMES.size():
+		var button := Button.new()
+		button.text = "%d. %s" % [i + 1, STEP_NAMES[i]]
+		button.position = Vector2(left + i * 156.0, 68.0)
+		button.size = Vector2(150.0, 36.0)
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(_go_to.bind(i))
+		_screen.add_child(button)
+		step_buttons.append(button)
+
+
+## A step along the top was clicked: only the ones behind this one work.
+func _go_to(index: int) -> void:
+	if index >= int(step):
+		return
+	if index == Step.PYRAMID:
+		_show_pyramid()
+	else:
+		_show_opponents()
 
 
 ## In the bottom right corner of every step.
@@ -116,13 +156,13 @@ func open() -> void:
 	_show_pyramid()
 
 
-## One step back: from the teams to your monsters, from those to the pyramid,
-## from there to the ranch.
+## One step back: from your monsters to the fights, from those to the pyramid, from
+## there to the ranch.
 func back() -> void:
 	match step:
-		Step.OPPONENTS:
-			_show_fighters()
 		Step.FIGHTERS:
+			_show_opponents()
+		Step.OPPONENTS:
 			_show_pyramid()
 		Step.PYRAMID:
 			close()
@@ -143,7 +183,57 @@ func _show_pyramid() -> void:
 func _choose_mode(index: int) -> void:
 	if RanchData.BATTLE_MODES[index]["open"]:
 		mode = index
-		_show_fighters()
+		_show_opponents()
+
+
+## The fights to pick from, by how many opponents they have. Clicking one picks it.
+func _show_opponents() -> void:
+	_show_step(Step.OPPONENTS, "Choose a fight")
+	_clear(opponents)
+	if RanchData.BATTLE_MODES[mode].get("challenges", false):
+		_show_challenges()
+		return
+	for count in range(1, TEAM_LIMIT + 1):
+		var teams: Array = RanchData.FREE_BATTLE_TEAMS.filter(func(team: Array) -> bool:
+			return team.size() == count and RanchData.team_rank(team) <= Game.rank)
+		if teams.is_empty():
+			continue
+		_heading("%dv%d" % [count, count])
+		for team: Array in teams:
+			var button := TeamButton.new(team, team.map(_seen))
+			button.pressed.connect(_choose_fight.bind(team, {}))
+			opponents.add_child(button)
+	_caption.text = "Click a fight. You bring as many monsters as it has opponents."
+
+
+## A title over the cards that follow, on a line of its own.
+func _heading(text: String) -> void:
+	var label := Label.new()
+	label.text = text
+	label.custom_minimum_size.x = 1180.0
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 24)
+	label.add_theme_color_override("font_color", Color("fff1d6"))
+	label.add_theme_color_override("font_shadow_color", RanchArt.INK)
+	label.add_theme_constant_override("shadow_offset_x", 3)
+	label.add_theme_constant_override("shadow_offset_y", 3)
+	opponents.add_child(label)
+
+
+## Whether you have come across a wild monster, by its id: owned, met on a hunt or in a fight.
+func _seen(id: String) -> bool:
+	var sprite: String = RanchData.FREE_BATTLE_ENEMIES[id]
+	return Game.reveal_evolutions or Game.evolution_seen.has(sprite) or Game.evolution_spotted.has(sprite)
+
+
+## A fight was picked: now your monsters, as many as it has opponents.
+func _choose_fight(team: Array, challenge: Dictionary) -> void:
+	fight_team = team
+	fight_challenge = challenge
+	limit = mini(TEAM_LIMIT, team.size())
+	while picked.size() > limit:
+		picked.pop_back()
+	_show_fighters()
 
 
 func _show_fighters() -> void:
@@ -163,7 +253,7 @@ func _show_fighters() -> void:
 func _toggle(on: bool, button: FighterButton) -> void:
 	if not on:
 		picked.erase(button.monster)
-	elif picked.size() < TEAM_LIMIT:
+	elif picked.size() < limit:
 		picked.append(button.monster)
 	else:
 		button.set_pressed_no_signal(false)
@@ -175,29 +265,21 @@ func _refresh_picks() -> void:
 		button.place = picked.find(button.monster) + 1
 		button.queue_redraw()
 	next_button.disabled = picked.is_empty()
-	if RanchData.BATTLE_MODES[mode].get("challenges", false):
-		next_button.text = "Choose a fight"
-	else:
-		next_button.text = "Choose opponents" if picked.is_empty() \
-				else "Choose opponents (%dv%d)" % [picked.size(), picked.size()]
+	next_button.text = "Fight!" if picked.is_empty() else "Fight! (%dv%d)" % [picked.size(), fight_team.size()]
+	var against: Array = fight_team.map(func(id: String) -> String: return MonsterData.MONSTERS[id]["name"])
+	_title.text = "Who fights? Up to %d" % limit
 	_caption.text = "Hatch a monster first." if fighters.get_child_count() == 0 \
-			else "Pick up to three. One that gets knocked out ends up hurt."
+			else "Against %s. One that gets knocked out ends up hurt." % ", ".join(against)
 
 
-## The teams as big as yours. Clicking one starts the battle.
-func _show_opponents() -> void:
-	if picked.is_empty():
+## Starts the fight with the monsters picked.
+func _start() -> void:
+	if picked.is_empty() or fight_team.is_empty():
 		return
-	_show_step(Step.OPPONENTS, "Fight which team?")
-	_clear(opponents)
-	if RanchData.BATTLE_MODES[mode].get("challenges", false):
-		_show_challenges()
-		return
-	for team: Array in RanchData.FREE_BATTLE_TEAMS[picked.size()]:
-		var button := TeamButton.new(team)
-		button.pressed.connect(func() -> void: battle_chosen.emit(picked.duplicate(), team))
-		opponents.add_child(button)
-	_caption.text = "Click a team to start the battle."
+	if fight_challenge.is_empty():
+		battle_chosen.emit(picked.duplicate(), fight_team)
+	else:
+		challenge_chosen.emit(picked.duplicate(), fight_challenge)
 
 
 func _show_step(new_step: Step, title: String) -> void:
@@ -208,6 +290,11 @@ func _show_step(new_step: Step, title: String) -> void:
 	_fighter_scroll.visible = fighters.visible
 	next_button.visible = step == Step.FIGHTERS
 	opponents.visible = step == Step.OPPONENTS
+	_opponent_scroll.visible = opponents.visible
+	for i in step_buttons.size():
+		step_buttons[i].visible = step != Step.PYRAMID
+		# Only the steps behind this one are open to click.
+		step_buttons[i].disabled = i >= int(step)
 
 
 func _clear(cards: Container) -> void:
@@ -237,7 +324,7 @@ func _show_challenges() -> void:
 			lines.append(refusal)
 		button.text = "\n".join(lines)
 		button.disabled = refusal != ""
-		button.pressed.connect(func() -> void: challenge_chosen.emit(picked.duplicate(), challenge))
+		button.pressed.connect(_choose_fight.bind(challenge["team"], challenge))
 		opponents.add_child(button)
 	_caption.text = "Click a fight to start it." if not held.is_empty() \
 			else "No challenge battles today. The calendar (C) shows when they are held."

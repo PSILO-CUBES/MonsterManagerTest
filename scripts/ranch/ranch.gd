@@ -662,7 +662,10 @@ func _prepare_rewards(challenge: Dictionary) -> void:
 	for station: String in RanchData.STATION_RANKS:
 		if RanchData.STATION_RANKS[station] == next:
 			for_buying.append(RanchData.STATIONS[station]["name"])
+	var free_teams := RanchData.FREE_BATTLE_TEAMS.filter(func(team: Array) -> bool: return RanchData.team_rank(team) == next)
 	battle.rank_up_lines.clear()
+	if not free_teams.is_empty():
+		battle.rank_up_lines.append("Free battles: %d new teams" % free_teams.size())
 	for entry: Array in [["Fights", fights], ["Hunting places", places], ["Shop", for_buying]]:
 		if not entry[1].is_empty():
 			battle.rank_up_lines.append("%s: %s" % [entry[0], ", ".join(entry[1])])

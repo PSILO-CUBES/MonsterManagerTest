@@ -231,13 +231,44 @@ const FREE_BATTLE_ENEMIES := {
 	"phoenix": "phoenix", "falcon_god": "falcon_god", "serpent": "serpent", "baboon": "baboon",
 	"spirit_monk": "spirit_monk",
 }
-## The teams you can choose to fight, listed by how many monsters you bring (up
-## to three), babies first, with the stats their species has untrained. Each team is that many ids from FREE_BATTLE_ENEMIES.
-const FREE_BATTLE_TEAMS := {
-	1: [["pip"], ["tidlet"], ["slimie"], ["shroomie"], ["gablino"]],
-	2: [["pip", "tidlet"], ["slimie", "slimie"], ["gablino", "shroomie"]],
-	3: [["pip", "tidlet", "slimie"], ["gablino", "gablino", "shroomie"]],
-}
+## The teams you can choose to fight in a Free Battle, each a list of ids from
+## FREE_BATTLE_ENEMIES. You bring as many monsters as the team has (up to three). They run
+## from babies to challengers, with teams that mix the tiers, and one that mixes a challenger
+## with a veteran. No legends: those are for the challenge battles.
+const FREE_BATTLE_TEAMS: Array[Array] = [
+	# One opponent: one of each tier up to challenger.
+	["pip"], ["slimie"], ["gablino"], ["embereen"], ["mach"], ["fire_dog"],
+	# Two: each tier, and blends of two.
+	["pip", "tidlet"], ["fluff", "puff"],
+	["gablino", "shroomie"], ["croc", "loko"],
+	["slimie", "gablino"], ["pibble", "teddy"],
+	["keewee", "mach"], ["sob", "drillop"],
+	["drillop", "fire_dog"], ["seraph", "mermaid"],
+	# Three.
+	["pip", "tidlet", "slimie"], ["lizard", "redhorn", "fluff"],
+	["gablino", "gablino", "shroomie"], ["croc", "steeli", "luna"],
+	["slimie", "gablino", "teddy"], ["puff", "embereen", "keewee"],
+	["gablino", "croc", "mach"], ["chubby", "helmer", "fire_cannonier"],
+	["mach", "fire_dog", "mermaid"], ["seraph", "ice_mage", "holy_snake"],
+	["seraph", "fire_cannonier", "sand_bear"],
+]
+
+## The trainer rank a Free Battle team opens at, by how hard it is: babies and rookies from
+## the start, a lone challenger or a mix with weaker monsters at rank 1, a team of challengers
+## at rank 2 and the one with a veteran at rank 4.
+static func team_rank(team: Array) -> int:
+	var top := 0
+	var weakest := RanchData.STAGES.size()
+	for id: String in team:
+		var tier := RanchData.STAGES.find(EvolutionData.stage_of(FREE_BATTLE_ENEMIES[id]))
+		top = maxi(top, tier)
+		weakest = mini(weakest, tier)
+	if top >= RanchData.STAGES.find("master"):
+		return 4
+	if top == RanchData.STAGES.find("challenger"):
+		return 1 if weakest < top or team.size() == 1 else 2
+	return 0
+
 
 # --- Potential ---
 
