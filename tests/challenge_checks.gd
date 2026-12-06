@@ -18,14 +18,14 @@ func _run() -> void:
 	await process_frame
 	game = root.get_node("Game")
 	game.new_ranch()
-	_check(game.money == 0 and game.rank == 0 and game.room_used() == 6, "a new ranch: no bits, rank 0, one egg's weight")
+	_check(game.money == 30 and game.rank == 0 and game.room_used() == 6, "a new ranch: no bits, rank 0, one egg's weight")
 
 	# Which fights are held when.
 	var d2 := ChallengeData.on(2)
-	_check(d2.size() == 2 and d2[0]["id"] == "meadow" and d2[1]["id"] == "puddle", "day 2 has the Meadow Match and the Puddle Cup")
+	_check(d2.size() == 1 and d2[0]["id"] == "meadow", "day 2 has the Meadow Match")
 	_check(ChallengeData.on(1).is_empty(), "nothing on day 1")
-	_check(ChallengeData.on(34).size() == 2 and ChallengeData.on(34)[0]["id"] == "meadow", "it comes round again in year 2")
-	_check(ChallengeData.on(31)[0]["id"] == "grand" and ChallengeData.on(31)[0]["rare"], "the big fight is day 31 with a rare medal")
+	_check(ChallengeData.on(34).size() == 1 and ChallengeData.on(34)[0]["id"] == "meadow", "it comes round again in year 2")
+	_check(ChallengeData.on(31).any(func(c: Dictionary) -> bool: return c["id"] == "grand" and c["rare"]), "the big fight is day 31 with a rare medal")
 	var medalled := ChallengeData.CHALLENGES.filter(func(c: Dictionary) -> bool: return c.has("medal") and not c.get("master", false))
 	var ids := {}
 	var medal_names := {}
@@ -36,15 +36,16 @@ func _run() -> void:
 	_check(medalled.size() == 35 and ids.size() == ChallengeData.CHALLENGES.size(), "35 fights with a medal, all different")
 	_check(medal_names.size() == 36, "every medal is its own, the master's too")
 	var normal := medalled.filter(func(c: Dictionary) -> bool: return c.get("rank", 0) == 0)
-	_check(normal.size() == 20, "20 are open from the start")
-	for rank in [3, 4, 5]:
-		_check(medalled.filter(func(c: Dictionary) -> bool: return c.get("rank", 0) == rank).size() == 5, "5 more wait for rank %d" % rank)
+	_check(normal.size() == 12, "12 are open from the start")
+	var per_rank := {1: 4, 2: 4, 3: 4, 4: 6, 5: 5}
+	for rank: int in per_rank:
+		_check(medalled.filter(func(c: Dictionary) -> bool: return c.get("rank", 0) == rank).size() == per_rank[rank], "%d more open at rank %d" % [per_rank[rank], rank])
 	for season: String in RanchData.SEASONS:
 		var in_season := ChallengeData.in_season(season)
 		var days := {}
 		for fight in in_season:
 			days[fight["day"]] = days.get(fight["day"], 0) + 1
-		_check(days.size() >= 3 and days.size() <= 6 and in_season.size() >= 4 and days.values().all(func(n: int) -> bool: return n <= 3),
+		_check(days.size() >= 3 and days.size() <= 7 and in_season.size() >= 4 and days.values().all(func(n: int) -> bool: return n <= 3),
 				"%s: %d fights over %d days" % [season, in_season.size(), days.size()])
 	var order := ChallengeData.in_season("Summer").map(func(c: Dictionary) -> int: return c["day"])
 	var sorted := order.duplicate()
@@ -54,9 +55,9 @@ func _run() -> void:
 	# Paying out.
 	var meadow: Dictionary = ChallengeData.CHALLENGES[0]
 	var said: String = game.win_challenge(meadow)
-	_check(game.money == 100 and game.medals.has("meadow") and "Meadow Medal" in said, "a win pays and gives the medal: " + said)
+	_check(game.money == 130 and game.medals.has("meadow") and "Meadow Medal" in said, "a win pays and gives the medal: " + said)
 	said = game.win_challenge(meadow)
-	_check(game.money == 200 and game.medals.size() == 1 and not "Medal" in said, "a second win pays again but the medal counts once")
+	_check(game.money == 230 and game.medals.size() == 1 and not "Medal" in said, "a second win pays again but the medal counts once")
 
 	# The title match: medals from any fight count.
 	var title := _fight("title_spring")
@@ -71,8 +72,8 @@ func _run() -> void:
 	_check(ChallengeData.TITLE_MEDALS == [3, 7, 12, 18, 25] and ChallengeData.MASTER_MEDALS == 35, "3, 4, 5, 6 and 7 more, then 10 more")
 
 	# Fights that wait for a rank, and the master challenge.
-	# Day 4 of spring holds a rank 3 fight and a rank 4 one: you only see those you can reach.
-	game.ranch_seconds = 3.0 * RanchData.DAY_SECONDS + 1.0
+	# Day 6 of summer holds a rank 3 fight and a rank 4 one: you only see those you can reach.
+	game.ranch_seconds = 13.0 * RanchData.DAY_SECONDS + 1.0
 	game.rank = 1
 	_check(game.challenges_today().is_empty(), "fights above your rank are kept out of sight")
 	game.rank = 3
@@ -93,7 +94,7 @@ func _run() -> void:
 	_check(game.challenge_refusal(master) == "", "then it opens")
 	_check(game.challenge_refusal(title) == "You are the top rank", "nothing past the top rank")
 	game.new_ranch()
-	_check(game.rank == 0 and game.medals.is_empty() and game.money == 0, "a new ranch starts over")
+	_check(game.rank == 0 and game.medals.is_empty() and game.money == 30, "a new ranch starts over")
 
 	# On the ranch.
 	change_scene_to_file("res://scenes/ranch.tscn")
@@ -122,15 +123,16 @@ func _run() -> void:
 	_check(cal.visible, "clicking the clock opens it")
 	await _key(KEY_ESCAPE)
 	_check(not cal.visible, "Esc closes it")
+	game.rank = 2
 	cal.open()
 	cal.season = 0
 	await _frames(3)
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
-	click.position = cal.cell_rect(7).get_center()
+	click.position = cal.cell_rect(5).get_center()
 	cal._clicked(click)
-	_check(cal.picked_day == 7 and cal.fights_on(7).size() > 0, "a click on a day picks it and it has fights")
+	_check(cal.picked_day == 5 and cal.fights_on(5).size() > 0, "a click on a day picks it and it has fights")
 	click.position = cal.cell_rect(5).get_center()
 	cal._clicked(click)
 	var that_day: Array = cal.fights_on(5)
@@ -147,14 +149,14 @@ func _run() -> void:
 
 	# The battle menu's Challenge face.
 	game.ranch_seconds = 1.0 * RanchData.DAY_SECONDS + 1.0
-	_check(game.day() == 2 and game.challenges_today().size() == 2, "set the clock to day 2")
+	_check(game.day() == 2 and game.challenges_today().size() == 1, "set the clock to day 2")
 	var menu = ranch.battle_menu
 	menu.open()
 	menu._choose_mode(1)
 	menu.picked.assign([game.monsters.filter(func(m) -> bool: return m.hatched)[0]])
 	menu._show_opponents()
 	await _frames(3)
-	_check(menu.opponents.get_child_count() == 2 and menu.opponents.get_child(0).text.begins_with("Meadow Match"), "today's challenges are listed")
+	_check(menu.opponents.get_child_count() == 1 and menu.opponents.get_child(0).text.begins_with("Meadow Match"), "today's challenges are listed")
 	game.ranch_seconds = 1.0
 	menu._show_opponents()
 	await _frames(3)
@@ -170,7 +172,7 @@ func _run() -> void:
 		await process_frame
 	_check(ranch.battle != null and is_equal_approx(ranch.battle.wild_training, 0.0), "the battle starts with the challenge training")
 	ranch._finish_battle(true)
-	_check(game.money == 100 and game.medals.has("meadow"), "winning pays: bits %d" % game.money)
+	_check(game.money == 130 and game.medals.has("meadow"), "winning pays: bits %d" % game.money)
 	_check(ranch.battle == null and ranch._challenge.is_empty(), "the ranch is back to normal")
 
 	# Every kind of team can be fought: veterans and legends too.

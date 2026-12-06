@@ -31,7 +31,7 @@ const HELP_NEEDS := 0.34
 const ACT_SECONDS := 0.6
 ## Seconds it digs for what is buried, and what it says it found.
 const DIG_SECONDS := 1.6
-const FOUND := {"apple": ["Apple!", Color("e8423a")], "credits": ["+5 credits", Color("fbf236")],
+const FOUND := {"apple": ["Apple!", Color("e8423a")], "credits": ["+2 credits", Color("fbf236")],
 		"gem": ["Gem!", Color("5fcde4")]}
 const MonsterShade := preload("res://scripts/visuals/monster_shade.gd")
 const WORDS := ["Strike!", "Daze!", "Soothe"]

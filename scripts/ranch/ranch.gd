@@ -66,6 +66,10 @@ var calendar := CalendarScreen.new()
 ## The new day's window, and the last day it was shown for.
 var day_screen := DayScreen.new()
 var seen_day := 0
+## What the free battle under way pays if you win it.
+var _free_reward := 0
+## What the last free battle cost to enter.
+var last_fee := 0
 var shop := ShopScreen.new()
 var achievement_screen := AchievementScreen.new()
 var options_screen := OptionsScreen.new()
@@ -621,6 +625,10 @@ func start_battle(fighters: Array[RaisedMonster], wild: Array, challenge := {}) 
 	if battle != null or hunt != null or fighters.is_empty() \
 			or fighters.any(func(m: RaisedMonster) -> bool: return m.battle_refusal() != ""):
 		return
+	# A free battle costs a fee, kept whether you win or not.
+	var free := challenge.is_empty()
+	if free and Game.money < RanchData.free_fee(wild):
+		return
 	battle_menu.close()
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	_show_ranch(false)
@@ -629,6 +637,13 @@ func start_battle(fighters: Array[RaisedMonster], wild: Array, challenge := {}) 
 	battle.challengers = fighters
 	battle.wild = wild
 	_challenge = challenge
+	_free_reward = 0
+	if free:
+		last_fee = RanchData.free_fee(wild)
+		Game.money -= last_fee
+		_free_reward = RanchData.free_reward(wild)
+		battle.reward = _free_reward
+		battle.money_before = Game.money
 	if not challenge.is_empty():
 		battle.wild_training = ChallengeData.training_of(challenge, Game.rank)
 		battle.reward = challenge["money"]
@@ -687,6 +702,9 @@ func _finish_battle(won: bool) -> void:
 		Game.count("wins")
 	if won and not _challenge.is_empty():
 		Game.win_challenge(_challenge)
+	if won and _free_reward > 0:
+		Game.money += _free_reward
+	_free_reward = 0
 	_challenge = {}
 	battle.queue_free()
 	battle = null
@@ -709,6 +727,17 @@ func skip_day() -> void:
 	_announce_day()
 
 
+## The night: the monsters sleep, the clinic cures, training leaves them worn out, and
+## the food left out goes bad.
+func _overnight() -> void:
+	for critter: RanchCritter in critters.get_children():
+		if critter.monster.hatched:
+			critter.monster.pass_night()
+			critter.sleep(8.0)
+	for item: RanchItem in items.get_children():
+		item.step(RanchData.FOOD_SPOILS_AFTER)
+
+
 ## Shows the new day's window when the day has changed and the ranch is in front.
 func _announce_day() -> void:
 	var today := Game.day()
@@ -716,6 +745,7 @@ func _announce_day() -> void:
 		return
 	var before := seen_day
 	seen_day = today
+	_overnight()
 	day_screen.from_day = before
 	day_screen.to_day = today
 	open_menu(day_screen)

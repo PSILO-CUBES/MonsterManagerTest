@@ -31,6 +31,7 @@ func _start(ranch, wasd: bool) -> void:
 	await _frames(3)
 	var teams: Array = menu.opponents.get_children().filter(func(n) -> bool: return n is TeamButton)
 	_check(menu.step == 1 and teams.size() == load("res://data/ranch_data.gd").FREE_BATTLE_TEAMS.size(), "the fights come first, all sizes")
+	await _shot("fights")
 	var threes: Array = teams.filter(func(t) -> bool: return t.team.size() == 3)
 	await _pick_fight(menu, threes[0])
 	_check(menu.step == 2 and menu.limit == 3 and menu.next_button.disabled, "a 3 monster fight lets you bring 3, nobody picked yet")
@@ -38,7 +39,7 @@ func _start(ranch, wasd: bool) -> void:
 	var cards: Array = menu.fighters.get_children().filter(func(c) -> bool: return not c.disabled)
 	for card in cards:
 		await _press(card)
-	_check(menu.picked.size() == 3 and menu.next_button.text.ends_with("(3v3)"), "three picked")
+	_check(menu.picked.size() == 3 and menu.next_button.text.contains("(3v3)"), "three picked")
 	await _key(KEY_ESCAPE)
 	_check(menu.step == 1, "Esc goes back to the fights")
 	var ones: Array = menu.opponents.get_children().filter(func(n) -> bool: return n is TeamButton and n.team.size() == 1)
@@ -87,6 +88,7 @@ func _run() -> void:
 	var open_at_start: int = rd.FREE_BATTLE_TEAMS.filter(func(t) -> bool: return rd.team_rank(t) == 0).size()
 	_check(open_at_start > 5 and open_at_start < rd.FREE_BATTLE_TEAMS.size(), "only the easy ones at the start: %d" % open_at_start)
 	game.rank = 5
+	_check(game.money == 30, "you start with 30 credits")
 	change_scene_to_file("res://scenes/ranch.tscn")
 	await scene_changed
 	var ranch = current_scene
@@ -115,6 +117,8 @@ func _run() -> void:
 		enemy.receive_hit(100000.0, true)
 	_check(battle.battle_over and game.monsters.filter(func(m) -> bool: return m.injured).size() == 1, "won: only the knocked out one is hurt")
 	await _finish(ranch)
+	_check(game.money > 30 and game.money == 30 - ranch.last_fee + rd.free_reward(ranch.battle_menu.fight_team), "a win pays the entry back and more: %d" % game.money)
+	var after_win: int = game.money
 	for m in game.monsters:
 		m.injured = false
 
@@ -138,5 +142,6 @@ func _run() -> void:
 		fighter.receive_hit(100000.0, true)
 	_check(battle.battle_over and game.monsters.filter(func(m) -> bool: return m.injured).size() == 3, "lost: all three are hurt")
 	await _finish(ranch)
+	_check(game.money == after_win - ranch.last_fee, "a loss costs the entry fee: %d" % game.money)
 	print("failures: ", failures)
 	quit()

@@ -48,7 +48,7 @@ const PICKUP_EVERY := 20.0
 const GEM_CHANCE := 0.07
 ## Of what is buried: a gem, credits, otherwise an apple.
 const CREDITS_CHANCE := 0.33
-const CREDITS_FOUND := 5
+const CREDITS_FOUND := 2
 ## Food this near an open cage goes into it as bait.
 const BAIT_RADIUS := 130.0
 ## Seconds into a tug of war during which speed cannot break the rope.

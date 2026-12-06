@@ -134,7 +134,9 @@ func _draw_page() -> void:
 		RanchArt.panel(_page, cell_rect(day), TODAY if is_today else (DAY_PAPER if day <= 4 else Color("d6caae")),
 				FIGHT if not held.is_empty() else Color("8f7a56"))
 		if day == picked_day:
-			_page.draw_rect(cell_rect(day).grow(-5.0), Color("fff1d6"), false, 3.0)
+			_page.draw_rect(cell_rect(day).grow(2.0), INK, false, 10.0)
+			_page.draw_rect(cell_rect(day).grow(1.0), Color("b8336a"), false, 6.0)
+			_page.draw_rect(cell_rect(day).grow(-2.0), Color("fff1d6"), false, 2.0)
 		RanchArt.text(_page, str(day), at + Vector2(24.0, 38.0), RanchArt.BIG, INK)
 		_draw_counts(at, held)
 	_draw_day()

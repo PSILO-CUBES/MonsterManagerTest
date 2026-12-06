@@ -13,6 +13,8 @@ const INK := Color("222034")
 const CREAM := Color("fff1d6")
 const TODAY := Color("e8b64a")
 const FIGHT := Color("df7126")
+## When the calendar starts to come up.
+const CALENDAR_AT := 2.2
 const Summary := preload("res://scripts/battle_summary.gd")
 
 ## The day it was and the day it is, as counted by Game.day().
@@ -20,8 +22,12 @@ var from_day := 1
 var to_day := 1
 ## Seconds since it opened, which runs the show: fade in, slide the light, list the fights.
 var elapsed := 0.0
+## Seconds since it was told to go, or -1 while it stays.
+var leaving := -1.0
 
 var _page := Control.new()
+## The big "Day 5, Summer" that comes first, on its own.
+var _title := Control.new()
 
 
 func _ready() -> void:
@@ -29,6 +35,10 @@ func _ready() -> void:
 	_page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_page.draw.connect(_draw_page)
 	_page.gui_input.connect(_clicked)
+	_title.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title.draw.connect(_draw_title)
+	_screen.add_child(_title)
 	_screen.add_child(_page)
 
 
@@ -40,6 +50,8 @@ func show_day(previous: int, now: int) -> void:
 
 func open() -> void:
 	elapsed = 0.0
+	leaving = -1.0
+	_screen.modulate.a = 0.0
 	visible = true
 	_page.queue_redraw()
 
@@ -47,7 +59,13 @@ func open() -> void:
 func _process(delta: float) -> void:
 	if visible:
 		elapsed += delta
+		if leaving >= 0.0:
+			leaving += delta
+			if leaving >= 0.4:
+				close()
 		_page.queue_redraw()
+		_title.queue_redraw()
+		_screen.modulate.a = fade() * (1.0 - clampf(maxf(leaving, 0.0) / 0.4, 0.0, 1.0))
 
 
 func _clicked(event: InputEvent) -> void:
@@ -63,21 +81,39 @@ func _input(event: InputEvent) -> void:
 
 ## Not until the day has landed, so a held key does not skip it unseen.
 func _leave() -> void:
-	if elapsed > 0.5:
-		close()
+	if leaving >= 0.0:
+		return
+	# Before the calendar is up a click only brings it up.
+	if elapsed < CALENDAR_AT + 0.4:
+		elapsed = CALENDAR_AT + 0.4
+	else:
+		leaving = 0.0
+
+
+func back() -> void:
+	_leave()
 
 
 ## The fade in, the slide of the light and the list, each from 0 to 1 in turn.
 func fade() -> float:
-	return clampf(elapsed / 0.4, 0.0, 1.0)
+	return clampf(elapsed / 0.6, 0.0, 1.0)
+
+
+## The title shows on its own, then gives way to the calendar.
+func title_alpha() -> float:
+	return clampf((elapsed - 0.5) / 0.5, 0.0, 1.0) * (1.0 - clampf((elapsed - 2.0) / 0.4, 0.0, 1.0))
+
+
+func calendar_alpha() -> float:
+	return clampf((elapsed - CALENDAR_AT) / 0.5, 0.0, 1.0)
 
 
 func slide() -> float:
-	return clampf((elapsed - 0.5) / 0.8, 0.0, 1.0)
+	return clampf((elapsed - CALENDAR_AT - 0.6) / 0.8, 0.0, 1.0)
 
 
 func listed() -> float:
-	return clampf((elapsed - 1.3) / 0.4, 0.0, 1.0)
+	return clampf((elapsed - CALENDAR_AT - 1.4) / 0.4, 0.0, 1.0)
 
 
 func cell_rect(day: int) -> Rect2:
@@ -94,12 +130,20 @@ func fights_on(date: Dictionary) -> Array[Dictionary]:
 	return result
 
 
+func _draw_title() -> void:
+	var a := title_alpha()
+	if a <= 0.0:
+		return
+	var now := RanchData.date(to_day)
+	RanchArt.text(_title, "Day %d" % now["day"], Vector2(640.0, 320.0), RanchArt.BIG * 3, Color(CREAM, a), Color(INK, a))
+	RanchArt.text(_title, "%s, Year %d" % [now["season"], now["year"]], Vector2(640.0, 390.0), RanchArt.BIG, Color(TODAY, a), Color(INK, a))
+
+
 func _draw_page() -> void:
 	var now := RanchData.date(to_day)
 	var before := RanchData.date(from_day)
 	var same_season: bool = now["season"] == before["season"] and now["year"] == before["year"]
-	_page.draw_rect(Rect2(Vector2.ZERO, _page.size), Color.BLACK)
-	_page.modulate.a = fade()
+	_page.modulate.a = calendar_alpha()
 	RanchArt.text(_page, "Year %d   %s" % [now["year"], now["season"]], Vector2(640.0, 70.0), RanchArt.BIG, CREAM, INK)
 	for day in range(1, RanchData.DAYS_PER_SEASON + 1):
 		var date := {"season": now["season"], "day": day}
@@ -116,7 +160,7 @@ func _draw_page() -> void:
 	_page.draw_rect(Rect2(spot, CELL).grow(4.0), Color(TODAY, 0.35 + 0.3 * glow))
 	_page.draw_rect(Rect2(spot, CELL).grow(4.0), TODAY, false, 5.0)
 	_draw_list(now)
-	if elapsed > 1.0:
+	if listed() >= 1.0:
 		RanchArt.text(_page, "Click to go on", Vector2(640.0, 680.0), RanchArt.SMALL, Color(CREAM, 0.6 + 0.4 * sin(elapsed * 4.0)))
 
 

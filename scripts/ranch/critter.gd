@@ -193,6 +193,14 @@ func take_medicine() -> bool:
 	return true
 
 
+## Lies down for a while, as after a night.
+func sleep(seconds: float) -> void:
+	_calm_down()
+	_mood = "nap"
+	_wait = seconds
+	_target = monster.position
+
+
 ## Starts on a piece of food lying beside it, one bite at a time.
 func eat(food: RanchItem) -> void:
 	meal = food

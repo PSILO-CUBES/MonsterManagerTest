@@ -256,6 +256,28 @@ const FREE_BATTLE_TEAMS: Array[Array] = [
 ## The trainer rank a Free Battle team opens at, by how hard it is: babies and rookies from
 ## the start, a lone challenger or a mix with weaker monsters at rank 1, a team of challengers
 ## at rank 2 and the one with a veteran at rank 4.
+## What a free battle costs to enter: so much for each monster on the team, by its tier.
+## Losing keeps the fee; a win pays it back FREE_PAYOUT times over, to the nearest 5.
+const FREE_FEE_PER_MONSTER := {"baby": 5, "rookie": 10, "challenger": 20, "master": 45, "legend": 100}
+const FREE_PAYOUT := 1.75
+## You start with enough for a few of the easy ones.
+const START_MONEY := 30
+
+
+static func free_fee(team: Array) -> int:
+	var fee := 0
+	for id: String in team:
+		fee += FREE_FEE_PER_MONSTER[EvolutionData.stage_of(FREE_BATTLE_ENEMIES[id])]
+	return fee
+
+
+static func free_reward(team: Array) -> int:
+	return roundi(free_fee(team) * FREE_PAYOUT / 5.0) * 5
+
+
+## The trainer rank a Free Battle team opens at, by how hard it is: babies and rookies from
+## the start, a lone challenger or a mix with weaker monsters at rank 1, a team of challengers
+## at rank 2 and the one with a veteran at rank 4.
 static func team_rank(team: Array) -> int:
 	var top := 0
 	var weakest := RanchData.STAGES.size()
@@ -369,6 +391,8 @@ const BITE_SECONDS := 1.0
 const EATS_BELOW_FULLNESS := 70.0
 ## Food left this long after it was dropped or last bitten goes bad.
 const FOOD_SPOILS_AFTER := 40.0
+## The share of its HP a monster has left after training all night.
+const NIGHT_TRAINING_HP := 0.08
 ## Good food and medicine that can lie on the ground at once; the oldest
 ## disappears first. Spoiled food stays until you sweep it up.
 const MAX_ITEMS := 6

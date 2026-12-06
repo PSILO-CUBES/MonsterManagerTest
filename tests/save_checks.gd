@@ -32,7 +32,7 @@ func _run() -> void:
 	var count: int = game.monsters.size()
 	game.save_ranch()
 	game.new_ranch()
-	_check(game.money == 0 and game.monsters.size() != count, "a new ranch is empty again")
+	_check(game.money == 30 and game.monsters.size() != count, "a new ranch is empty again")
 	_check(game.load_ranch(), "the saved ranch opens")
 	var back: RaisedMonster = game.monsters.back()
 	_check(game.money == 777 and game.rank == 2 and game.medals.has("first") and game.upgrades.has("iv_reader")
@@ -53,12 +53,12 @@ func _run() -> void:
 	game.achievements.append("hatch_egg")
 	game.evolution_seen["zygot"] = true
 	game.reset()
-	_check(game.money == 0 and game.rank == 0 and game.medals.is_empty() and game.gems == 55
+	_check(game.money == 30 and game.rank == 0 and game.medals.is_empty() and game.gems == 55
 			and game.evolution_seen.has("zygot"), "a reset keeps gems, achievements and what you found")
-	_check(game.load_ranch() and game.money == 0, "and saves the empty ranch")
+	_check(game.load_ranch() and game.money == 30, "and saves the empty ranch")
 	game.money = 5
 	game.reset(true)
-	_check(game.money == 0 and game.gems == 0 and game.achievements.is_empty() and game.evolution_seen.is_empty(),
+	_check(game.money == 30 and game.gems == 0 and game.achievements.is_empty() and game.evolution_seen.is_empty(),
 			"resetting everything clears those too")
 
 	# The Options screen, from Manage.
@@ -81,7 +81,7 @@ func _run() -> void:
 	_check(game.money == 321 and options.reset_all_button.text.begins_with("Click again"), "and asks again for the other one")
 	await _click(options.reset_button.get_global_rect().get_center())
 	await _click(options.reset_button.get_global_rect().get_center())
-	_check(game.money == 0, "a second click resets")
+	_check(game.money == 30, "a second click resets")
 	await _frames(30)
 	_check(current_scene != ranch and current_scene.hud != null and game.monsters.all(
 			func(m: RaisedMonster) -> bool: return not m.hatched), "and the ranch starts over with eggs")

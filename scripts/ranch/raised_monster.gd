@@ -187,6 +187,20 @@ func pass_time(delta: float) -> void:
 	lived += delta
 
 
+## What a night does. The clinic cures it, a night at a training station leaves it
+## worn out, and anywhere else it sleeps and wakes with all its HP.
+func pass_night() -> void:
+	var station: Dictionary = RanchData.STATIONS.get(station_id, {})
+	if station.has("heal"):
+		injured = false
+		hp = stats["hp"]
+	elif in_station() and not station.has("rest"):
+		hp = maxf(1.0, stats["hp"] * RanchData.NIGHT_TRAINING_HP)
+	else:
+		hp = stats["hp"]
+	leave_station()
+
+
 ## Whole days it has spent at its stage, on the ranch's day clock.
 func days_in_stage() -> int:
 	return int((lived - stage_since) / RanchData.DAY_SECONDS)

@@ -77,6 +77,9 @@ func _ready() -> void:
 	skip_day_button.pressed.connect(func() -> void: skip_day_pressed.emit())
 	speed_button.pressed.connect(_cycle_speed)
 	speed_button.text = "x%d" % Game.time_speed
+	var purse := Purse.new()
+	purse.position = Vector2(1280.0 - 15.0 - Purse.SIZE.x, clock.position.y)
+	add_child(purse)
 	var room_sign := RoomSign.new()
 	room_sign.position = Vector2(clock.position.x, clock.position.y + clock.size.y + 3.0)
 	room_sign.size = Vector2(135.0, clock.size.y)

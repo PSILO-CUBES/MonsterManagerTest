@@ -16,6 +16,9 @@ var team: Array = []
 ## For each of them, whether you have come across it; the ones you have not are black
 ## shapes and "???".
 var seen: Array = []
+## What it costs to enter, and whether you have that much.
+var fee := 0
+var affordable := true
 
 var _portraits: Array[Sprite2D] = []
 
@@ -27,7 +30,7 @@ func _init(wild: Array = [], known: Array = []) -> void:
 		var portrait := Sprite2D.new()
 		_portraits.append(portrait)
 		add_child(portrait)
-	custom_minimum_size = Vector2(maxf(NARROWEST, wild.size() * SLOT + 24.0), 240.0)
+	custom_minimum_size = Vector2(maxf(NARROWEST, wild.size() * SLOT + 24.0), 270.0)
 	focus_mode = Control.FOCUS_NONE
 	theme_type_variation = "StationCard"
 
@@ -44,7 +47,26 @@ static func tier_label(ids: Array) -> String:
 	return " + ".join(names)
 
 
+## A coin and what it costs, on a dark tag at the bottom of the card.
+func _draw_price() -> void:
+	var number := str(fee)
+	var width := 22.0 + 10.0 + RanchArt.text_width(number, RanchArt.SMALL)
+	var tag := Rect2(Vector2((size.x - width) / 2.0 - 14.0, size.y - 44.0), Vector2(width + 28.0, 32.0))
+	draw_rect(tag.grow(2.0), Color("2b2018"))
+	draw_rect(tag, Color("4d3a2a"))
+	var coin := Vector2(tag.position.x + 14.0 + 11.0, tag.get_center().y)
+	var gold := Color("f0c030") if affordable else Color("8a7a60")
+	draw_circle(coin, 11.0, Color("2b2018"))
+	draw_circle(coin, 9.0, gold)
+	draw_circle(coin, 5.0, gold.darkened(0.2))
+	draw_circle(coin + Vector2(-1.0, -1.0), 4.0, gold.lightened(0.25))
+	RanchArt.text(self, number, Vector2(coin.x + 11.0 + 10.0 + RanchArt.text_width(number, RanchArt.SMALL) / 2.0, tag.get_center().y + 6.0),
+			RanchArt.SMALL, Color("fff1d6") if affordable else Color("ff7a7a"))
+
+
 func _draw() -> void:
+	if fee > 0:
+		_draw_price()
 	var left := (size.x - team.size() * SLOT) / 2.0
 	RanchArt.text(self, tier_label(team), Vector2(size.x / 2.0, 30.0), RanchArt.SMALL, RanchArt.ACCENT)
 	for i in team.size():

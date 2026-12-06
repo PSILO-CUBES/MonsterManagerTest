@@ -98,7 +98,7 @@ func _run() -> void:
 		await process_frame
 		if game.money > cash:
 			break
-	_check(game.money == cash + 5, "or 5 credits")
+	_check(game.money == cash + 2, "or 2 credits")
 
 	# Shift-click on open ground sends it there.
 	var there: Vector2 = hunt.keep_clear(pet.position + Vector2(260.0, 40.0))

@@ -153,7 +153,7 @@ func day_time_left() -> float:
 func new_ranch() -> void:
 	ranch_seconds = 0.0
 	time_speed = 1
-	money = 0
+	money = RanchData.START_MONEY
 	medals.clear()
 	tracked.clear()
 	rank = 0

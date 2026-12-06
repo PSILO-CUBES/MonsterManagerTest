@@ -12,6 +12,7 @@ func _run() -> void:
 	game = root.get_node("Game")
 	game.new_ranch()
 	game.rank = 5
+	game.money = 0
 	_check(game.owned == ["post", "pool", "shrine", "clinic"] and game.stored_stations().is_empty(), "starts with four stations, all placed: %s" % [game.stations])
 	_check(game.stock["food"] == 5 and game.stock["medicine"] == 2, "starts with supplies")
 	_check(not game.buy_supply("food"), "cannot buy with no credits")

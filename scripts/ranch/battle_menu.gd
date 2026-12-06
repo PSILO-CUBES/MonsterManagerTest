@@ -201,6 +201,9 @@ func _show_opponents() -> void:
 		_heading("%dv%d" % [count, count])
 		for team: Array in teams:
 			var button := TeamButton.new(team, team.map(_seen))
+			button.fee = RanchData.free_fee(team)
+			button.affordable = RanchData.free_fee(team) <= Game.money
+			button.disabled = not button.affordable
 			button.pressed.connect(_choose_fight.bind(team, {}))
 			opponents.add_child(button)
 	_caption.text = "Click a fight. You bring as many monsters as it has opponents."
@@ -264,7 +267,9 @@ func _refresh_picks() -> void:
 	for button: FighterButton in fighters.get_children():
 		button.place = picked.find(button.monster) + 1
 		button.queue_redraw()
-	next_button.disabled = picked.is_empty()
+	var fee: int = RanchData.free_fee(fight_team) if fight_challenge.is_empty() else 0
+	var broke: bool = fee > Game.money
+	next_button.disabled = picked.is_empty() or broke
 	next_button.text = "Fight!" if picked.is_empty() else "Fight! (%dv%d)" % [picked.size(), fight_team.size()]
 	var against: Array = fight_team.map(func(id: String) -> String: return MonsterData.MONSTERS[id]["name"])
 	_title.text = "Who fights? Up to %d" % limit
