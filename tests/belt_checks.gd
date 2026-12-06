@@ -19,6 +19,10 @@ func _run() -> void:
 	await process_frame
 	game = root.get_node("Game")
 	game.new_ranch()
+	game.money = 100000
+	_check(not game.buy_gear("steel_rope") and not game.buy_gear("rare_lure"), "better gear waits for the rank")
+	game.money = 0
+	game.rank = 2
 	_check(game.belt == HuntData.START_BELT and not game.buy_gear("tough_rope"), "starts with the basics, no credits no gear")
 	_check(game.gear_for("rope") == ["basic_rope"] and game.gear_for("bait") == ["food"], "lists the basics")
 	game.money = 5000
@@ -45,15 +49,17 @@ func _run() -> void:
 
 	await _key(KEY_P)
 	await _click(ranch.shop.tabs["Hunting"].get_global_rect().get_center())
-	_check(ranch.shop._cards.get_child_count() == 5, "five things for sale: %d" % ranch.shop._cards.get_child_count())
+	_check(ranch.shop._cards.get_child_count() == 7, "seven things for sale: %d" % ranch.shop._cards.get_child_count())
 	await _shot("shop")
-	for i in 4:
+	for i in 6:
 		await _click(ranch.shop._cards.get_child(0).get_global_rect().get_center())
 		await _frames(2)
 	await _click(ranch.shop._cards.get_child(0).get_global_rect().get_center())
 	await _click(ranch.shop._cards.get_child(0).get_global_rect().get_center())
-	_check(game.sleep_bait == 200 and game.money == 5000 - 300 * 3 - 200 - 1000, "sleep bait refills by 100: %d, %d" % [game.sleep_bait, game.money])
-	_check(game.belt == {"rope": "draining_rope", "cage": "strong_cage", "bait": "tasty_bait"}, "bought gear is on: %s" % [game.belt])
+	_check(game.sleep_bait == 200 and game.money == 5000 - 300 * 3 - 600 - 600 - 200 - 1000, "sleep bait refills by 100: %d, %d" % [game.sleep_bait, game.money])
+	_check(game.belt == {"rope": "silk_rope", "cage": "roomy_cage", "bait": "tasty_bait"}, "bought gear is on: %s" % [game.belt])
+	game.belt["rope"] = "draining_rope"
+	game.belt["cage"] = "strong_cage"
 	await _key(KEY_P)
 
 	await _key(KEY_H)
@@ -66,7 +72,7 @@ func _run() -> void:
 	await _frames(3)
 	await _shot("belt")
 	await _click(menu.socket_at("rope"))
-	_check(menu.opened == "rope" and game.gear_for("rope") == ["tough_rope", "draining_rope"], "the list leaves out the basic rope")
+	_check(menu.opened == "rope" and game.gear_for("rope") == ["tough_rope", "draining_rope", "silk_rope"], "the list leaves out the basic rope")
 	_move(menu.row_at(0).get_center())
 	await _frames(3)
 	await _shot("belt_rope")
@@ -190,5 +196,12 @@ func _run() -> void:
 			break
 		await process_frame
 	_check(one.asleep > 0.0, "a calm one takes sleep bait")
+	game.belt["bait"] = "prime_lure"
+	_check(game.hunt_luck() == 6.0, "the lure on the belt is luck")
+	var rares := 0
+	for i in 400:
+		if HuntData.roll("caverns", 0, 6.0)["sprite"] == "glow":
+			rares += 1
+	_check(rares > 60, "and rare finds turn up far more")
 	print("failures: ", failures)
 	quit()

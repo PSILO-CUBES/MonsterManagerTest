@@ -172,9 +172,11 @@ const STATION_PRICES := {
 	"track2": 400, "shrine2": 400,
 }
 
-## The rank that opens a station for sale, when it is not there from the start.
-const STATION_RANKS := {"pool2": 1, "garden2": 1, "post2": 1, "log2": 1, "spar2": 1,
-		"track2": 1, "shrine2": 1, "clinic": 1}
+## The rank that opens a station for sale, when it is not there from the start. You start
+## with the ones for atk, hp and wis; rank 1 and 2 bring the other four, and then the
+## level 2 ones come round again, the starting three first.
+const STATION_RANKS := {"log": 1, "spar": 1, "garden": 2, "track": 2,
+		"pool2": 3, "post2": 3, "shrine2": 3, "log2": 4, "spar2": 4, "garden2": 5, "track2": 5}
 
 # --- Training ---
 

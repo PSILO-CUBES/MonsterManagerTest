@@ -659,11 +659,9 @@ func _prepare_rewards(challenge: Dictionary) -> void:
 		for thing: Dictionary in table.values():
 			if thing.get("rank", 0) == next:
 				for_buying.append(thing["name"])
-	if RanchData.STATION_RANKS.values().has(next):
-		for_buying.append("Level 2 stations")
 	for station: String in RanchData.STATION_RANKS:
-		if RanchData.STATION_RANKS[station] == next and not station.ends_with("2"):
-			for_buying.append(station.capitalize())
+		if RanchData.STATION_RANKS[station] == next:
+			for_buying.append(RanchData.STATIONS[station]["name"])
 	battle.rank_up_lines.clear()
 	for entry: Array in [["Fights", fights], ["Hunting places", places], ["Shop", for_buying]]:
 		if not entry[1].is_empty():

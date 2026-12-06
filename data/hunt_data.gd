@@ -129,12 +129,12 @@ static func open(item: Dictionary, rank: int) -> bool:
 
 
 ## Who one more monster of a place turns out to be, with `challengers` already there.
-static func roll(id: String, challengers: int) -> Dictionary:
+static func roll(id: String, challengers: int, luck := 1.0) -> Dictionary:
 	var place: Dictionary = NODES[id]
 	var left := randf() * 100.0
 	var rare: Dictionary = place.get("rare", {})
 	for species: String in rare:
-		left -= float(rare[species])
+		left -= float(rare[species]) * luck
 		if left < 0.0:
 			return entry_of(species, "baby")
 	var odds: Dictionary = place["odds"]
@@ -189,6 +189,12 @@ const ROPES := {
 			"drag": 1.2, "yank": 0.8, "drain": 4.0, "twist": ["cbdbfc", "cbdbfc", "9badb7", "595652"]},
 	"draining": {"trail": 960.0, "near": 180.0, "far": 300.0, "reach": 460.0, "speed": 3500.0,
 			"drag": 1.2, "yank": 0.8, "drain": 6.0, "twist": ["d77bba", "d77bba", "9a4f96", "45283c"]},
+	"steel": {"trail": 1200.0, "near": 180.0, "far": 300.0, "reach": 680.0, "speed": 5200.0,
+			"drag": 1.4, "yank": 1.0, "drain": 5.0, "twist": ["e6e6f0", "e6e6f0", "9badb7", "595652"]},
+	"silk": {"trail": 1080.0, "near": 180.0, "far": 300.0, "reach": 600.0, "speed": 4800.0,
+			"drag": 1.3, "yank": 0.9, "drain": 4.6, "twist": ["f5ecd2", "f5ecd2", "d9c9a0", "8f7a56"]},
+	"gold": {"trail": 1500.0, "near": 180.0, "far": 300.0, "reach": 800.0, "speed": 6500.0,
+			"drag": 1.6, "yank": 1.2, "drain": 7.5, "twist": ["fbf236", "fbf236", "df7126", "8f563b"]},
 }
 
 ## What can hang on your tool belt, one of each kind at a time. What has no price
@@ -198,22 +204,51 @@ const ROPES := {
 ##   effect  two short lines for its card in the shop
 ##   about   one line for the belt screen
 ##   pack    for what gets used up: how many you get for the price
-##   sight   for bait: how far away a monster notices it
+##   sight   for bait: how far away a monster notices it; for a cage, how many times as far
+##           it draws monsters from the bait inside it
+##   keeps   for a cage: it stays set and baited after a catch
+##   quick   for a cage: how many times as fast the door drops
+##   luck    for bait: how many times as likely the rare finds of a place are, rolled
+##           when you set out, so it has to be on the belt then
 const GEAR := {
 	"basic_rope": {"kind": "rope", "name": "Basic Rope", "rope": "basic",
 			"about": "An ordinary rope."},
 	"tough_rope": {"kind": "rope", "name": "Tough Rope", "rank": 1, "rope": "tough", "price": 300,
 			"effect": ["Hard to", "break"], "about": "Drains a little faster, and is much harder to break."},
+	"steel_rope": {"kind": "rope", "name": "Steel Rope", "rank": 3, "rope": "steel", "price": 900,
+			"effect": ["Longer and", "stronger"], "about": "A longer line that is hard to break, and drains well."},
+	"gold_rope": {"kind": "rope", "name": "Gold Rope", "rank": 5, "rope": "gold", "price": 2500,
+			"effect": ["The best", "of all"], "about": "The longest and strongest line, and it drains fastest."},
 	"draining_rope": {"kind": "rope", "name": "Draining Rope", "rank": 1, "rope": "draining", "price": 300,
 			"effect": ["+80%", "drain"], "about": "A little harder to break, and drains much faster."},
+	"silk_rope": {"kind": "rope", "name": "Silk Rope", "rank": 2, "rope": "silk", "price": 600,
+			"effect": ["Longer,", "tougher"], "about": "A longer line that is harder to break, and drains a bit more."},
 	"basic_cage": {"kind": "cage", "name": "Basic Cage", "icon": "items/cage",
 			"about": "Needs new bait after every catch."},
 	"strong_cage": {"kind": "cage", "name": "Strong Cage", "rank": 1, "icon": "items/cage", "price": 300,
-			"effect": ["Keeps", "its bait"], "about": "Stays set and baited after a catch."},
+			"keeps": true, "effect": ["Keeps", "its bait"], "about": "Stays set and baited after a catch."},
+	"roomy_cage": {"kind": "cage", "name": "Roomy Cage", "rank": 2, "icon": "items/cage", "price": 600,
+			"keeps": true, "sight": 1.3, "effect": ["Draws from", "+30% further"],
+			"about": "Stays baited, and monsters come to it from a little further."},
+	"wide_cage": {"kind": "cage", "name": "Wide Cage", "rank": 3, "icon": "items/cage", "price": 900,
+			"keeps": true, "sight": 1.6, "effect": ["Draws from", "+60% further"],
+			"about": "Stays baited, and monsters come to it from much further."},
+	"swift_cage": {"kind": "cage", "name": "Swift Cage", "rank": 4, "icon": "items/cage", "price": 1600,
+			"keeps": true, "sight": 1.8, "quick": 1.5, "effect": ["Far reach,", "shuts quicker"],
+			"about": "Stays baited, draws from much further and the door drops faster."},
+	"steel_cage": {"kind": "cage", "name": "Steel Cage", "rank": 5, "icon": "items/cage", "price": 2500,
+			"keeps": true, "sight": 2.0, "quick": 2.0, "effect": ["Far reach,", "shuts fast"],
+			"about": "Stays baited, draws from twice as far and the door drops twice as fast."},
 	"food": {"kind": "bait", "name": "Food", "icon": "items/food", "sight": 360.0,
 			"about": "Calms monsters, and baits the cage."},
 	"tasty_bait": {"kind": "bait", "name": "Tasty Bait", "rank": 1, "icon": "items/food", "sight": 640.0, "price": 200,
 			"effect": ["Longer", "reach"], "about": "Like food, but draws monsters from much further."},
+	"rare_lure": {"kind": "bait", "name": "Rare Lure", "rank": 3, "icon": "items/food", "sight": 360.0,
+			"price": 400, "luck": 3.0, "effect": ["Rare finds", "x3"],
+			"about": "Like food, and rare monsters turn up three times as often. Put it on the belt before you set out."},
+	"prime_lure": {"kind": "bait", "name": "Prime Lure", "rank": 4, "icon": "items/food", "sight": 360.0,
+			"price": 1500, "luck": 6.0, "effect": ["Rare finds", "x6"],
+			"about": "Like food, and rare monsters turn up six times as often. Put it on the belt before you set out."},
 	"sleep_bait": {"kind": "bait", "name": "Sleep Bait", "rank": 2, "icon": "items/sleep_bait", "sight": 180.0,
 			"price": 500, "pack": 100, "effect": ["Pack", "of 100"],
 			"about": "Short reach. Puts monsters to sleep. Does not go in cages."},

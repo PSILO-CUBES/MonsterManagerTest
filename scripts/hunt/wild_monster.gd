@@ -435,7 +435,7 @@ func _choose_next() -> void:
 ## Returns the pose that fits, or "" if no cage draws it.
 func _take_bait(delta: float) -> String:
 	var cage := _ground.open_cage()
-	if cage == null or not cage.baited or calm or position.distance_to(cage.position) > _sight_of("food"):
+	if cage == null or not cage.baited or calm or position.distance_to(cage.position) > _sight_of("food") * float(HuntData.GEAR[Game.belt["cage"]].get("sight", 1.0)):
 		_bait_time = 0.0
 		return ""
 	if position.distance_to(cage.position) > 6.0:
@@ -443,7 +443,7 @@ func _take_bait(delta: float) -> String:
 		return "walk"
 	_hearts.emitting = true
 	_bait_time += delta
-	if _bait_time >= cage.EAT_SECONDS:
+	if _bait_time >= cage.EAT_SECONDS / float(HuntData.GEAR[Game.belt["cage"]].get("quick", 1.0)):
 		_ground.shut_cage(self)
 	return "happy"
 

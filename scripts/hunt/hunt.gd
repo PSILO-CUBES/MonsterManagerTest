@@ -163,7 +163,7 @@ func _ready() -> void:
 	_pan(0.0)
 	var challengers := 0
 	for i in HuntData.WILD_COUNT:
-		var who := HuntData.entry_of(only, "baby") if only != "" else HuntData.roll(node_id, challengers)
+		var who := HuntData.entry_of(only, "baby") if only != "" else HuntData.roll(node_id, challengers, Game.hunt_luck())
 		challengers += int(who["stage"] == "challenger")
 		_add_wild(who)
 	_add_companion()
@@ -560,7 +560,7 @@ func grab_cage() -> void:
 		say(_full_message())
 		return
 	_into_bag(cage.entry, cage.creature, cage.position, cage.middle())
-	if Game.belt["cage"] == "strong_cage":
+	if HuntData.GEAR[Game.belt["cage"]].get("keeps", false):
 		cage.reopen()
 	else:
 		_remove_cage()

@@ -445,6 +445,11 @@ func buy_module(id: String) -> bool:
 
 ## Buys hunting gear. A better rope, cage or bait goes straight on the belt; bait
 ## that gets used up comes in packs and only goes on when you put it there.
+## How many times as likely rare finds are with the bait on the belt.
+func hunt_luck() -> float:
+	return float(HuntData.GEAR[belt["bait"]].get("luck", 1.0))
+
+
 func buy_gear(id: String) -> bool:
 	var item: Dictionary = HuntData.GEAR[id]
 	var pack: int = item.get("pack", 0)
