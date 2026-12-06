@@ -163,11 +163,16 @@ static func medal_color(id: String) -> Color:
 
 
 func _draw_medal(at: Vector2, radius: float, color: Color) -> void:
-	draw_circle(at + Vector2(0.0, radius * 0.12), radius, Color(0, 0, 0, 0.25))
-	draw_circle(at, radius, color.darkened(0.35))
-	draw_circle(at, radius * 0.82, color)
-	draw_arc(at, radius * 0.6, 0.0, TAU, 24, color.lightened(0.4), maxf(1.0, radius * 0.1))
-	draw_circle(at + Vector2(-radius * 0.3, -radius * 0.3), radius * 0.16, Color(1, 1, 1, 0.7))
+	paint_medal(self, at, radius, color)
+
+
+## A medal on any canvas, such as the calendar's.
+static func paint_medal(canvas: CanvasItem, at: Vector2, radius: float, color: Color) -> void:
+	canvas.draw_circle(at + Vector2(0.0, radius * 0.12), radius, Color(0, 0, 0, 0.25))
+	canvas.draw_circle(at, radius, color.darkened(0.35))
+	canvas.draw_circle(at, radius * 0.82, color)
+	canvas.draw_arc(at, radius * 0.6, 0.0, TAU, 24, color.lightened(0.4), maxf(1.0, radius * 0.1))
+	canvas.draw_circle(at + Vector2(-radius * 0.3, -radius * 0.3), radius * 0.16, Color(1, 1, 1, 0.7))
 
 
 ## Your monsters along the top: cheering if they stood at the end, flat out if they fell.

@@ -122,6 +122,28 @@ func _run() -> void:
 	_check(cal.visible, "clicking the clock opens it")
 	await _key(KEY_ESCAPE)
 	_check(not cal.visible, "Esc closes it")
+	cal.open()
+	cal.season = 0
+	await _frames(3)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = cal.cell_rect(7).get_center()
+	cal._clicked(click)
+	_check(cal.picked_day == 7 and cal.fights_on(7).size() > 0, "a click on a day picks it and it has fights")
+	click.position = cal.cell_rect(5).get_center()
+	cal._clicked(click)
+	var that_day: Array = cal.fights_on(5)
+	click.position = cal.box_rect(1).get_center()
+	cal._clicked(click)
+	_check(game.tracked.has(that_day[1]["id"]), "the box of a fight ticks it")
+	click.position = cal.row_rect(0).position + Vector2(100.0, 10.0)
+	cal._clicked(click)
+	_check(not game.tracked.has(that_day[0]["id"]), "a click on the row itself does nothing")
+	await _frames(3)
+	game.toggle_track(that_day[1]["id"])
+	_check(not game.tracked.has(that_day[1]["id"]), "and unticks")
+	cal.close()
 
 	# The battle menu's Challenge face.
 	game.ranch_seconds = 1.0 * RanchData.DAY_SECONDS + 1.0

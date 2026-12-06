@@ -63,6 +63,9 @@ var hunt: Hunt
 var globe := GlobeMenu.new()
 var monstropedia := Monstropedia.new()
 var calendar := CalendarScreen.new()
+## The new day's window, and the last day it was shown for.
+var day_screen := DayScreen.new()
+var seen_day := 0
 var shop := ShopScreen.new()
 var achievement_screen := AchievementScreen.new()
 var options_screen := OptionsScreen.new()
@@ -138,6 +141,8 @@ func _add_menus() -> void:
 	_add_menu(options_screen, hud.options_pressed)
 	_add_menu(module_menu, hud.modules_pressed)
 	_add_menu(belt_menu)
+	_add_menu(day_screen)
+	seen_day = Game.day()
 
 
 func _add_menu(menu: MenuScreen, opener := Signal(), key := "") -> void:
@@ -168,6 +173,7 @@ func _process(delta: float) -> void:
 			item.step(passed)
 		for critter: RanchCritter in critters.get_children():
 			critter.step(passed)
+		_announce_day()
 	_update_overlay()
 	_update_hover()
 	_update_card()
@@ -700,7 +706,19 @@ func skip_day() -> void:
 			monster.pass_time(skipped)
 		else:
 			monster.brooded += skipped
-	hud.say("Day %d" % Game.day())
+	_announce_day()
+
+
+## Shows the new day's window when the day has changed and the ranch is in front.
+func _announce_day() -> void:
+	var today := Game.day()
+	if today == seen_day or build_mode or battle != null or hunt != null or _menu_open():
+		return
+	var before := seen_day
+	seen_day = today
+	day_screen.from_day = before
+	day_screen.to_day = today
+	open_menu(day_screen)
 
 
 func open_menu(menu: MenuScreen) -> void:

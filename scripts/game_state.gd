@@ -45,6 +45,8 @@ var time_speed := 1
 var money := 0
 var medals := {}
 var rank := 0
+## The challenge battles (by id) you have ticked in the calendar, to see them come up.
+var tracked := {}
 ## Stations you have bought (placed or in storage), and the food and medicine left.
 var owned: Array[String] = []
 var stock := {}
@@ -74,7 +76,7 @@ const SAVE_VERSION := 1
 const SAVE_EVERY := 10.0
 ## What of this script goes into the save: add a variable here (medals and rank
 ## already do) and it is kept. One an older save lacks keeps its start value.
-const SAVED: Array[String] = ["ranch_seconds", "time_speed", "money", "medals", "rank", "owned",
+const SAVED: Array[String] = ["ranch_seconds", "time_speed", "money", "medals", "rank", "tracked", "owned",
 		"stock", "upgrades", "modules", "sockets", "gear", "belt", "sleep_bait", "stations",
 		"arena_theme"]
 
@@ -129,6 +131,14 @@ func _load_settings() -> void:
 		wasd_controls = file.get_value("battle", "wasd_controls", false)
 
 
+## Ticks a challenge battle in the calendar, or takes the tick off.
+func toggle_track(id: String) -> void:
+	if tracked.has(id):
+		tracked.erase(id)
+	else:
+		tracked[id] = true
+
+
 ## The day you are on, starting at 1.
 func day() -> int:
 	return int(ranch_seconds / RanchData.DAY_SECONDS) + 1
@@ -145,6 +155,7 @@ func new_ranch() -> void:
 	time_speed = 1
 	money = 0
 	medals.clear()
+	tracked.clear()
 	rank = 0
 	owned.assign(RanchData.START_STATIONS.keys())
 	stock = RanchData.START_STOCK.duplicate()
