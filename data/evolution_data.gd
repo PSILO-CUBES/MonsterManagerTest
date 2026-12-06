@@ -379,8 +379,14 @@ static func grows(sprite: String) -> bool:
 	return not tree_of(sprite).is_empty()
 
 
-## The stage a sheet is at: nothing past veteran ("master") exists so far.
+## The legends. Nothing grows into them yet.
+const LEGENDS: Array[String] = ["temple_cat", "spirit_fox", "leaf_guardian", "jackal_beast", "phoenix", "baboon", "serpent", "spirit_monk", "falcon_god"]
+
+
+## The stage a sheet is at.
 static func stage_of(sprite: String) -> String:
+	if LEGENDS.has(sprite):
+		return "legend"
 	if TREES.has(sprite):
 		return "baby"
 	for entry: Dictionary in CHALLENGER_TREES.values():

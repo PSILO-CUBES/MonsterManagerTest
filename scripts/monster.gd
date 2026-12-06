@@ -78,6 +78,7 @@ var _dodge_direction := Vector2.ZERO
 var _dodge_cooldown := 0.0
 var _attack_cooldown := 0.0
 var _special_cooldown := 0.0
+var _ultimate_cooldown := 0.0
 var _regen_wait := 0.0
 ## The spore it carries, as the arena left it ({} without one), and its seconds left.
 var spore := {}
@@ -101,6 +102,21 @@ var charged := 0.0
 var let_go := false
 var _goal := 0.0
 var _uncharged := {}
+## Seconds since it last attacked, for Deep Roots, and hits towards Static's next jump.
+var calm := 0.0
+var static_hits := 0
+## Which of an alternating attack's two comes next.
+var _second_head := false
+## For the legends' passives: its age this battle, its ice and its saved plating.
+var age := 0.0
+var ice := 0.0
+var plating := 0.0
+## From ultimates: a share taken off what hurts it, a shield, and not going down.
+var _guard_share := 0.0
+var _guard_left := 0.0
+var shield := 0.0
+var _shield_left := 0.0
+var _veil_left := 0.0
 ## Who has hit it this battle, and how many takedowns it has had a part in.
 var hit_by: Array[Monster] = []
 var takedowns := 0
@@ -131,12 +147,12 @@ var _jolt_age := JOLT_TIME  # below zero while it has yet to come
 ## Call after adding to the scene tree. Pass `stat_override` to use a raised
 ## monster's stats, stamina and bond instead of the ones in the data file.
 func setup(id: String, team_id: int, scale_factor := 1.0, stat_override := {},
-		grew_from := "") -> void:
+		grew_from := "", older_forms: Array = []) -> void:
 	if not MonsterData.MONSTERS.has(id):
 		push_error("[Monster] Unknown monster id: '%s'" % id)
 		return
 	data = MonsterData.MONSTERS[id].duplicate()
-	data.merge(MonsterData.kit_for(id, grew_from), true)
+	data.merge(MonsterData.kit_for(id, grew_from, older_forms), true)
 	monster_id = id
 	team = team_id
 	display_name = data["name"]
@@ -213,8 +229,14 @@ func state_progress() -> float:
 	return clampf(1.0 - state_time / state_length, 0.0, 1.0)
 
 
+## The basic attack it would use next.
 func basic_attack() -> Dictionary:
-	return MonsterData.ATTACKS[data["attack"]]
+	return MonsterData.ATTACKS[_basic_id()]
+
+
+func _basic_id() -> String:
+	var id: String = data["attack"]
+	return MonsterData.ATTACKS[id]["alternate"] if _second_head else id
 
 
 func attack_ready() -> bool:
@@ -254,7 +276,7 @@ func ultimate_attack() -> Dictionary:
 
 
 func ultimate_ready() -> bool:
-	return data["ultimate"] != "" and mp >= MonsterData.ULTIMATE_COST
+	return data["ultimate"] != "" and mp >= MonsterData.ULTIMATE_COST and _ultimate_cooldown <= 0.0
 
 
 func is_leaping() -> bool:
@@ -276,7 +298,9 @@ func can_dodge() -> bool:
 func try_attack(direction: Vector2) -> bool:
 	if not attack_ready():
 		return false
-	_start_attack(data["attack"], false, direction)
+	_start_attack(_basic_id(), false, direction)
+	if attack.has("alternate"):
+		_second_head = not _second_head
 	_attack_cooldown = attack.get("cooldown", 0.0)
 	_spend_stamina()
 	return true
@@ -301,6 +325,8 @@ func try_ultimate(direction: Vector2) -> bool:
 		return false
 	mp -= MonsterData.ULTIMATE_COST
 	_start_attack(data["ultimate"], true, direction)
+	_special_cooldown = maxf(_special_cooldown, 1.0)
+	_ultimate_cooldown = attack.get("cooldown", 0.0)
 	print("[%s] ULTIMATE: %s" % [display_name, data["ultimate"]])
 	return true
 
@@ -331,8 +357,7 @@ func receive_hit(damage: float, from_special: bool, stagger := 0.0) -> bool:
 	if is_down() or is_invulnerable():
 		return false
 	damage = _shatter(damage)
-	var taken := minf(damage, hp)
-	hp = maxf(0.0, hp - damage)
+	var taken := _lose(damage)
 	_store(taken)
 	_flash = 0.12
 	print("[%s] hit for %.0f | hp %.0f/%.0f" % [display_name, damage, hp, max_hp])
@@ -414,12 +439,49 @@ func drain(damage: float) -> void:
 	if is_down() or _rising_left > 0.0:
 		return
 	damage = _shatter(damage)
-	var taken := minf(damage, hp)
-	hp = maxf(0.0, hp - damage)
+	var taken := _lose(damage)
 	_store(taken)
 	_flash = 0.06
 	if hp <= 0.0:
 		_go_down()
+
+
+## Whether the sun is up for Sun and Moon: it turns about with the moon.
+func is_sunlit() -> bool:
+	return int(age / MonsterData.SKY_TIME) % 2 == 0
+
+
+## Takes `damage` off its HP, less what guard and shield stop. Returns what it lost.
+func _lose(damage: float) -> float:
+	if _guard_left > 0.0:
+		damage *= 1.0 - _guard_share
+	var frozen := minf(ice, damage)
+	ice -= frozen
+	damage -= frozen
+	var stopped := minf(shield, damage)
+	shield -= stopped
+	damage -= stopped
+	var before := hp
+	hp = maxf(minf(hp, 1.0) if _veil_left > 0.0 else 0.0, hp - damage)
+	return before - hp
+
+
+func guard_for(share: float, seconds: float) -> void:
+	_guard_share = share
+	_guard_left = seconds
+
+
+func shield_for(amount: float, seconds: float) -> void:
+	shield = amount
+	_shield_left = seconds
+
+
+func veil_for(seconds: float) -> void:
+	_veil_left = seconds
+
+
+func is_slowed() -> bool:
+	return _pace_left > 0.0 and _pace < 1.0
 
 
 func heal(amount: float) -> void:
@@ -466,6 +528,16 @@ func add_spore(from: Dictionary, seconds: float) -> void:
 		_spore_left = seconds
 
 
+func make_untouchable(seconds: float) -> void:
+	_invulnerable = maxf(_invulnerable, seconds)
+
+
+## Lets a quick run of hits reach it, though it was only just hit.
+func take_hit_window() -> void:
+	if state != State.DODGE:
+		_invulnerable = 0.0
+
+
 ## Takes the spore off and lets the burst reach it, though it was only just hit.
 func take_spore() -> Dictionary:
 	var taken := spore
@@ -481,7 +553,8 @@ func is_stalking() -> bool:
 
 ## Whether hits leave what it is doing alone.
 func _is_steady() -> bool:
-	return is_leaping() or is_biding() or is_stalking() or is_rampaging()
+	return is_leaping() or is_biding() or is_stalking() or is_rampaging() \
+			or (state == State.STRIKE and attack.has("hold"))
 
 
 func is_biding() -> bool:
@@ -609,6 +682,7 @@ func _start_attack(attack_id: String, is_special: bool, direction: Vector2) -> v
 	attack = MonsterData.ATTACKS[attack_id].duplicate()
 	attack["id"] = attack_id
 	attack["special"] = is_special
+	calm = 0.0
 	aim = direction.normalized() if direction != Vector2.ZERO else facing
 	facing = aim
 	if attack.has("cloud"):
@@ -687,6 +761,16 @@ func _update_timers(delta: float) -> void:
 	_dodge_cooldown = maxf(0.0, _dodge_cooldown - delta)
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	_special_cooldown = maxf(0.0, _special_cooldown - delta)
+	_ultimate_cooldown = maxf(0.0, _ultimate_cooldown - delta)
+	calm += delta
+	age += delta
+	if has_passive("melting_ice"):
+		ice = minf(max_hp * MonsterData.ICE_MOST, ice + max_hp * MonsterData.ICE_GROWS * delta)
+	_guard_left = maxf(0.0, _guard_left - delta)
+	_veil_left = maxf(0.0, _veil_left - delta)
+	_shield_left = maxf(0.0, _shield_left - delta)
+	if _shield_left <= 0.0:
+		shield = 0.0
 	_invulnerable = maxf(0.0, _invulnerable - delta)
 	_flash = maxf(0.0, _flash - delta)
 	_jolt_age = minf(JOLT_TIME, _jolt_age + delta)
@@ -776,6 +860,8 @@ func _physics_process(delta: float) -> void:
 				velocity = _fear_way * move_speed * MonsterData.FEAR_PACE
 				facing = _fear_way
 		State.STRIKE:
+			if attack.has("accel"):
+				attack["rampage"] = minf(attack["top"], attack["rampage"] + attack["accel"] * delta)
 			if attack.get("lunge", false):
 				velocity = aim * float(attack.get("rampage", attack["range"] / attack["strike"]))
 				if attack.has("back"):
@@ -858,7 +944,8 @@ func _pose_art() -> void:
 
 
 func _go_down() -> void:
-	if (has_passive("second_life") or has_passive("second_life_2")) and not _lived_again:
+	if (has_passive("second_life") or has_passive("second_life_2") or has_passive("rebirth")) \
+			and not _lived_again:
 		_live_again()
 		return
 	_enter(State.DOWN, 0.0)

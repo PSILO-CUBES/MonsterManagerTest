@@ -127,11 +127,29 @@ const SPAWNS: Array[Dictionary] = [
 			"species": "sleeping_guardian", "stage": "master"},
 	{"name": "Needle Wyrm", "sprite": "needle_wyrm", "color": Color("329fe2"),
 			"species": "needle_wyrm", "stage": "master"},
+	{"name": "Temple Cat", "sprite": "temple_cat", "color": Color("7e3d76"),
+			"species": "temple_cat", "stage": "legend"},
+	{"name": "Spirit Fox", "sprite": "spirit_fox", "color": Color("5050cc"),
+			"species": "spirit_fox", "stage": "legend"},
+	{"name": "Leaf Guardian", "sprite": "leaf_guardian", "color": Color("418703"),
+			"species": "leaf_guardian", "stage": "legend"},
+	{"name": "Jackal Beast", "sprite": "jackal_beast", "color": Color("524034"),
+			"species": "jackal_beast", "stage": "legend"},
+	{"name": "Phoenix", "sprite": "phoenix", "color": Color("e60000"),
+			"species": "phoenix", "stage": "legend"},
+	{"name": "Baboon", "sprite": "baboon", "color": Color("009cff"),
+			"species": "baboon", "stage": "legend"},
+	{"name": "Spirit Monk", "sprite": "spirit_monk", "color": Color("93cfa6"),
+			"species": "spirit_monk", "stage": "legend"},
+	{"name": "Serpent", "sprite": "serpent", "color": Color("1ca893"),
+			"species": "serpent", "stage": "legend"},
+	{"name": "Falcon God", "sprite": "falcon_god", "color": Color("a86414"),
+			"species": "falcon_god", "stage": "legend"},
 ]
 
 ## The stages that get a tab, and what each tab says.
 const TABS := {"baby": "Babies", "rookie": "Rookies", "challenger": "Challengers",
-		"master": "Veterans"}
+		"master": "Veterans", "legend": "Legends"}
 
 
 func _ready() -> void:

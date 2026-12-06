@@ -30,6 +30,7 @@ func _physics_process(delta: float) -> void:
 	if to.length() <= maxf(step, Monster.RADIUS):
 		var healed := MonsterData.heal_for(caster.stats["wis"], MonsterData.TIDE_HEAL)
 		ally.heal(healed)
+		arena._bear(caster, healed)
 		arena.popup(ally.position, "+" + MonsterData.shown(healed), Color.LIGHT_GREEN)
 		queue_free()
 

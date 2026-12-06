@@ -1,0 +1,190 @@
+using System; using System.IO; using System.Text; using System.Drawing; using System.Drawing.Drawing2D; using System.Drawing.Imaging; using System.Collections.Generic;
+// Temple cat sheet: the user's standing frame cut into parts (tail, legs, body, head) and re-posed for 9 frames.
+public class Sheet {
+ static Color H(string h){return ColorTranslator.FromHtml(h);}
+ static Color A=H("#7f3f76"),B=H("#9c5694"),Cc=H("#663060"),E=H("#4e234a"),Gd=H("#ffd47e"),Dk=H("#2d0f28"),Ir=H("#1b9bf7"),Lt=H("#ffe6a0"),Wh=H("#ffffff");
+ static bool Same(Color a,Color b){return a.ToArgb()==b.ToArgb();}
+ static Color[,] N(){return new Color[64,64];}
+ static Color[,] src;
+ static Color[,] Pick(Func<int,int,bool> f){var o=N();for(int x=0;x<64;x++)for(int y=0;y<64;y++)if(src[x,y].A>0&&f(x,y))o[x,y]=src[x,y];return o;}
+ static Color[,] Move(Color[,] p,int dx,int dy){var o=N();for(int x=0;x<64;x++)for(int y=0;y<64;y++){if(p[x,y].A==0)continue;int X=x+dx,Y=y+dy;if(X>=0&&X<64&&Y>=0&&Y<64)o[X,Y]=p[x,y];}return o;}
+ static void Over(Color[,] o,Color[,] p){for(int x=0;x<64;x++)for(int y=0;y<64;y++)if(p[x,y].A>0)o[x,y]=p[x,y];}
+ // shear a leg: rows from `top` down get pushed sideways, up to dx at the lowest row
+ static Color[,] Shear(Color[,] p,int dx,int top){int bot=top;for(int x=0;x<64;x++)for(int y=0;y<64;y++)if(p[x,y].A>0)bot=Math.Max(bot,y);var o=N();
+  for(int x=0;x<64;x++)for(int y=0;y<64;y++){if(p[x,y].A==0)continue;int s=y<=top||bot==top?0:(int)Math.Round(dx*(double)(y-top)/(bot-top));int X=x+s;if(X>=0&&X<64)o[X,y]=p[x,y];}return o;}
+ // pad a leg upward with copies of its top row, hidden under the body until the body rises
+ static Color[,] Pad(Color[,] p,int top,int n){var o=(Color[,])p.Clone();for(int x=0;x<64;x++)if(p[x,top].A>0)for(int k=1;k<=n;k++)o[x,top-k]=p[x,top];return o;}
+ // recolour a leg row by row in the near style (dark, shade, base.., light) or the far style (dark, shade.., base)
+ static Color[,] Restyle(Color[,] p,bool near){var o=N();int bot=0;for(int x=0;x<64;x++)for(int y=0;y<64;y++)if(p[x,y].A>0)bot=Math.Max(bot,y);
+  for(int y=0;y<64;y++){int l=-1,r=-1;for(int x=0;x<64;x++)if(p[x,y].A>0){if(l<0)l=x;r=x;}if(l<0)continue;
+   for(int x=l;x<=r;x++){if(p[x,y].A==0)continue;int i=x-l;Color c;
+    if(y==bot)c=i==0?E:Cc; else if(near)c=i==0?E:i==1?Cc:x==r?B:A; else c=i==0?E:x==r?A:Cc;
+    o[x,y]=c;}}return o;}
+ static Color[,] Tint(Color[,] p,Color from,Color to){var o=(Color[,])p.Clone();for(int x=0;x<64;x++)for(int y=0;y<64;y++)if(o[x,y].A>0&&Same(o[x,y],from))o[x,y]=to;return o;}
+ static void Put(Color[,] o,int x,int y,Color c){if(x>=0&&y>=0&&x<64&&y<64)o[x,y]=c;}
+ static Color[,] Rot(Color[,] p,double cx,double cy,double deg){double t=deg*Math.PI/180,c=Math.Cos(t),s=Math.Sin(t);var o=N();
+  for(int x=0;x<64;x++)for(int y=0;y<64;y++){double u=x+0.5-cx,v=y+0.5-cy;double sx=c*u+s*v+cx,sy=-s*u+c*v+cy;int X=(int)Math.Floor(sx),Y=(int)Math.Floor(sy);if(X>=0&&X<64&&Y>=0&&Y<64&&p[X,Y].A>0)o[x,y]=p[X,Y];}return o;}
+ static Color[,] tail,body,head,NH,FH,NF,FF,FHup,NHst,FHst,NHup;
+ // a lying tail drawn as a tube along the ground
+ static Color[,] Tube(float[] pts,float r){var bm=new Bitmap(512,512,PixelFormat.Format32bppArgb);var g=Graphics.FromImage(bm);g.SmoothingMode=SmoothingMode.None;
+  var p=new PointF[pts.Length/2];for(int i=0;i<p.Length;i++)p[i]=new PointF(pts[2*i]*8,pts[2*i+1]*8);
+  using(var pen=new Pen(Color.Black,r*16)){pen.StartCap=LineCap.Round;pen.EndCap=LineCap.Round;pen.LineJoin=LineJoin.Round;g.DrawCurve(pen,p,0.5f);}g.Dispose();
+  var m=N();for(int x=0;x<64;x++)for(int y=0;y<64;y++)if(bm.GetPixel(x*8+4,y*8+4).A>128)m[x,y]=A;
+  var o=N();for(int x=0;x<64;x++)for(int y=0;y<64;y++){if(m[x,y].A==0)continue;bool up=y==0||m[x,y-1].A==0,dn=y==63||m[x,y+1].A==0;o[x,y]=dn?Cc:up?B:A;}return o;}
+
+ public class Frame { public List<string> names=new List<string>(); public List<Color[,]> layers=new List<Color[,]>();
+  public void L(string n,Color[,] p){int i=names.IndexOf(n);if(i<0){names.Add(n);layers.Add((Color[,])p.Clone());}else Over(layers[i],p);}
+  public Color[,] Flat(){var o=N();foreach(var n in Order){int i=names.IndexOf(n);if(i>=0)Over(o,layers[i]);}return o;} }
+ static readonly string[] Order={"tail","far_legs","near_legs","body","head","eyes","effects"};
+
+ static void Eyes(Color[,] e,string kind,int dx,int dy){
+  // near eye inside: x 44-47, rows 13-14; far eye: x 53-55, rows 13-14 (user's frame)
+  Action<int,int,Color> P=(x,y,c)=>Put(e,x+dx,y+dy,c);
+  if(kind=="open")return;
+  if(kind=="happy"||kind=="sleep"){for(int x=44;x<=47;x++){P(x,13,A);P(x,14,A);}for(int x=53;x<=55;x++){P(x,13,A);P(x,14,A);}
+   if(kind=="happy"){P(45,13,Dk);P(46,13,Dk);P(44,14,Dk);P(47,14,Dk);P(54,13,Dk);P(53,14,Dk);P(55,14,Dk);}
+   else{P(44,13,Dk);P(47,13,Dk);P(45,14,Dk);P(46,14,Dk);P(53,13,Dk);P(55,13,Dk);P(54,14,Dk);}}
+  if(kind=="narrow"){for(int x=44;x<=47;x++)P(x,13,Gd);for(int x=54;x<=55;x++)P(x,13,Gd);}
+  if(kind=="glow"){for(int x=44;x<=47;x++){P(x,13,Ir);P(x,14,Ir);}P(46,14,Lt);P(45,13,Lt);P(54,13,Ir);P(53,14,Ir);P(54,14,Lt);P(55,14,Ir);}
+  if(kind=="x"){for(int x=44;x<=47;x++){P(x,13,A);P(x,14,A);}for(int x=53;x<=55;x++){P(x,13,A);P(x,14,A);}
+   P(44,12,Dk);P(46,12,Dk);P(45,13,Dk);P(44,14,Dk);P(46,14,Dk);P(53,12,Dk);P(55,12,Dk);P(54,13,Dk);P(53,14,Dk);P(55,14,Dk);}
+ }
+ static Frame Stand(int bodyDy,int tailShear,int headDy,Color[,] fh,Color[,] ff,Color[,] nh,Color[,] nf,string eyes){
+  var f=new Frame();
+  var t=Move(tail,0,bodyDy); if(tailShear!=0){var o=N();for(int x=0;x<64;x++)for(int y=0;y<64;y++){if(t[x,y].A==0)continue;int s=(int)Math.Round(tailShear*(22.0+bodyDy-y)/20);if(x+s>=0&&x+s<64)o[x+s,y]=t[x,y];}t=o;}
+  f.L("tail",t); f.L("far_legs",ff); f.L("far_legs",fh); f.L("near_legs",nh); f.L("near_legs",nf);
+  f.L("body",Move(body,0,bodyDy)); f.L("head",Move(head,0,bodyDy+headDy));
+  var e=N(); Eyes(e,eyes,0,bodyDy+headDy); f.L("eyes",e); f.L("effects",N()); return f;}
+ // ---- sleep: a low loaf drawn from shapes in the user's colours, the user's head resting on the forepaws ----
+ static Color Ge=H("#dca450"),Gm=H("#a06c2c");
+ static Color[,] Mask(Action<Graphics> draw){var bm=new Bitmap(512,512,PixelFormat.Format32bppArgb);var g=Graphics.FromImage(bm);g.SmoothingMode=SmoothingMode.None;draw(g);g.Dispose();
+  var m=N();for(int x=0;x<64;x++)for(int y=0;y<64;y++)if(bm.GetPixel(x*8+4,y*8+4).A>128)m[x,y]=A;return m;}
+ static PointF[] Pf(params float[] v){var p=new PointF[v.Length/2];for(int i=0;i<p.Length;i++)p[i]=new PointF(v[2*i]*8,v[2*i+1]*8);return p;}
+ static Color[,] Blob(params float[] v){return Mask(g=>g.FillClosedCurve(Brushes.Black,Pf(v),FillMode.Winding,0.45f));}
+ static Color[,] Stick(float w,params float[] v){return Mask(g=>{using(var pen=new Pen(Color.Black,w*8)){pen.StartCap=LineCap.Round;pen.EndCap=LineCap.Round;g.DrawLines(pen,Pf(v));}});}
+ static bool In(Color[,] m,int x,int y){return x>=0&&y>=0&&x<64&&y<64&&m[x,y].A>0;}
+ // light on top and front edges, shade on bottom and back edges
+ static Color[,] Shade(Color[,] m,Color lo,Color mid,Color hi,Color deep){var o=N();for(int x=0;x<64;x++)for(int y=0;y<64;y++){if(!In(m,x,y))continue;
+  bool up=!In(m,x,y-1),dn=!In(m,x,y+1),lf=!In(m,x-1,y),rt=!In(m,x+1,y);Color c=mid;
+  if(up||rt)c=hi; if(lf)c=lo; if(dn)c=lo; if(dn&&lf)c=deep; o[x,y]=c;}return o;}
+ static Frame Sleep(){
+  var f=new Frame();
+  // far foreleg, higher and darker, then the body
+  var ffl=Stick(3f,44,52.6f,55.5f,53.4f); Over(ffl,Blob(54,52.4f,57.8f,52.6f,58.6f,54.4f,56.6f,55.4f,54,55));
+  var farL=Shade(ffl,E,Cc,A,E); for(int y=0;y<64;y++){if(In(ffl,50,y)){farL[50,y]=Ge;farL[51,y]=Gm;}}
+  f.L("far_legs",farL);
+  var torso=Blob(10,52,11.5f,47,15,44.5f,21,44.5f,27,46.5f,33,46.5f,38,43.5f,43,43.5f,47,47,48,53,46,57.2f,30,57.6f,14,57.6f,10.5f,55.5f);
+  var tb=Shade(torso,Cc,A,B,E);
+  // belly shadow kept: the lower band of the body is shaded, as on the standing frame
+  for(int x=0;x<64;x++)for(int y=0;y<64;y++)if(In(torso,x,y)&&In(torso,x,y+1)&&!In(torso,x,y+2)&&x>16&&x<44)tb[x,y]=Cc;
+  // haunch: the folded near thigh
+  var hau=Blob(11,50,13,45.6f,19,44.8f,24,47.5f,25,52,22,56.5f,15,57,11.5f,54.5f);
+  for(int x=0;x<64;x++)for(int y=0;y<64;y++)if(In(hau,x,y)){bool edge=!In(hau,x+1,y)||!In(hau,x,y+1);bool top=!In(hau,x,y-1);if(In(torso,x,y))tb[x,y]=edge&&x>13?Cc:top?B:(y<=47?B:tb[x,y]);}
+  f.L("body",tb);
+  // near hind paw tucked forward under the belly, near foreleg along the ground
+  var hp=Blob(21,55.4f,27,55,30.6f,55.8f,30.6f,57.6f,21,57.6f); var hpS=Shade(hp,Cc,A,B,E); hpS[27,57]=Cc;hpS[29,57]=Cc;
+  f.L("near_legs",hpS);
+  var nfl=Stick(3.4f,40,54.6f,53.5f,55.4f); Over(nfl,Blob(52,54,56,54,57.8f,55.6f,57.4f,57.6f,52,57.6f));
+  var nearL=Shade(nfl,Cc,A,B,E); for(int y=0;y<64;y++){if(In(nfl,48,y)){nearL[48,y]=Gd;nearL[49,y]=Ge;}} nearL[55,57]=Cc;nearL[57,57]=E;
+  f.L("near_legs",nearL);
+  // tail curled along the ground in front
+  var t=Tube(new float[]{11.5f,50,8.5f,54,10,57.6f,18,58.4f,26,58.4f,32,58},1.1f); f.L("near_legs",t);
+  // collar and head
+  int cd=20,hd=28,hx=-1;
+  f.L("head",Move(Pick((x,y)=>y>=22&&y<=29&&x>=30&&!(Same(src[x,y],A)||Same(src[x,y],B)||Same(src[x,y],Cc)||Same(src[x,y],E))),hx,cd));
+  f.L("head",Move(Pick((x,y)=>y<=21&&x>=34),hx,hd));
+  var e=N(); // closed: the gold lid comes down, a dark lash line under it
+  Action<int,int,Color> P=(x,y,c)=>Put(e,x+hx,y+hd,c);
+  for(int x=44;x<=47;x++)P(x,13,Gd); P(44,14,Gd); for(int x=45;x<=47;x++)P(x,14,Dk);
+  for(int x=53;x<=55;x++)P(x,13,Gd); P(53,14,Gd); P(54,14,Dk); P(55,14,Dk);
+  f.L("eyes",e);
+  var fx=N(); string[] Z={"#####","...#.","..#..",".#...","#####"};
+  for(int j=0;j<5;j++)for(int i=0;i<5;i++)if(Z[j][i]=='#')Put(fx,27+i,33+j,Wh);
+  string[] z={"####","..#.",".#..","####"}; for(int j=0;j<4;j++)for(int i=0;i<4;i++)if(z[j][i]=='#')Put(fx,21+i,27+j,Wh);
+  f.L("effects",fx); f.L("tail",N());
+  return f;}
+ // ---- defeat: the user's first, seated frame, with X eyes and dizzy marks ----
+ static Frame Defeat(string seated){
+  var bm=new Bitmap(seated);var s=N();for(int x=0;x<64;x++)for(int y=0;y<64;y++){var c=bm.GetPixel(x,y);if(c.A>0&&y+1<64)s[x,y+1]=c;}
+  var f=new Frame(); f.L("body",s);
+  var e=N(); Action<int,int,Color> P=(x,y,c)=>Put(e,x,y+1,c);
+  for(int x=34;x<=37;x++){P(x,11,A);P(x,12,A);} for(int x=43;x<=45;x++){P(x,11,A);P(x,12,A);}
+  P(34,10,Dk);P(36,10,Dk);P(35,11,Dk);P(34,12,Dk);P(36,12,Dk);
+  P(43,10,Dk);P(45,10,Dk);P(44,11,Dk);P(43,12,Dk);P(45,12,Dk);
+  f.L("eyes",e);
+  var fx=N(); foreach(var q in new[]{new[]{24,2},new[]{37,0},new[]{51,3}}){Put(fx,q[0],q[1]+1,Lt);Put(fx,q[0]-1,q[1]+2,Gd);Put(fx,q[0]+1,q[1]+2,Gd);Put(fx,q[0],q[1]+3,Lt);}
+  f.L("effects",fx); return f;}
+
+ static Frame Lie(string eyes,bool faint){
+  var f=new Frame(); int D=17;
+  if(faint) f.L("tail",Tube(new float[]{14,52,8,55.5f,3,57,1,57.5f},1.2f));
+  else      f.L("tail",Tube(new float[]{14,50,8,53,7,56.5f,14,57.5f,24,57.5f,30,57},1.2f));
+  f.L("far_legs",Move(Pick((x,y)=>y>=54&&x>=44),2,0));                    // far front paw, out in front
+  f.L("body",Move(body,0,D));
+  var nfp=Move(Pick((x,y)=>y>=54&&x>=38&&x<=44&&!(y>=55&&x>=(y>=56?45:44))),5,0); f.L("near_legs",nfp); // near front paw
+  f.L("near_legs",Move(Pick((x,y)=>y>=55&&x>=13&&x<=19),8,0));           // hind foot tucked forward
+  if(!faint) f.L("tail",N());
+  int hd=faint?22:19, hx=faint?2:0;
+  var collar=Move(Pick((x,y)=>y>=22&&y<=29&&x>=32),0,D); f.L("body",collar);
+  f.L("head",Move(Pick((x,y)=>y<=21&&x>=34),hx,hd));
+  var e=N(); Eyes(e,eyes,hx,hd); f.L("eyes",e);
+  var fx=N();
+  if(!faint){int zx=29,zy=31;foreach(var q in new[]{new[]{0,0},new[]{1,0},new[]{2,0},new[]{1,1},new[]{0,2},new[]{1,2},new[]{2,2}})Put(fx,zx+q[0],zy+q[1],Wh);Put(fx,25,27,Wh);Put(fx,26,27,Wh);Put(fx,25,28,Wh);Put(fx,26,28,Wh);}
+  else{foreach(var q in new[]{new[]{38,30},new[]{31,34},new[]{62,31}}){Put(fx,q[0],q[1],Lt);Put(fx,q[0]-1,q[1]+1,Gd);Put(fx,q[0]+1,q[1]+1,Gd);Put(fx,q[0],q[1]+2,Lt);}}
+  f.L("effects",fx);
+  // lying the tail must sit in front of the body, so it goes on the near legs layer when curled forward
+  if(!faint){var t=f.layers[f.names.IndexOf("tail")];f.L("near_legs",t);for(int x=0;x<64;x++)for(int y=0;y<64;y++)t[x,y]=Color.Empty;}
+  return f;}
+
+ public static string Go(string png,string outDir,string seated){
+  var bm=new Bitmap(png);src=N();for(int x=0;x<64;x++)for(int y=0;y<64;y++)src[x,y]=bm.GetPixel(x,y);
+  Func<int,int> split=y=>y>=56?45:y==55?44:43;
+  tail=Pick((x,y)=>y<=21&&x<34);
+  NH=Pad(Pick((x,y)=>y>=41&&x<=20),41,3); FH=Pad(Pick((x,y)=>y>=41&&x>=21&&x<=31),41,3);
+  NF=Pad(Pick((x,y)=>y>=41&&x>=35&&x<split(y)),41,3); FF=Pad(Pick((x,y)=>y>=41&&x>=split(y)),41,3);
+  body=Pick((x,y)=>!(y<=21&&x<34)&&y<=40&&!(y<=21&&x>=34));
+  head=Pick((x,y)=>(y<=21&&x>=34)||(y>=22&&y<=29&&x>=32));
+  FHup=FH; NHst=NH; FHst=Restyle(Move(NH,10,0),false); NHup=Restyle(Move(FH,-10,0),true);
+  var F=new List<Frame>();
+  F.Add(Stand(0,0,0,FHup,FF,NH,NF,"open"));                                                     // walk 1 = idle, the user's frame
+  F.Add(Stand(-1,1,0,Move(FHst,0,-2),FF,NH,NF,"open"));                                        // walk 2: passing, far hind swinging under
+  F.Add(Stand(0,0,0,Shear(FHst,-1,41),Shear(Move(FF,0,-3),2,41),Move(NHup,0,0),Shear(NF,-1,41),"open")); // walk 3: the other pair lifts
+  F.Add(Stand(-1,-1,0,FHst,FF,Move(NHst,0,-2),NF,"open"));                                     // walk 4: passing, near hind swinging
+  F.Add(Stand(0,1,-1,FHst,FF,NH,NF,"happy"));                                                  // happy
+  F.Add(Sleep());                                                                    // sleep
+  var at=Stand(0,-2,1,Shear(FHst,-2,41),Shear(FF,-2,41),Shear(NH,-3,41),Rot(NF,40,41,-80),"narrow"); // attack: swipe
+  { var fx=N(); for(int k=0;k<3;k++)for(int i=0;i<4;i++)Put(fx,59+k*2-i/2,38+k*3+i,Wh); at.L("effects",fx);} F.Add(at);
+  var ca=Stand(-1,1,-1,FHst,FF,NH,NF,"glow");                                                  // cast
+  { var fx=N(); int[][] sp={new[]{38,3},new[]{58,6},new[]{60,18},new[]{33,10},new[]{52,1}};
+    for(int i=0;i<sp.Length;i++){int x=sp[i][0],y=sp[i][1];Color c=i%2==0?Lt:Ir;Put(fx,x,y,c);Put(fx,x-1,y,c==Lt?Gd:Ir);Put(fx,x+1,y,c==Lt?Gd:Ir);Put(fx,x,y-1,c==Lt?Gd:Ir);Put(fx,x,y+1,c==Lt?Gd:Ir);}
+    ca.L("effects",fx);} F.Add(ca);
+  F.Add(Defeat(seated));                                                                         // faint
+  var sheet=new Bitmap(384,384,PixelFormat.Format32bppArgb);var flats=new List<Color[,]>();
+  for(int n=0;n<9;n++){var fl=F[n].Flat();flats.Add(fl);for(int x=0;x<128;x++)for(int y=0;y<128;y++)sheet.SetPixel((n%3)*128+x,(n/3)*128+y,fl[x/2,y/2]);}
+  sheet.Save(outDir+"\\temple_cat_sheet.png");
+  return Ase(outDir+"\\temple_cat_anim.aseprite",F);
+ }
+ // ---- Aseprite writer, 64x64 RGBA, one layer per part, a tag per pose ----
+ static void Chunk(BinaryWriter w,ushort type,Action<BinaryWriter> f){var ms=new MemoryStream();var b=new BinaryWriter(ms);f(b);w.Write((uint)(6+ms.Length));w.Write(type);w.Write(ms.ToArray());}
+ static void Str(BinaryWriter w,string s){var b=Encoding.UTF8.GetBytes(s);w.Write((ushort)b.Length);w.Write(b);}
+ static string Ase(string file,List<Frame> F){
+  var body=new MemoryStream();var w=new BinaryWriter(body);
+  string[] tags={"walk","happy","sleep","attack","cast","faint"};int[] from={0,4,5,6,7,8},to={3,4,5,6,7,8};
+  for(int n=0;n<F.Count;n++){var ms=new MemoryStream();var b=new BinaryWriter(ms);int chunks=0;
+   if(n==0){foreach(var name in Order){Chunk(b,0x2004,q=>{q.Write((ushort)3);q.Write((ushort)0);q.Write((ushort)0);q.Write((ushort)0);q.Write((ushort)0);q.Write((ushort)0);q.Write((byte)255);q.Write(new byte[3]);Str(q,name);});chunks++;}
+    Chunk(b,0x2018,q=>{q.Write((ushort)tags.Length);q.Write(new byte[8]);for(int i=0;i<tags.Length;i++){q.Write((ushort)from[i]);q.Write((ushort)to[i]);q.Write((byte)0);q.Write((ushort)0);q.Write(new byte[6]);q.Write(new byte[]{(byte)(60+i*35),140,(byte)(220-i*30)});q.Write((byte)0);Str(q,tags[i]);}});chunks++;}
+   for(int li=0;li<Order.Length;li++){int k=F[n].names.IndexOf(Order[li]);if(k<0)continue;var p=F[n].layers[k];bool any=false;foreach(var c in p)if(c.A>0)any=true;if(!any)continue;int L=li;
+    Chunk(b,0x2005,q=>{q.Write((ushort)L);q.Write((short)0);q.Write((short)0);q.Write((byte)255);q.Write((ushort)0);q.Write((short)0);q.Write(new byte[5]);q.Write((ushort)64);q.Write((ushort)64);
+     for(int y=0;y<64;y++)for(int x=0;x<64;x++){var c=p[x,y];if(c.A==0)q.Write(0);else{q.Write(c.R);q.Write(c.G);q.Write(c.B);q.Write(c.A);}}});chunks++;}
+   w.Write((uint)(16+ms.Length));w.Write((ushort)0xF1FA);w.Write((ushort)chunks);w.Write((ushort)(n<4?160:300));w.Write(new byte[2]);w.Write((uint)chunks);w.Write(ms.ToArray());}
+  var fs=new MemoryStream();w=new BinaryWriter(fs);w.Write((uint)(128+body.Length));w.Write((ushort)0xA5E0);w.Write((ushort)F.Count);w.Write((ushort)64);w.Write((ushort)64);w.Write((ushort)32);w.Write((uint)1);w.Write((ushort)100);w.Write((uint)0);w.Write((uint)0);w.Write((byte)0);w.Write(new byte[3]);w.Write((ushort)0);w.Write((byte)1);w.Write((byte)1);w.Write((short)0);w.Write((short)0);w.Write((ushort)16);w.Write((ushort)16);w.Write(new byte[128-(int)fs.Position]);
+  w.Write(body.ToArray());File.WriteAllBytes(file,fs.ToArray());
+  return Check(file,file.Replace("_anim.aseprite","_sheet.png"));}
+ // read the file back, flatten each frame, compare with the sheet
+ static string Check(string file,string sheet){var d=File.ReadAllBytes(file);var s=new Bitmap(sheet);int q=128,bad=0,frames=BitConverter.ToUInt16(d,6);if(BitConverter.ToUInt32(d,0)!=d.Length)return "wrong size";
+  for(int n=0;n<frames;n++){int end=q+(int)BitConverter.ToUInt32(d,q),ch=(int)BitConverter.ToUInt32(d,q+12);q+=16;var o=new Color[64,64];
+   for(int i=0;i<ch;i++){int z=(int)BitConverter.ToUInt32(d,q);if(BitConverter.ToUInt16(d,q+4)==0x2005){int k=q+26;for(int y=0;y<64;y++)for(int x=0;x<64;x++,k+=4)if(d[k+3]>0)o[x,y]=Color.FromArgb(d[k+3],d[k],d[k+1],d[k+2]);}q+=z;}
+   if(q!=end)return "frame "+n+" ends wrong";
+   for(int x=0;x<128;x++)for(int y=0;y<128;y++){var a=o[x/2,y/2];var b=s.GetPixel((n%3)*128+x,(n/3)*128+y);if(!(a.A==0&&b.A==0||a.ToArgb()==b.ToArgb()))bad++;}}
+  return frames+" frames, "+bad+" pixels differ from the sheet";}
+}

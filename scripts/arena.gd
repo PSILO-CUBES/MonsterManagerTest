@@ -12,6 +12,7 @@ signal battle_ended(player_won: bool)
 signal return_requested(player_won: bool)
 
 const MONSTER_SCENE := preload("res://scenes/monster.tscn")
+const UltimateEffect := preload("res://scripts/ultimate_effect.gd")
 const ClickSparks := preload("res://scripts/visuals/click_sparks.gd")
 const FieldBubble := preload("res://scripts/field_bubble.gd")
 const TideWave := preload("res://scripts/tide_wave.gd")
@@ -132,7 +133,7 @@ func _start_free_battle() -> void:
 	for i in challengers.size():
 		var challenger := challengers[i]
 		var fighter := _spawn_monster(challenger.species_id, Monster.PLAYER_TEAM, TEAM_SPAWNS[i],
-				1.0, challenger.combat_stats(), challenger.grew_from)
+				1.0, challenger.combat_stats(), challenger.grew_from, challenger.older_forms)
 		# It goes by its own name and looks.
 		fighter.display_name = challenger.display_name()
 		fighter.name_label.text = fighter.display_name
@@ -161,6 +162,10 @@ func _physics_process(delta: float) -> void:
 	if not battle_over:
 		_shine(team, delta)
 		_shine(enemies, delta)
+		_take_root(team, delta)
+		_take_root(enemies, delta)
+		_melt(team, delta)
+		_melt(enemies, delta)
 		for monster in team + enemies:
 			_charge_into(monster)
 
@@ -176,6 +181,57 @@ func _shine(group: Array[Monster], delta: float) -> void:
 				other.gain_mp(MonsterData.RADIANCE_MP * delta)
 
 
+## Whoever has Deep Roots and has not attacked for a while heals its side nearby, more
+## the longer it has been.
+func _take_root(group: Array[Monster], delta: float) -> void:
+	for source in group:
+		if source.is_down() or not source.has_passive("deep_roots") or source.calm < MonsterData.ROOTS_WAIT:
+			continue
+		var grown := clampf((source.calm - MonsterData.ROOTS_WAIT) / MonsterData.ROOTS_RAMP, 0.0, 1.0)
+		var amount := MonsterData.heal_for(source.stats["wis"],
+				lerpf(MonsterData.ROOTS_HEAL, MonsterData.ROOTS_MOST, grown)) * delta
+		for other in group:
+			if other.position.distance_to(source.position) <= MonsterData.ROOTS_RANGE:
+				other.heal(amount)
+
+
+## Melting Ice: while there is ice, it waters its side nearby.
+func _melt(group: Array[Monster], delta: float) -> void:
+	for source in group:
+		if source.is_down() or source.ice <= 0.0 or not source.has_passive("melting_ice"):
+			continue
+		var amount := MonsterData.heal_for(source.stats["wis"], MonsterData.ICE_HEAL) * delta
+		for other in group:
+			if other.position.distance_to(source.position) <= MonsterData.ICE_RANGE:
+				other.heal(amount)
+
+
+## Rebirth: the flare as it gets back up.
+func _on_revived(monster: Monster) -> void:
+	if not monster.has_passive("rebirth"):
+		return
+	_show_burst(monster.position, MonsterData.REBIRTH_RANGE, Color("ff7020"), 0.6)
+	for target in opponents_of(monster):
+		if not target.is_down() and target.position.distance_to(monster.position) <= MonsterData.REBIRTH_RANGE + hit_pad(target):
+			target.drain(MonsterData.damage_for(monster.stats["int"], MonsterData.REBIRTH_DAMAGE, target.stats["wis"]))
+			target.ignite(MonsterData.damage_for(monster.stats["int"], MonsterData.KINDLING_DOT, target.stats["wis"]),
+					MonsterData.KINDLING_BURN, MonsterData.KINDLING_TICK)
+
+
+## Mirror Plating: what its defence stops is saved, then blasts out round it.
+func _plate(target: Monster, stopped: float) -> void:
+	target.plating += stopped * MonsterData.PLATING_SHARE
+	if target.is_down() or target.plating < target.max_hp * MonsterData.PLATING_AT:
+		return
+	var blast := target.plating
+	target.plating = 0.0
+	_show_burst(target.position, MonsterData.PLATING_RANGE, Color("90a0ff"), 0.4)
+	for other in opponents_of(target):
+		if not other.is_down() and other.position.distance_to(target.position) <= MonsterData.PLATING_RANGE + hit_pad(other):
+			popup(other.position, MonsterData.shown(blast), Color.SKY_BLUE)
+			other.drain(blast)
+
+
 ## A rampage ends on the first opponent in its way, or at the wall.
 func _charge_into(runner: Monster) -> void:
 	if not runner.is_rampaging():
@@ -185,6 +241,9 @@ func _charge_into(runner: Monster) -> void:
 		if target.is_down() or target.is_invulnerable() or runner.position.distance_to(target.position) \
 				> attack["width"] * 0.5 + hit_pad(target):
 			continue
+		if attack.has("burst"):
+			_drill_burst(runner)
+			return
 		if land_hit(runner, attack, target):
 			target.knock_back(runner.aim, attack["knockback"], attack["stagger"])
 			reward_hit(runner, attack, target)
@@ -192,7 +251,23 @@ func _charge_into(runner: Monster) -> void:
 			runner.end_rampage()
 			return
 	if ArenaFloor.depth(runner.position + runner.aim * Monster.RADIUS - ArenaFloor.CENTER) <= Monster.RADIUS * 0.5:
-		runner.end_rampage()
+		if attack.has("burst"):
+			_drill_burst(runner)
+		else:
+			runner.end_rampage()
+
+
+## The end of a Drill Run: everyone round it, harder the faster it was going.
+func _drill_burst(runner: Monster) -> void:
+	var attack := runner.attack.duplicate()
+	attack["damage"] *= 1.0 + inverse_lerp(MonsterData.ATTACKS[attack["id"]]["rampage"], attack["top"], attack["rampage"])
+	_show_burst(runner.position, attack["burst"], Color("d8c090"), 0.5)
+	_shake_left = SHAKE_TIME
+	for target in opponents_of(runner):
+		if not target.is_down() and runner.position.distance_to(target.position) <= attack["burst"] + hit_pad(target):
+			if land_hit(runner, attack, target):
+				target.knock_back(target.position - runner.position, attack["knockback"], attack["stagger"], 0.0, true)
+	runner.end_rampage()
 
 
 ## Moves the view towards your monster, `weight` of the way there.
@@ -342,15 +417,11 @@ func _on_struck(attacker: Monster, attack: Dictionary, direction: Vector2) -> vo
 	# A rampage hits only what it runs into, as it goes (_charge_into()).
 	if attack.has("rampage"):
 		return
+	if attack.has("ult"):
+		_start_ultimate(attacker, attack)
+		return
 	if attack.has("shot"):
-		var shot := Shot.new()
-		shot.arena = self
-		shot.attacker = attacker
-		shot.attack = attack
-		shot.direction = direction
-		shot.position = attacker.position
-		shots.append(shot)
-		units.add_child(shot)
+		fire_shot(attacker, attack, direction, attacker.position)
 		return
 	if attack.has("mines"):
 		_lay_bubbles(attacker, attack)
@@ -418,6 +489,54 @@ func _on_struck(attacker: Monster, attack: Dictionary, direction: Vector2) -> vo
 				first_hit = target
 	if first_hit != null:
 		reward_hit(attacker, attack, first_hit)
+
+
+func fire_shot(attacker: Monster, attack: Dictionary, direction: Vector2, from: Vector2) -> void:
+	var shot := Shot.new()
+	shot.arena = self
+	shot.attacker = attacker
+	shot.attack = attack
+	shot.direction = direction
+	shot.position = from
+	shots.append(shot)
+	units.add_child(shot)
+
+
+func allies_of(monster: Monster) -> Array[Monster]:
+	return team if monster.team == Monster.PLAYER_TEAM else enemies
+
+
+func _start_ultimate(caster: Monster, attack: Dictionary) -> void:
+	match attack["ult"]:
+		"toll":
+			_show_burst(caster.position, attack["range"], Color("f0c860"), 0.6)
+			for target in opponents_of(caster):
+				if not target.is_down() and AttackShape.contains(attack, caster.position, Vector2.RIGHT,
+						target.position, hit_pad(target)):
+					if land_hit(caster, attack, target):
+						target.stagger_for(attack["stagger"])
+			for friend in allies_of(caster):
+				if not friend.is_down() and friend.position.distance_to(caster.position) <= attack["range"]:
+					friend.shield_for(friend.max_hp * attack["shield"], attack["shield_time"])
+					popup(friend.position, "SHIELD", Color.GOLD)
+		"veil":
+			_show_burst(caster.position, attack["range"], Color("90e8e0"), 0.8)
+			for friend in allies_of(caster):
+				if not friend.is_down() and friend.position.distance_to(caster.position) <= attack["range"]:
+					friend.veil_for(attack["veil"])
+					popup(friend.position, "VEILED", Color.AQUAMARINE)
+		_:
+			if attack["ult"] == "palms":
+				caster.guard_for(attack["guard"], attack["strike"])
+			if attack["ult"] == "quake":
+				caster.guard_for(attack["guard"], attack["guard_time"])
+			var effect := UltimateEffect.new()
+			effect.arena = self
+			effect.caster = caster
+			effect.attack = attack.duplicate()
+			effect.position = caster.position
+			units.add_child(effect)
+			units.move_child(effect, 0)  # under the monsters
 
 
 ## Gives back HP to the caster's side within the attack, the caster too.
@@ -523,6 +642,8 @@ func land_hit(attacker: Monster, attack: Dictionary, target: Monster) -> bool:
 	var strength: float = attacker.stats["wis" if by_wis else ("int" if by_int else "atk")]
 	var defence: float = target.stats["wis" if by_int or by_wis else "def"]
 	var damage := MonsterData.damage_for(strength, attack["damage"], defence)
+	var unguarded := MonsterData.damage_for(strength, attack["damage"], 0.0)
+	var stopped := maxf(0.0, unguarded - damage)
 	var at := target.position
 	var spored := not target.spore.is_empty()
 	var hp_before := target.hp
@@ -533,21 +654,38 @@ func land_hit(attacker: Monster, attack: Dictionary, target: Monster) -> bool:
 	# Before the hit, so that the one that downs it counts.
 	if not target.is_down() and not target.is_invulnerable() and not attacker in target.hit_by:
 		target.hit_by.append(attacker)
+	if attacker.has_passive("dread") and (target.state == Monster.State.STAGGER or target.is_chilled()
+			or target.is_slowed()):
+		damage *= 1.0 + MonsterData.DREAD_BONUS
+	if attacker.has_passive("judgement") and target.hp < target.max_hp * MonsterData.JUDGEMENT_UNDER:
+		damage *= MonsterData.JUDGEMENT_BONUS
+	if attacker.has_passive("sun_and_moon") and attacker.is_sunlit():
+		damage *= MonsterData.SUN_BONUS
 	if attacker.has_passive("grief"):
 		damage *= 1.0 + MonsterData.GRIEF_BONUS * (1.0 - attacker.hp / attacker.max_hp)
-	if _is_sheltered(target):
-		damage *= 1.0 - MonsterData.SANCTUARY_SHARE
+	var shelter := _shelter_of(target)
+	var saved := 0.0
+	if shelter != null:
+		saved = damage * MonsterData.SANCTUARY_SHARE
+		damage -= saved
 	var guard := _guard_of(target)
 	var covered := damage * MonsterData.BODYGUARD_SHARE if guard != null else 0.0
 	damage -= covered
 	var shatter := MonsterData.FREEZE_BREAK if target.is_frozen() else 1.0
 	if target.receive_hit(damage, attack["special"], attack.get("stagger", 0.0)):
+		if shelter != null:
+			_bear(shelter, saved)
 		if guard != null:
+			_bear(guard, covered)
 			popup(guard.position, MonsterData.shown(covered), Color.SKY_BLUE)
 			guard.drain(covered)
 		popup(at, MonsterData.shown(damage * shatter), Color.YELLOW if attacker.team == Monster.PLAYER_TEAM else Color.TOMATO)
 		_after_hit(attacker, attack, target, minf(damage, hp_before))
 		_call_tide(target)
+		if target.has_passive("mirror_plating"):
+			_plate(target, stopped)
+		if attacker.has_passive("sun_and_moon") and not attacker.is_sunlit():
+			attacker.heal(minf(damage, hp_before) * MonsterData.MOON_LEECH)
 		if spored:
 			_burst_spore(target)
 		elif attack.has("spores"):
@@ -558,12 +696,18 @@ func land_hit(attacker: Monster, attack: Dictionary, target: Monster) -> bool:
 	return false
 
 
-## Whether a teammate with Sanctuary is near `target`. Several do not add up.
-func _is_sheltered(target: Monster) -> bool:
+## Burden: what it saves or heals a teammate heals it.
+func _bear(bearer: Monster, saved: float) -> void:
+	if bearer.has_passive("burden"):
+		bearer.heal(saved * MonsterData.BURDEN_SHARE)
+
+
+## The teammate near `target` with Sanctuary, null without one. Several do not add up.
+func _shelter_of(target: Monster) -> Monster:
 	for other in (team if target.team == Monster.PLAYER_TEAM else enemies):
 		if other != target and not other.is_down() and other.has_passive("sanctuary") 				and other.position.distance_to(target.position) <= MonsterData.SANCTUARY_RANGE:
-			return true
-	return false
+			return other
+	return null
 
 
 ## The teammate near `target` that takes part of its hits, null without one.
@@ -595,6 +739,26 @@ func send_tide(caster: Monster, ally: Monster) -> void:
 	units.add_child(wave)
 
 
+## Static: every so many hits, one jumps on to the nearest other opponent.
+func _spark_on(attacker: Monster, from: Monster) -> void:
+	attacker.static_hits += 1
+	if attacker.static_hits < MonsterData.STATIC_HITS:
+		return
+	var best: Monster = null
+	for other in opponents_of(attacker):
+		if other != from and not other.is_down() \
+				and other.position.distance_to(from.position) <= MonsterData.STATIC_RANGE \
+				and (best == null or other.position.distance_to(from.position) < best.position.distance_to(from.position)):
+			best = other
+	if best == null:
+		return
+	attacker.static_hits = 0
+	var damage := MonsterData.damage_for(attacker.stats["int"], MonsterData.STATIC_DAMAGE, best.stats["wis"])
+	_show_burst(best.position, 30.0, Color("a0d8ff"), 0.2)
+	popup(best.position, MonsterData.shown(damage), Color.SKY_BLUE)
+	best.drain(damage)
+
+
 ## What the passives of the two do about a hit that landed.
 func _after_hit(attacker: Monster, attack: Dictionary, target: Monster, damage: float) -> void:
 	# Melee: a physical hit that is not a projectile.
@@ -612,6 +776,8 @@ func _after_hit(attacker: Monster, attack: Dictionary, target: Monster, damage: 
 	# A field of bubbles is an ability, though its bubbles hit like basic ones.
 	if attacker.has_passive("frostbite") and not attack["special"] and not attack.has("mines"):
 		target.chill()
+	if attacker.has_passive("static"):
+		_spark_on(attacker, target)
 	if attack.has("fear"):
 		target.frighten(attacker.position, attack["fear"])
 	if attack.has("ignites"):
@@ -666,6 +832,8 @@ func reward_hit(attacker: Monster, attack: Dictionary, first_hit: Monster) -> vo
 func _on_went_down(monster: Monster) -> void:
 	# A takedown: whoever had a hand in it, not only the last hit.
 	for other in monster.hit_by:
+		if is_instance_valid(other) and not other.is_down() and other.has_passive("judgement"):
+			other.heal(other.max_hp * MonsterData.JUDGEMENT_HEAL)
 		if is_instance_valid(other) and not other.is_down() and other.has_passive("takedown"):
 			other.takedowns += 1
 			popup(other.position, "POWER UP", Color.GOLD)
@@ -736,13 +904,14 @@ func _build_walls() -> void:
 
 
 func _spawn_monster(id: String, team_id: int, at: Vector2, scale_factor: float,
-		stat_override := {}, grew_from := "") -> Monster:
+		stat_override := {}, grew_from := "", older_forms: Array = []) -> Monster:
 	var monster: Monster = MONSTER_SCENE.instantiate()
 	monster.position = at
 	units.add_child(monster)
-	monster.setup(id, team_id, scale_factor, stat_override, grew_from)
+	monster.setup(id, team_id, scale_factor, stat_override, grew_from, older_forms)
 	monster.struck.connect(_on_struck)
 	monster.went_down.connect(_on_went_down)
+	monster.revived.connect(_on_revived)
 	monster.revived.connect(func(m: Monster) -> void: popup(m.position, "REVIVED", Color.GOLD))
 	monster.burned.connect(func(m: Monster, damage: float) -> void:
 		popup(m.position, MonsterData.shown(damage), Color.ORANGE))

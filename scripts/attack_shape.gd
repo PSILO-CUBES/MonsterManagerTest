@@ -6,7 +6,8 @@ extends RefCounted
 
 ## True if `point` is hit. `pad` widens the shape by the target's body size.
 static func contains(attack: Dictionary, origin: Vector2, dir: Vector2, point: Vector2, pad: float) -> bool:
-	if attack.has("haste") or attack.has("buff") or attack.has("back"):  # hits nothing by itself
+	if attack.has("haste") or attack.has("buff") or attack.has("back") \
+			or attack.has("friendly"):  # hits nothing by itself
 		return false
 	var to := point - origin
 	var distance := to.length()

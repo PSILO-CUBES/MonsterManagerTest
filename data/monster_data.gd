@@ -204,84 +204,135 @@ const MONSTERS := {
 		"name": "Yaldabaoth", "color": Color("8a1155"),
 		"stats": {"hp": 54, "mp": 32, "atk": 8, "def": 6, "int": 18, "wis": 6, "speed": 10},
 		"stamina": 12, "bond": 8, "attack": "mind_shot", "special": "fright",
-		"heir_of": "abomination",
+		"heir_of": "abomination", "passive": "dread",
+	},
+	# The first legend. A working name, placeholder stats, and nothing grows into it yet.
+	"temple_cat": {
+		"name": "Temple Cat", "color": Color("7e3d76"),
+		"stats": {"hp": 76, "mp": 40, "atk": 16, "def": 10, "int": 20, "wis": 16, "speed": 20},
+		"stamina": 12, "bond": 8, "attack": "swipe", "special": "rush", "heir_of": "ferret", "ultimate": "nine_lives",
+	},
+	# A legend, a metal ghost fox. Placeholder stats, and nothing grows into it yet.
+	"spirit_fox": {
+		"name": "Spirit Fox", "color": Color("5050cc"),
+		"stats": {"hp": 70, "mp": 36, "atk": 10, "def": 21, "int": 19, "wis": 12, "speed": 17},
+		"stamina": 12, "bond": 8, "attack": "mind_shot", "special": "iron_guard", "heir_of": "gold_ox", "passive": "mirror_plating",
+	},
+	# A legend, a seed spirit shielded by ice. Placeholder stats and moves.
+	"leaf_guardian": {
+		"name": "Leaf Guardian", "color": Color("418703"),
+		"stats": {"hp": 90, "mp": 48, "atk": 8, "def": 20, "int": 12, "wis": 20, "speed": 8},
+		"stamina": 12, "bond": 8, "attack": "stomp", "special": "iron_guard", "heir_of": "bell_warden", "passive": "melting_ice",
+	},
+	# A legend, rising from a blood cloud. Placeholder stats and moves.
+	"jackal_beast": {
+		"name": "Jackal Beast", "color": Color("524034"),
+		"stats": {"hp": 90, "mp": 24, "atk": 22, "def": 18, "int": 8, "wis": 8, "speed": 10},
+		"stamina": 12, "bond": 8, "attack": "stomp", "special": "rush", "heir_of": "sand_bear", "passive": "judgement",
+	},
+	# A legend, a firebird. Placeholder stats and moves; its flare revive is not built.
+	"phoenix": {
+		"name": "Phoenix", "color": Color("e60000"),
+		"stats": {"hp": 60, "mp": 36, "atk": 18, "def": 8, "int": 22, "wis": 10, "speed": 17},
+		"stamina": 12, "bond": 8, "attack": "mind_shot", "special": "rush", "heir_of": "orrery", "passive": "rebirth",
+	},
+	# A legend, a scholar healer. A working name, placeholder stats and moves.
+	"baboon": {
+		"name": "Baboon", "color": Color("009cff"),
+		"stats": {"hp": 66, "mp": 50, "atk": 7, "def": 10, "int": 18, "wis": 22, "speed": 10},
+		"stamina": 12, "bond": 8, "attack": "mind_shot", "special": "iron_guard", "heir_of": "sleeping_guardian", "ultimate": "scripture",
+	},
+	"serpent": {
+		"name": "Serpent", "color": Color("1ca893"),
+		"stats": {"hp": 84, "mp": 30, "atk": 14, "def": 12, "int": 10, "wis": 10, "speed": 20},
+		"stamina": 12, "bond": 8, "attack": "swipe", "special": "iron_guard", "heir_of": "birdman", "ultimate": "constrict",
+	},
+	"spirit_monk": {
+		"name": "Spirit Monk", "color": Color("93cfa6"),
+		"stats": {"hp": 66, "mp": 52, "atk": 22, "def": 10, "int": 9, "wis": 14, "speed": 11},
+		"stamina": 12, "bond": 8, "attack": "swipe", "special": "iron_guard", "heir_of": "yaldabaoth", "ultimate": "thousand_palms",
+	},
+	"falcon_god": {
+		"name": "Falcon God", "color": Color("a86414"),
+		"stats": {"hp": 64, "mp": 30, "atk": 19, "def": 10, "int": 9, "wis": 10, "speed": 23},
+		"stamina": 12, "bond": 8, "attack": "swipe", "special": "iron_guard", "heir_of": "needle_wyrm", "passive": "sun_and_moon",
 	},
 	# From Fire Dog or Mach. A working name, and the stats are placeholders.
 	"twin_dog": {
 		"name": "Twin Dog", "color": Color("2a2ac0"),
 		"stats": {"hp": 54, "mp": 24, "atk": 18, "def": 7, "int": 9, "wis": 7, "speed": 19},
-		"stamina": 12, "bond": 8, "attack": "swipe", "special": "fire_rush",
-		"heir_of": "fire_dog",
+		"stamina": 12, "bond": 8, "attack": "water_bite", "special": "fire_rush",
+		"heir_of": "fire_dog", "own_attack": true,
 	},
 	# From Drillop or Fire Dog. The stats are placeholders.
 	"sand_bear": {
 		"name": "Sand Bear", "color": Color("9a6a48"),
 		"stats": {"hp": 84, "mp": 20, "atk": 19, "def": 10, "int": 5, "wis": 7, "speed": 7},
 		"stamina": 12, "bond": 8, "attack": "swipe", "special": "rush",
-		"heir_of": "drillop",
+		"heir_of": "drillop", "ultimate": "drill_run",
 	},
 	# From Bird Knight or Drillop. A working name, and the stats are placeholders.
 	"gold_ox": {
 		"name": "Gold Ox", "color": Color("c8952a"),
 		"stats": {"hp": 70, "mp": 20, "atk": 18, "def": 18, "int": 5, "wis": 8, "speed": 6},
 		"stamina": 12, "bond": 8, "attack": "stomp", "special": "iron_guard",
-		"heir_of": "bird_knight",
+		"heir_of": "bird_knight", "ultimate": "earthshaker",
 	},
 	# A veteran, from Fire Cannonier, Mach or Ice Mage. The stats are placeholders.
 	"ferret": {
 		"name": "Ferret", "color": Color("848ba8"),
 		"stats": {"hp": 52, "mp": 32, "atk": 10, "def": 7, "int": 18, "wis": 8, "speed": 19},
 		"stamina": 12, "bond": 8, "attack": "swipe", "special": "rush",
-		"heir_of": "mach",
+		"heir_of": "mach", "passive": "static",
 	},
 	# From Seraph, Ice Mage or Holy Snake. The stats are placeholders.
 	"snow_fox": {
 		"name": "Snow Fox", "color": Color("dd00bb"),
 		"stats": {"hp": 54, "mp": 44, "atk": 6, "def": 8, "int": 13, "wis": 19, "speed": 12},
 		"stamina": 12, "bond": 8, "attack": "mind_shot", "special": "moonlight",
-		"heir_of": "seraph",
+		"heir_of": "seraph", "ultimate": "whiteout",
 	},
 	# From Mermaid, Holy Snake or Bird Knight. A working name, placeholder stats.
 	"birdman": {
 		"name": "Birdman", "color": Color("5a4a28"),
 		"stats": {"hp": 68, "mp": 32, "atk": 9, "def": 18, "int": 7, "wis": 17, "speed": 7},
 		"stamina": 12, "bond": 8, "attack": "stomp", "special": "iron_guard",
-		"heir_of": "bird_knight",
+		"heir_of": "bird_knight", "passive": "burden",
 	},
 	# A veteran. A working name, and the stats are placeholders.
 	"bell_warden": {
 		"name": "Bell Warden", "color": Color("b78438"),
 		"stats": {"hp": 90, "mp": 22, "atk": 8, "def": 19, "int": 6, "wis": 9, "speed": 5},
 		"stamina": 12, "bond": 8, "attack": "stomp", "special": "iron_guard",
-		"heir_of": "bird_knight",
+		"heir_of": "bird_knight", "ultimate": "toll",
 	},
 	# A veteran. A working name, and the stats are placeholders.
 	"orrery": {
 		"name": "Orrery", "color": Color("5a43b0"),
 		"stats": {"hp": 54, "mp": 48, "atk": 5, "def": 8, "int": 20, "wis": 11, "speed": 9},
 		"stamina": 12, "bond": 8, "attack": "mind_shot", "special": "moonlight",
-		"heir_of": "ice_mage",
+		"heir_of": "ice_mage", "ultimate": "alignment",
 	},
 	# A veteran. A working name, and the stats are placeholders.
 	"veil_spirit": {
 		"name": "Veil Spirit", "color": Color("4a9a94"),
 		"stats": {"hp": 82, "mp": 36, "atk": 5, "def": 9, "int": 9, "wis": 19, "speed": 8},
 		"stamina": 12, "bond": 8, "attack": "mind_shot", "special": "moonlight",
-		"heir_of": "seraph",
+		"heir_of": "seraph", "ultimate": "veil",
 	},
 	# The rare veteran, from a Holy Snake that never fought. Placeholder stats.
 	"sleeping_guardian": {
 		"name": "Sleeping Guardian", "color": Color("d68ae0"),
 		"stats": {"hp": 76, "mp": 44, "atk": 4, "def": 14, "int": 11, "wis": 21, "speed": 4},
 		"stamina": 12, "bond": 8, "attack": "mind_shot", "special": "moonlight",
-		"heir_of": "holy_snake",
+		"heir_of": "holy_snake", "passive": "deep_roots",
 	},
 	# From Mach with pure speed. A working name, and the stats are placeholders.
 	"needle_wyrm": {
 		"name": "Needle Wyrm", "color": Color("329fe2"),
 		"stats": {"hp": 48, "mp": 24, "atk": 13, "def": 5, "int": 7, "wis": 7, "speed": 26},
 		"stamina": 12, "bond": 8, "attack": "swipe", "special": "rush",
-		"heir_of": "mach",
+		"heir_of": "mach", "ultimate": "needle_flurry",
 	},
 	# The common ones. Names but Seraph are working names, and moves are borrowed.
 	"bird_knight": {
@@ -612,6 +663,45 @@ const ATTACKS := {
 	# Abomination's: a flash that leaves opponents running from it, unable to act.
 	"fright": {"shape": "circle", "range": 160.0, "uses_int": true, "flash": true, "fear": 2.0,
 			"windup": 0.40, "strike": 0.12, "recover": 0.35, "damage": 1.8},
+	# Twin Dog's two heads, one after the other: a bite that heals, then fire.
+	"water_bite": {"shape": "arc", "range": 85.0, "angle": 100.0, "leech": 0.5, "alternate": "fire_breath",
+			"windup": 0.14, "strike": 0.10, "recover": 0.22, "damage": 1.6},
+	"fire_breath": {"shape": "arc", "range": 150.0, "angle": 75.0, "alternate": "water_bite",
+			"ignites": true, "burn": 3.0, "tick": 0.5, "dot": 0.4,
+			"windup": 0.22, "strike": 0.14, "recover": 0.28, "damage": 1.5},
+	# The veterans' ultimates. "ult" names what arena.gd does; numbers are placeholders.
+	# Drill Run: a charge that speeds up from "rampage" to "top", then bursts round itself
+	# for more the faster it was going.
+	"drill_run": {"shape": "line", "range": 450.0, "width": 70.0, "lunge": true, "rampage": 220.0,
+			"accel": 420.0, "top": 760.0, "burst": 130.0, "stagger": 1.0, "knockback": 90.0,
+			"cooldown": 30.0, "windup": 0.40, "strike": 4.0, "recover": 0.50, "damage": 2.4},
+	"earthshaker": {"shape": "circle", "range": 260.0, "ult": "quake", "waves": 3, "every": 0.7,
+			"guard": 0.7, "guard_time": 3.0, "stagger": 0.3,
+			"windup": 0.50, "strike": 0.15, "recover": 0.35, "damage": 1.2},
+	"toll": {"shape": "circle", "range": 280.0, "ult": "toll", "stagger": 1.4,
+			"shield": 0.25, "shield_time": 6.0,
+			"windup": 0.70, "strike": 0.15, "recover": 0.45, "damage": 2.0},
+	"veil": {"shape": "circle", "range": 300.0, "ult": "veil", "friendly": true, "veil": 3.0,
+			"windup": 0.20, "strike": 0.10, "recover": 0.25, "damage": 0.0},
+	"whiteout": {"shape": "circle", "range": 260.0, "ult": "blizzard", "uses_wis": true,
+			"lasts": 4.0, "every": 0.5, "slow": 0.5, "heal": 0.6,
+			"windup": 0.50, "strike": 0.15, "recover": 0.35, "damage": 0.5},
+	"alignment": {"shape": "circle", "range": 500.0, "ult": "orbit", "orbs": 8, "after": 1.2,
+			"windup": 0.30, "strike": 0.10, "recover": 0.25, "damage": 0.0},
+	"alignment_orb": {"shape": "line", "range": 700.0, "width": 24.0, "shot": "mind", "speed": 620.0,
+			"uses_int": true, "windup": 0.0, "strike": 0.05, "recover": 0.0, "damage": 1.3},
+	"needle_flurry": {"shape": "circle", "range": 350.0, "ult": "flurry", "hits": 6, "every": 0.14,
+			"windup": 0.20, "strike": 0.90, "recover": 0.30, "damage": 1.3},
+	# The legends' ultimates. "hold": the user cannot be staggered out of it.
+	"constrict": {"shape": "circle", "range": 150.0, "ult": "constrict", "hold": true, "every": 0.5,
+			"windup": 0.25, "strike": 4.0, "recover": 0.30, "damage": 0.9},
+	"nine_lives": {"shape": "circle", "range": 350.0, "ult": "lives", "apart": 80.0,
+			"windup": 0.30, "strike": 0.10, "recover": 0.30, "damage": 0.0},
+	"scripture": {"shape": "circle", "range": 500.0, "ult": "scripture", "friendly": true, "lasts": 5.0,
+			"every": 0.5, "hold": true, "windup": 0.30, "strike": 5.0, "recover": 0.30, "damage": 0.0},
+	"thousand_palms": {"shape": "arc", "range": 140.0, "angle": 90.0, "ult": "palms", "hold": true,
+			"hits": 12, "every": 0.18, "guard": 0.6,
+			"windup": 0.30, "strike": 2.2, "recover": 0.40, "damage": 0.7},
 	# The babies' own: simple and small.
 	"zip_tap": {"shape": "line", "range": 60.0, "width": 40.0, "lunge": true, "stops": true, "light": true, "then": "hop_back",
 			"windup": 0.12, "strike": 0.08, "recover": 0.0, "damage": 1.0},
@@ -713,6 +803,35 @@ const GRIEF_BONUS := 0.6          # more damage with no HP left, in proportion a
 const FEAR_PACE := 0.6           # times its walk, while running in fear
 const SECOND_LIFE_TIME := 1.0   # seconds it takes to get up, out of harm's way
 
+# The veterans' passives.
+const BURDEN_SHARE := 0.5         # of what it saves a teammate, given back to itself
+const ROOTS_WAIT := 3.0           # seconds without attacking before they take hold
+const ROOTS_RANGE := 180.0
+const ROOTS_HEAL := 0.15          # times WIS a second, growing over ROOTS_RAMP seconds
+const ROOTS_MOST := 0.6
+const ROOTS_RAMP := 6.0
+const STATIC_HITS := 4            # every such hit jumps on to another opponent
+const STATIC_RANGE := 200.0
+const STATIC_DAMAGE := 0.9        # times INT
+const DREAD_BONUS := 0.3          # on the staggered, slowed or frightened
+
+# The legends' passives.
+const REBIRTH_RANGE := 170.0      # the flare round it as it gets back up
+const REBIRTH_DAMAGE := 3.0       # times INT, and it sets alight
+const JUDGEMENT_UNDER := 0.3      # share of HP under which a target is judged
+const JUDGEMENT_BONUS := 2.0
+const JUDGEMENT_HEAL := 0.25      # of max HP for each takedown
+const SKY_TIME := 8.0             # seconds of sun, then of moon
+const SUN_BONUS := 1.4
+const MOON_LEECH := 0.35
+const ICE_MOST := 0.2             # of max HP the ice can hold off
+const ICE_GROWS := 0.03           # of max HP a second
+const ICE_RANGE := 180.0
+const ICE_HEAL := 0.2             # times WIS a second, while there is ice
+const PLATING_SHARE := 0.5        # of what its defence stops, saved up
+const PLATING_AT := 0.12          # of max HP saved sets off the blast
+const PLATING_RANGE := 130.0
+
 # Specials. MP starts empty and fills when a basic attack hits, two hits to a
 # special, up to the mp stat, so 20 MP holds two specials.
 const SPECIAL_COST := 10.0
@@ -750,24 +869,29 @@ const ENEMY_SCALE_MAX := 2.0
 
 
 ## What a species fights with: {"attack", "special", "ultimate", "passives"}. One with
-## "heir_of" keeps the basic attack, the ability (improved) and the passive of the
-## species it grew from (`from`, or "heir_of" when that is not known) and adds its own
-## passive. There are at most two passives.
-static func kit_for(id: String, from := "") -> Dictionary:
+## "heir_of" keeps the kit of the species it grew from (`from`, or "heir_of" when that is
+## not known), with the ability and passives improved, and adds its own pieces. `older`
+## is what `from` grew from in turn, oldest first. There are at most two passives: past
+## that the newest are kept, until there is a screen to choose on.
+static func kit_for(id: String, from := "", older: Array = []) -> Dictionary:
 	var own: Dictionary = MONSTERS[id]
 	var kit := {"attack": own["attack"], "special": own["special"],
 			"ultimate": own.get("ultimate", ""), "passives": []}
 	if own.has("heir_of"):
-		var past: Dictionary = MONSTERS[from if MONSTERS.has(from) else own["heir_of"]]
+		var before: String = from if MONSTERS.has(from) else own["heir_of"]
+		var past := kit_for(before, "" if older.is_empty() else older.back(), older.slice(0, -1))
+		kit["ultimate"] = own.get("ultimate", past["ultimate"])
 		# Unless it has a basic attack of its own.
 		if not own.has("own_attack"):
 			kit["attack"] = past["attack"]
 		if not own.has("own_special"):
 			kit["special"] = UPGRADES.get(past["special"], past["special"])
-		if past.has("passive"):
-			kit["passives"].append(UPGRADES.get(past["passive"], past["passive"]))
+		for passive: String in past["passives"]:
+			kit["passives"].append(UPGRADES.get(passive, passive))
 	if own.has("passive"):
 		kit["passives"].append(own["passive"])
+	while kit["passives"].size() > 2:
+		kit["passives"].pop_front()
 	return kit
 
 
