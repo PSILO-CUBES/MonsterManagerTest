@@ -292,8 +292,11 @@ const CLEAR_LEAD := 2.0
 const IV_PERFECT := {"baby": 4, "rookie": 6, "challenger": 8, "master": 12, "legend": 17}
 const IV_START_MAX := 7
 const IV_MAX := 15
-## How many times a monster is reincarnated before a veteran can grow into a legend.
-const LEGEND_REBIRTHS := 2
+## What a veteran needs to grow into a legend: one of its stats (not HP) at least this
+## high. A veteran at best has base 32, all its training (41) and its IV: a wild one has
+## at most 7, which tops out near 79, so it takes the IV a reincarnation adds (8 or more,
+## about 80) as well as all the training to get there. The number is a placeholder.
+const LEGEND_STAT := 80
 ## The reincarnation bonus by the stage it is done from: the most trained stat gets the
 ## first, the second most trained the second, and so on; the rest get IV_REST (nothing
 ## if it has no entry), and a ranked stat that was not trained gets IV_REST too. Each tier up adds one more.

@@ -35,9 +35,6 @@ var taps := 0
 var grew_from := ""
 ## What that grew from in turn, oldest first, for the kit it carries.
 var older_forms: Array[String] = []
-## How many times it has been reincarnated. A veteran needs RanchData.LEGEND_REBIRTHS
-## of them before it can grow into a legend.
-var reborn := 0
 ## Seconds spent as an egg.
 var brooded := 0.0
 ## Seconds lived since hatching.
@@ -63,7 +60,7 @@ var heal_timer := 0.0
 ## What is kept of a monster when the game is saved: every variable of it above.
 const SAVED: Array[String] = ["species_id", "nickname", "sprite", "tint", "stats", "stage", "stage_stats",
 		"stage_since", "root", "baby_tint", "iv", "life_trained", "battles", "hatched", "taps", "grew_from",
-		"older_forms", "reborn", "brooded", "lived", "hp", "fullness", "injured", "dropping_in", "position",
+		"older_forms", "brooded", "lived", "hp", "fullness", "injured", "dropping_in", "position",
 		"station_id", "station_anchor", "station_timer", "heal_timer"]
 
 
@@ -223,12 +220,20 @@ func grow_up() -> String:
 	if days < 0 or days_in_stage() < days:
 		return ""
 	if EvolutionData.grows(sprite):
-		# A legend is out of reach of a natural life: a veteran that has not yet been
-		# reincarnated enough starts over instead.
-		if stage == "master" and reborn < RanchData.LEGEND_REBIRTHS:
+		# A legend takes stats no wild monster can reach: a veteran whose training and IVs
+		# fall short starts over instead, and tries again with the better IVs.
+		if stage == "master" and not _fit_for_legend():
 			return _reincarnate()
 		return _evolve()
 	return _reincarnate()
+
+
+## Whether a stat of it is high enough for a legend (RanchData.LEGEND_STAT).
+func _fit_for_legend() -> bool:
+	for stat: String in stats:
+		if stat != "hp" and stats[stat] >= RanchData.LEGEND_STAT:
+			return true
+	return false
 
 
 ## The name of the form it has now.
@@ -300,7 +305,6 @@ func _reincarnate() -> String:
 	if was_named_so:
 		nickname = EvolutionData.TREES[root]["name"]
 	stage = "baby"
-	reborn += 1
 	grew_from = ""
 	older_forms.clear()
 	stats = _species_stats()

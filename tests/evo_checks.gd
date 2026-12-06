@@ -109,16 +109,16 @@ func _run() -> void:
 	_check(twisted.sprite == "yaldabaoth" and twisted.stage == "master" and twisted.grew_from == "abomination", "Abomination grows into Yaldabaoth")
 	twisted.lived = twisted.stage_since + RanchData.STAGE_DAYS["master"] * RanchData.DAY_SECONDS
 	var before_legend: String = twisted.grow_up()
-	_check(before_legend == "Reincarnated!" and twisted.stage == "baby" and twisted.reborn == 1, "a veteran that has not been reborn twice starts over: " + before_legend)
-	# Brought back up to a veteran with two rebirths behind it.
+	_check(before_legend == "Reincarnated!" and twisted.stage == "baby" and twisted.stage == "baby", "a veteran whose stats are too low starts over: " + before_legend)
+	# Brought back up to a veteran with a stat high enough.
 	twisted.sprite = "yaldabaoth"
 	twisted.species_id = "yaldabaoth"
 	twisted.stage = "master"
 	twisted.grew_from = "abomination"
-	twisted.reborn = RanchData.LEGEND_REBIRTHS
+	twisted.stats["atk"] = RanchData.LEGEND_STAT
 	twisted.lived = twisted.stage_since + RanchData.STAGE_DAYS["master"] * RanchData.DAY_SECONDS
 	twisted.grow_up()
-	_check(twisted.sprite == "serpent" and twisted.stage == "legend", "after two rebirths it grows into the Serpent")
+	_check(twisted.sprite == "serpent" and twisted.stage == "legend", "with a stat that high it grows into the Serpent")
 	for from in ["fire_dog", "mach"]:
 		var hound := RaisedMonster.create_grown({"name": from.capitalize(), "sprite": from,
 				"species": from, "stage": "challenger", "color": Color.GRAY})
