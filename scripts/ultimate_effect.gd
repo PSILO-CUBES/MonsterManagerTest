@@ -98,10 +98,10 @@ func _blow() -> void:
 	tick["special"] = false
 	for target in arena.opponents_of(caster):
 		if _within(target):
-			target.drain(MonsterData.damage_for(caster.stats["wis"], tick["damage"], target.stats["wis"]))
+			target.drain(MonsterData.damage_for(caster.stats["wis"], tick["damage"], target.stats["wis"]), caster)
 	for friend in arena.allies_of(caster):
 		if not friend.is_down() and position.distance_to(friend.position) <= attack["range"]:
-			friend.heal(MonsterData.heal_for(caster.stats["wis"], attack["heal"]))
+			friend.heal(MonsterData.heal_for(caster.stats["wis"], attack["heal"]), caster)
 
 
 ## Every orb flies at once, shared out among the opponents standing.
@@ -157,7 +157,7 @@ func _squeeze() -> void:
 	_last.stagger_for(left)
 	if _wait <= 0.0:
 		_wait = attack["every"]
-		_last.drain(MonsterData.damage_for(caster.stats["atk"], attack["damage"], _last.stats["def"]))
+		_last.drain(MonsterData.damage_for(caster.stats["atk"], attack["damage"], _last.stats["def"]), caster)
 
 
 ## The user and two copies beside it each cast its ability once. An ability that only
@@ -196,7 +196,7 @@ func _read() -> void:
 	for friend in arena.allies_of(caster):
 		if friend.is_down():
 			continue
-		friend.heal(friend.max_hp * share)
+		friend.heal(friend.max_hp * share, caster)
 		if friend != caster:
 			friend.gain_mp(friend.max_mp * share)
 

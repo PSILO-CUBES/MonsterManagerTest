@@ -218,6 +218,24 @@ func _slimies(data, middle: Vector2) -> void:
 	arena.land_hit(lopper, data.ATTACKS["mind_shot"].merged({"special": false}), gablino)
 	_check(lopper.hp == before, "but not for a shot")
 
+	# The summary's numbers: who dealt, who took, who healed.
+	_clear()
+	var thrower = _spawn("lopper", 0, middle, "lopper")
+	var target = _spawn("gablino", 1, middle + Vector2(50, 0), "gablino")
+	var friend = _spawn("gablino", 0, middle + Vector2(0, 80), "gablino")
+	var hp_then: float = target.hp
+	arena.land_hit(thrower, thrower.basic_attack().merged({"special": false}), target)
+	_check(is_equal_approx(thrower.dealt, hp_then - target.hp) and thrower.dealt > 0.0, "a hit counts as damage dealt: %.1f" % thrower.dealt)
+	_check(target.tanked > 0.0, "and as damage taken by the one it hit")
+	friend.hp = friend.max_hp - 10.0
+	friend.heal(4.0, thrower)
+	_check(is_equal_approx(thrower.healed, 4.0) and friend.healed == 0.0, "a heal is credited to whoever gave it")
+	friend.heal(100.0, thrower)
+	_check(is_equal_approx(thrower.healed, 10.0), "only what was really healed counts")
+	friend.hp = 1.0
+	friend.heal(3.0)
+	_check(is_equal_approx(friend.healed, 3.0), "healing itself counts for itself")
+
 	_clear()
 	var chubby = _spawn("chubby", 1, middle, "chubby")
 	lopper = _spawn("lopper", 0, middle + Vector2(-300, 0), "lopper")

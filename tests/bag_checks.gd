@@ -214,6 +214,7 @@ func _take(monster, spot: Vector2) -> void:
 
 
 func _run() -> void:
+	(func() -> void: load("res://scripts/hunt/hunt.gd").only = "slimie").call_deferred()
 	await process_frame
 	game = root.get_node("Game")
 	game.new_ranch()

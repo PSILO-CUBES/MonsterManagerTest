@@ -8,15 +8,24 @@ signal achieved(id: String)
 
 ## Where choices that last after the game is closed are kept.
 const SETTINGS_PATH := "user://settings.cfg"
-## Where your gems, achievements and skins are kept. A new ranch does not touch them.
+## Where your gems, achievements, skins and what you have found out about monsters
+## are kept. A new ranch does not touch them.
 const COLLECTION_PATH := "user://collection.cfg"
 
 var monsters: Array[RaisedMonster] = []
+## The one that goes hunting with you, picked on the globe. Not kept between sessions.
+var companion: RaisedMonster = null
 ## What the evolution tree shows: the sheets of evolutions you have seen, and of
 ## those with a hint, and those whose exact conditions you know (see evolution_data.gd).
 var evolution_seen := {}
 var evolution_hinted := {}
 var evolution_known := {}
+## Sheets you have only seen, hunting or in a fight: the Monstropedia half shows them.
+var evolution_spotted := {}
+## What you have done so far, for the achievements. Kept like them, through a new ranch:
+## "caught" (sprite -> stage), "places" (hunting grounds visited), and the counts
+## "wins", "evolved" and "reborn".
+var progress := {}
 ## The evolutions that have happened on your ranch, by EvolutionData.route_key: a
 ## monster that several babies grow into has a way there from each to find.
 var evolution_routes := {}
@@ -58,10 +67,47 @@ var achievements: Array[String] = []
 var skins: Array[String] = []
 
 
+## Where the ranch and how far you have got are kept. Opened when the game starts,
+## written every few seconds and whenever something is bought or built.
+const RANCH_PATH := "user://ranch.save"
+const SAVE_VERSION := 1
+const SAVE_EVERY := 10.0
+## What of this script goes into the save: add a variable here (medals and rank
+## already do) and it is kept. One an older save lacks keeps its start value.
+const SAVED: Array[String] = ["ranch_seconds", "time_speed", "money", "medals", "rank", "owned",
+		"stock", "upgrades", "modules", "sockets", "gear", "belt", "sleep_bait", "stations",
+		"arena_theme"]
+
+## Off while testing something that must not touch the file.
+var saving := true
+var _since_save := 0.0
+var _dirty := false
+var _review_in := 0.0
+
+
 func _ready() -> void:
 	_load_settings()
 	_load_collection()
-	new_ranch()
+	if not load_ranch():
+		new_ranch()
+	layout_changed.connect(func() -> void: _dirty = true)
+	get_tree().auto_accept_quit = false
+
+
+func _process(delta: float) -> void:
+	_review_in -= delta
+	if _review_in <= 0.0:
+		_review_in = 2.0
+		review_achievements()
+	_since_save += delta
+	if _since_save >= (2.0 if _dirty else SAVE_EVERY):
+		save_ranch()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_ranch()
+		get_tree().quit()
 
 
 ## Picked in the battle menu.
@@ -111,10 +157,6 @@ func new_ranch() -> void:
 	sockets.fill("")
 	stations.assign(RanchData.START_STATIONS)
 	monsters.clear()
-	evolution_seen.clear()
-	evolution_hinted.clear()
-	evolution_known.clear()
-	evolution_routes.clear()
 	# The middle of the platform is the middle of the ranch, at the origin.
 	for i in RanchData.STARTERS.size():
 		var monster := RaisedMonster.create_egg(RanchData.STARTERS[i])
@@ -311,7 +353,7 @@ func refusal(monster: RaisedMonster, station_id: String) -> String:
 
 ## The challenge battles held today.
 func challenges_today() -> Array[Dictionary]:
-	return ChallengeData.on(day())
+	return ChallengeData.on(day()).filter(func(c: Dictionary) -> bool: return not ChallengeData.hidden(c, rank))
 
 
 ## Why a challenge cannot be entered, or "" if it can.
@@ -329,7 +371,7 @@ func upgrade_of(station_id: String) -> String:
 ## Whether the shop has it for sale: not owned yet, and an upgrade only once you
 ## have the station it upgrades.
 func for_sale(station_id: String) -> bool:
-	if owned.has(station_id):
+	if owned.has(station_id) or RanchData.STATION_RANKS.get(station_id, 0) > rank:
 		return false
 	var base := upgrade_of(station_id)
 	return base == "" or owned.has(base)
@@ -380,7 +422,7 @@ func use_supply(kind: String) -> bool:
 ## Buys a ranch upgrade.
 func buy_upgrade(id: String) -> bool:
 	var price: int = RanchData.UPGRADES[id]["price"]
-	if upgrades.has(id) or money < price:
+	if upgrades.has(id) or money < price or not HuntData.open(RanchData.UPGRADES[id], rank):
 		return false
 	money -= price
 	upgrades.append(id)
@@ -392,7 +434,7 @@ func buy_upgrade(id: String) -> bool:
 ## Buys a module. It still has to be plugged in to work.
 func buy_module(id: String) -> bool:
 	var price: int = ModuleData.MODULES[id]["price"]
-	if modules.has(id) or money < price:
+	if modules.has(id) or money < price or not HuntData.open(ModuleData.MODULES[id], rank):
 		return false
 	money -= price
 	modules.append(id)
@@ -406,7 +448,7 @@ func buy_module(id: String) -> bool:
 func buy_gear(id: String) -> bool:
 	var item: Dictionary = HuntData.GEAR[id]
 	var pack: int = item.get("pack", 0)
-	if (pack == 0 and gear.has(id)) or money < item["price"]:
+	if (pack == 0 and gear.has(id)) or money < item["price"] or not HuntData.open(item, rank):
 		return false
 	money -= item["price"]
 	if not gear.has(id):
@@ -418,6 +460,181 @@ func buy_gear(id: String) -> bool:
 	print("[Shop] bought %s, %d credits left" % [id, money])
 	layout_changed.emit()
 	return true
+
+
+# --- Saving ---
+
+## Writes the ranch: the things of SAVED, and every monster.
+func save_ranch() -> void:
+	_since_save = 0.0
+	_dirty = false
+	if not saving:
+		return
+	var data := {"version": SAVE_VERSION, "monsters": monsters.map(
+			func(m: RaisedMonster) -> Dictionary: return m.to_save())}
+	for name: String in SAVED:
+		var value: Variant = get(name)
+		data[name] = value.duplicate() if value is Array or value is Dictionary else value
+	# Written beside it and then moved over, so that a crash cannot leave half a file.
+	var temp := RANCH_PATH + ".tmp"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null:
+		push_warning("[Game] could not save the ranch: %s" % error_string(FileAccess.get_open_error()))
+		return
+	file.store_var(data)
+	file.close()
+	DirAccess.rename_absolute(temp, RANCH_PATH)
+
+
+## Opens the saved ranch. False if there is none, or it could not be read (that file
+## is kept as ranch.save.bad).
+func load_ranch() -> bool:
+	if not FileAccess.file_exists(RANCH_PATH):
+		return false
+	var file := FileAccess.open(RANCH_PATH, FileAccess.READ)
+	var data: Variant = file.get_var() if file != null else null
+	if file != null:
+		file.close()
+	if not data is Dictionary or not data.has("monsters"):
+		push_warning("[Game] the saved ranch could not be read, starting over")
+		DirAccess.rename_absolute(RANCH_PATH, RANCH_PATH + ".bad")
+		return false
+	new_ranch()
+	for name: String in SAVED:
+		if not data.has(name):
+			continue
+		var now: Variant = get(name)
+		if now is Array or now is Dictionary:
+			now.assign(data[name])
+		else:
+			set(name, data[name])
+	monsters.clear()
+	for saved: Dictionary in data["monsters"]:
+		monsters.append(RaisedMonster.from_save(saved))
+	print("[Game] opened the saved ranch: day %d, %d monsters" % [day(), monsters.size()])
+	layout_changed.emit()
+	return true
+
+
+## Starts over with a fresh ranch and forgets the saved one. Gems, skins, achievements
+## and what you found out about monsters stay, unless `everything`.
+func reset(everything := false) -> void:
+	new_ranch()
+	if everything:
+		reset_collection()
+	save_ranch()
+
+
+# --- Monstropedia ---
+
+## Call it when a monster you do not have is on screen, in a hunt or a fight.
+func spot(sprite: String) -> void:
+	if evolution_spotted.has(sprite) or evolution_seen.has(sprite):
+		return
+	evolution_spotted[sprite] = true
+	_dirty = true
+	save_collection()
+
+
+## Call it for any monster of yours, with what it just grew from if it evolved. What
+## you find out is yours for good.
+func remember(sprite: String, from := "") -> void:
+	var route := "" if from == "" else EvolutionData.route_key(from, sprite)
+	if evolution_seen.has(sprite) and (route == "" or evolution_routes.has(route)):
+		return
+	evolution_seen[sprite] = true
+	if route != "":
+		evolution_seen[from] = true
+		evolution_routes[route] = true
+	save_collection()
+
+
+# --- Achievements ---
+
+## Counts one more of something you did, such as "wins".
+func count(what: String) -> void:
+	progress[what] = progress.get(what, 0) + 1
+	review_achievements()
+
+
+## Notes a monster caught in the wild, by sheet and stage.
+func note_catch(sprite: String, stage: String) -> void:
+	var caught: Dictionary = progress.get("caught", {})
+	caught[sprite] = stage
+	progress["caught"] = caught
+	review_achievements()
+
+
+func note_place(id: String) -> void:
+	var places: Dictionary = progress.get("places", {})
+	places[id] = true
+	progress["places"] = places
+	review_achievements()
+
+
+## Gives every achievement whose condition has come true.
+func review_achievements() -> void:
+	for id: String in AchievementData.ACHIEVEMENTS:
+		if not achievements.has(id) and achievement_met(id):
+			achieve(id)
+
+
+## Whether training has taken one of its stats as far as its potential allows.
+func _at_a_limit(monster: RaisedMonster) -> bool:
+	if not monster.hatched:
+		return false
+	for stat: String in MonsterData.STAT_NAMES:
+		var most := RanchData.stat_range(stat, monster.stage_stats[stat], monster.stage).y
+		if monster.stats[stat] > monster.stage_stats[stat] and monster.stats[stat] >= most:
+			return true
+	return false
+
+
+func achievement_met(id: String) -> bool:
+	var caught: Dictionary = progress.get("caught", {})
+	match id:
+		"hatch_egg":
+			return monsters.any(func(m: RaisedMonster) -> bool: return m.hatched)
+		"evolve_first":
+			return progress.get("evolved", 0) > 0
+		"reborn_first":
+			return progress.get("reborn", 0) > 0
+		"starter_all":
+			return EvolutionData.TREES["zygot"]["into"].all(func(branch: Dictionary) -> bool:
+					return evolution_routes.has(EvolutionData.route_key("zygot", branch["sprite"])))
+		"stage_challenger", "stage_veteran", "stage_legend":
+			var stage: String = {"stage_challenger": "challenger", "stage_veteran": "master",
+					"stage_legend": "legend"}[id]
+			return monsters.any(func(m: RaisedMonster) -> bool: return m.stage == stage)
+		"stat_limit":
+			return monsters.any(_at_a_limit)
+		"ranch_full":
+			return not has_room("baby")
+		"first_catch":
+			return not caught.is_empty()
+		"all_babies":
+			return EvolutionData.TREES.keys().all(func(sprite: String) -> bool: return caught.has(sprite))
+		"rare_catch":
+			return caught.has("glow") or caught.has("zygot")
+		"challenger_catch":
+			return caught.values().has("challenger")
+		"all_places":
+			return progress.get("places", {}).size() >= HuntData.NODES.size()
+		"first_win":
+			return progress.get("wins", 0) > 0
+		"first_medal":
+			return medals.size() >= 1
+		"five_medals":
+			return medals.size() >= 5
+		"rank_up":
+			return rank >= 1
+		"dex_25":
+			return evolution_seen.size() >= 25
+		"dex_50":
+			return evolution_seen.size() >= 50
+		"dex_all":
+			return evolution_seen.size() >= AchievementData.monster_total()
+	return false
 
 
 # --- Gems ---
@@ -450,14 +667,26 @@ func save_collection() -> void:
 	file.set_value("collection", "gems", gems)
 	file.set_value("collection", "achievements", achievements)
 	file.set_value("collection", "skins", skins)
+	file.set_value("collection", "evolution_seen", evolution_seen)
+	file.set_value("collection", "evolution_hinted", evolution_hinted)
+	file.set_value("collection", "evolution_known", evolution_known)
+	file.set_value("collection", "evolution_spotted", evolution_spotted)
+	file.set_value("collection", "progress", progress)
+	file.set_value("collection", "evolution_routes", evolution_routes)
 	file.set_value("collection", "island_theme", island_theme)
 	var error := file.save(COLLECTION_PATH)
 	if error != OK:
 		push_warning("[Game] could not save the gems and skins: %s" % error_string(error))
 
 
-## For testing: no gems, achievements or bought skins.
+## For testing: no gems, achievements, bought skins or monster info.
 func reset_collection() -> void:
+	evolution_seen.clear()
+	evolution_hinted.clear()
+	evolution_known.clear()
+	evolution_spotted.clear()
+	evolution_routes.clear()
+	progress.clear()
 	gems = 0
 	achievements.clear()
 	skins.assign(_free_skins())
@@ -472,6 +701,12 @@ func _load_collection() -> void:
 	gems = file.get_value("collection", "gems", 0)
 	achievements.assign(file.get_value("collection", "achievements", []))
 	skins.assign(file.get_value("collection", "skins", []))
+	evolution_seen = file.get_value("collection", "evolution_seen", {})
+	evolution_hinted = file.get_value("collection", "evolution_hinted", {})
+	evolution_known = file.get_value("collection", "evolution_known", {})
+	evolution_spotted = file.get_value("collection", "evolution_spotted", {})
+	progress = file.get_value("collection", "progress", {})
+	evolution_routes = file.get_value("collection", "evolution_routes", {})
 	for theme_id: String in _free_skins():
 		if not skins.has(theme_id):
 			skins.append(theme_id)

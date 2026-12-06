@@ -64,6 +64,8 @@ func _paint_map() -> Image:
 			elif terrain.is_face(cell):
 				color = look["earth"][1]
 			match terrain.thing(cell):
+				"_":
+					color = Color("6fb8e8")
 				"~":
 					color = WATER
 				"T", "p":

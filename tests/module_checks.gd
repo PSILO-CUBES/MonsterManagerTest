@@ -23,6 +23,8 @@ func _drag(from: Vector2, to: Vector2, shot := "") -> void:
 
 
 func _run() -> void:
+	# These count on easy baby Slimies; places have all sorts.
+	(func() -> void: load("res://scripts/hunt/hunt.gd").only = "slimie").call_deferred()
 	await process_frame
 	game = root.get_node("Game")
 	game.new_ranch()

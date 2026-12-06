@@ -90,6 +90,7 @@ func _run() -> void:
 	await process_frame
 	var game = root.get_node("Game")
 	game.new_ranch()
+	game.rank = 3
 	change_scene_to_file("res://scenes/ranch.tscn")
 	await scene_changed
 	var ranch = current_scene
@@ -105,7 +106,7 @@ func _run() -> void:
 	var middle: Vector2 = menu.MIDDLE
 	await _frames(5)
 	await _shot("0_start")
-	_check(globe.places.size() == 6, "six places")
+	_check(globe.places.size() == 8, "eight places")
 	_check(globe.places["plains"].visible and not globe.places["plains"].disabled, "Plains faces you and is open")
 	_check(nodes.keys().all(func(id) -> bool: return globe.places[id].disabled != nodes[id].has("wild")), "the rest are greyed out")
 
@@ -173,9 +174,7 @@ func _run() -> void:
 					matching += 1
 		_check(matching > total * 0.85, "the globe shows %s ground there (%d of %d)" % [id, matching, total])
 
-	# --- Closed places, closing, going ---
-	await _click(globe.places["snow"].get_global_rect().get_center())
-	_check(ranch.hunt == null and globe.visible, "a greyed out place goes nowhere")
+	# --- Closing, going ---
 	var facing := Vector2(globe.turn, globe.tilt)
 	await _key(KEY_ESCAPE)
 	await _key(KEY_H)

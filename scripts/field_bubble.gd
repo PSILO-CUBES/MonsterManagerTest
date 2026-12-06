@@ -43,7 +43,7 @@ func _touch(monster: Monster) -> bool:
 	if monster.hp >= monster.max_hp:
 		return false
 	var amount := MonsterData.heal_for(caster.stats["wis"], attack["heal"])
-	monster.heal(amount)
+	monster.heal(amount, caster)
 	arena.popup(monster.position, "+" + MonsterData.shown(amount), Color.LIGHT_GREEN)
 	return true
 

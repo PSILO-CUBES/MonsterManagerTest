@@ -137,38 +137,53 @@ func _run() -> void:
 	_days(old, 3.0)
 	old.grow_up()
 	_check(old.stage == "rookie", "evolved first")
-	# One with nothing to grow into.
-	old.sprite = "bird_knight"
-	old.species_id = "bird_knight"
-	old.nickname = "Bird Knight"
-	_days(old, 9.9)
-	_check(old.grow_up() == "", "a rookie stays until day 10 of the tier")
-	_days(old, 10.0)
+	# One at the end of its line, a challenger: only the most trained stat gains.
+	old.sprite = "snoobb"
+	old.species_id = "snoobb"
+	old.nickname = "Snoobb"
+	old.stage = "challenger"
+	old.stage_since = old.lived
+	_days(old, 11.9)
+	_check(old.grow_up() == "", "a challenger stays until day 12 of the tier")
+	_days(old, 12.0)
 	var before: Dictionary = old.iv.duplicate()
-	var life: Dictionary = old.life_trained.duplicate()
 	var said := old.grow_up()
-	_check(said == "Reincarnated!" and old.stage == "baby" and old.sprite == "zygot", "a rookie reincarnates after 10 days: " + said)
+	_check(said == "Reincarnated!" and old.stage == "baby" and old.sprite == "zygot", "a challenger reincarnates after 12 days: " + said)
 	_check(old.nickname == "Zygot" and old.species_id == "pip" and old.tint == Color("9badb7"), "back to the baby's name, species and tint")
-	_check(old.iv["atk"] == 3, "the most trained stat gets +3 (%s)" % str(old.iv))
-	_check(old.iv["int"] == 2 or old.iv["atk"] == 3 and life.get("int", 0.0) > 0.0, "the second gets +2 (%s)" % str(life))
-	var others := true
+	_check(old.iv["atk"] == before["atk"] + 1, "the most trained stat gets +1 (%s)" % str(old.iv))
+	var rest := true
 	for stat: String in MonsterData.STAT_NAMES:
-		if stat != "atk" and stat != "int" and old.iv[stat] != 1:
-			others = false
-	_check(others, "the rest get +1")
+		if stat != "atk" and old.iv[stat] != before[stat]:
+			rest = false
+	_check(rest, "and no other")
 	_check(old.life_trained.is_empty() and old.battles == 0, "the life's record starts over")
-	_check(old.stats["atk"] == 5 + old.iv["atk"] * 4 / 15 and old.stats["hp"] == 23 + old.iv["hp"] * 12 / 15, "baby stats again, with the new IVs")
+	# A veteran gets +2 and +1, a legend +3, +2 and +1; what was not trained gets nothing.
+	for entry: Array in [["master", [2, 1, 0]], ["legend", [3, 2, 1]]]:
+		var raised := _baby()
+		raised.iv = {}
+		for stat: String in MonsterData.STAT_NAMES:
+			raised.iv[stat] = 4
+		raised.stage = entry[0]
+		raised.life_trained = {"atk": 9.0, "int": 5.0, "hp": 2.0}
+		raised._reincarnate()
+		_check([raised.iv["atk"] - 4, raised.iv["int"] - 4, raised.iv["hp"] - 4] == entry[1] and raised.iv["def"] == 4 + (1 if entry[0] == "legend" else 0),
+				"a %s gains %s" % [entry[0], entry[1]])
+	var idle := _baby()
+	idle.iv = {}
+	for stat: String in MonsterData.STAT_NAMES:
+		idle.iv[stat] = 4
+	idle.stage = "legend"
+	idle._reincarnate()
+	_check(idle.iv.values().all(func(v: int) -> bool: return v == 5), "a legend that trained nothing still gains +1 everywhere")
 
 	# Capped.
 	var cap := _baby()
 	for stat: String in MonsterData.STAT_NAMES:
 		cap.iv[stat] = RanchData.IV_MAX - 1
 	cap.root = "zygot"
-	cap.sprite = "bird_knight"
-	cap.species_id = "bird_knight"
-	cap.stage = "rookie"
-	_days(cap, 10.0)
-	cap.grow_up()
+	cap.stage = "legend"
+	cap.life_trained = {"atk": 9.0, "int": 5.0, "hp": 2.0}
+	cap._reincarnate()
 	var capped := true
 	for stat: String in MonsterData.STAT_NAMES:
 		capped = capped and cap.iv[stat] == RanchData.IV_MAX
@@ -188,9 +203,18 @@ func _run() -> void:
 	_days(critter.monster, 3.0)
 	critter.step(0.1)
 	_check(game.evolution_seen.has("sealeon"), "the Monstropedia marks it seen")
+	_check(critter._changing, "it looks as it did until its scene is under way")
+	for i in 330:
+		await process_frame
+	_check(not critter._changing, "and has its new form once the scene flashes")
 	_check(critter.monster.sprite == "sealeon" and spoken == ["Evolved into Sealeon!"], "the ranch evolves it and says so: %s" % str(spoken))
 	var card = load("res://scripts/ranch/monster_card.gd").monster_rows(critter.monster, "")
 	_check(card.size() == 7, "the hover panel still has seven rows")
+	var page = load("res://scripts/ranch/monster_card.gd")
+	var care: Array = page.care_rows(critter.monster)
+	var moves: Array = page.kit_rows(critter.monster)
+	_check(care.size() == 7 and care[0][0] == "Food" and care[5][0] == "Grows in", "the care page: %s" % str(care))
+	_check(moves.size() == 5 and moves[0][1] != "-", "the moves page: %s" % str(moves))
 
 	# A baby can fight, and the fight counts.
 	var kid = game.monsters[0]

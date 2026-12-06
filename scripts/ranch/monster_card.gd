@@ -38,6 +38,9 @@ var title := ""
 var rows: Array = []
 
 var _monster: RaisedMonster
+## What the panel shows of a monster: "stats", "care" (held Shift) or "kit" (held Ctrl).
+var _page := "stats"
+var _target := ""
 ## The station the panel is about when it is not about a monster.
 var _station := ""
 var _creature: Node2D
@@ -62,11 +65,10 @@ func _ready() -> void:
 func show_monster(monster: RaisedMonster, target := "") -> void:
 	_monster = monster
 	_station = ""
-	title = "%s - %s" % [monster.display_name(), monster.stage.capitalize()]
-	header = station_header(monster.station_id) if monster.in_station() else "Wandering"
-	rows = monster_rows(monster, target)
+	_target = target
+	_fill()
 
-	_creature.visible = true
+	_creature.visible = not _wide()
 	_creature.show_monster(monster)
 	_creature.set_pose(_pose(monster), false)
 	_frame_creature(monster.sprite, _portrait_middle())
@@ -75,12 +77,45 @@ func show_monster(monster: RaisedMonster, target := "") -> void:
 
 func show_station(station_id: String) -> void:
 	_monster = null
+	_page = "stats"
 	_station = station_id
 	title = RanchData.STATIONS[station_id]["name"]
 	header = station_header(station_id)
 	rows = station_rows(station_id)
 	_creature.visible = false
 	_open()
+
+
+## Flips the page of a monster's panel while Shift or Ctrl is held.
+func _process(_delta: float) -> void:
+	if visible and _monster != null and _page != page_wanted():
+		_fill()
+		queue_redraw()
+
+
+static func page_wanted() -> String:
+	if Input.is_key_pressed(KEY_SHIFT):
+		return "care"
+	if Input.is_key_pressed(KEY_CTRL):
+		return "kit"
+	return "stats"
+
+
+func _fill() -> void:
+	_page = page_wanted()
+	if _creature != null:
+		_creature.visible = not _wide()
+	title = "%s - %s" % [_monster.display_name(), _monster.stage.capitalize()]
+	match _page:
+		"care":
+			header = "Care"
+			rows = care_rows(_monster)
+		"kit":
+			header = "Moves"
+			rows = kit_rows(_monster)
+		_:
+			header = station_header(_monster.station_id) if _monster.in_station() else "Wandering"
+			rows = monster_rows(_monster, _target)
 
 
 func hide_card() -> void:
@@ -104,6 +139,43 @@ static func monster_rows(monster: RaisedMonster, target: String) -> Array:
 			value += " (iv %d)" % monster.iv[stat]
 		result.append([MonsterData.STAT_LABELS[stat], value, "%+d" % change if change != 0 else ""])
 	return result
+
+
+## Hunger, health and weight, and how long until it grows.
+static func care_rows(monster: RaisedMonster) -> Array:
+	var days: int = RanchData.STAGE_DAYS.get(monster.stage, -1)
+	var next := "Final form"
+	var after := "-"
+	if days >= 0:
+		var left := maxi(0, days - monster.days_in_stage())
+		next = "Due now" if left == 0 else "%d day%s" % [left, "" if left == 1 else "s"]
+		after = "Evolves" if EvolutionData.grows(monster.sprite) else "Reincarnates"
+	return [
+		["Food", "%d%%" % roundi(monster.fullness), ""],
+		["Health", "%d%%" % roundi(monster.hp_ratio() * 100.0), ""],
+		["Weight", str(RanchData.WEIGHTS[monster.stage]), ""],
+		["Room", "%d/%d" % [Game.room_used(), RanchData.ROOM], ""],
+		["Day", "%d" % (monster.days_in_stage() + 1), ""],
+		["Grows in", next, ""],
+		["Then", after, ""],
+	]
+
+
+## Its attack, ability, ultimate and passives.
+static func kit_rows(monster: RaisedMonster) -> Array:
+	var kit := MonsterData.kit_for(monster.species_id, monster.grew_from, monster.older_forms)
+	var result: Array = [
+		["Attack", _named(kit["attack"]), ""],
+		["Ability", _named(kit["special"]), ""],
+		["Ultimate", _named(kit["ultimate"]), ""],
+	]
+	for i in 2:
+		result.append(["Passive", _named(kit["passives"][i]) if i < kit["passives"].size() else "-", ""])
+	return result
+
+
+static func _named(id: String) -> String:
+	return id.replace("_", " ").capitalize() if id != "" else "-"
 
 
 static func station_header(station_id: String) -> String:
@@ -195,8 +267,10 @@ func _draw() -> void:
 
 	# Portrait and stats.
 	y += HEADER_HEIGHT + GAP
-	_draw_portrait()
-	var left := PAD + PORTRAIT_WIDTH + GAP
+	var left := PAD
+	if not _wide():
+		_draw_portrait()
+		left = PAD + PORTRAIT_WIDTH + GAP
 	var width := WIDTH - PAD - left
 	for i in rows.size():
 		_draw_row(rows[i], Rect2(left, y + i * ROW_STEP, width, ROW_HEIGHT - 3.0))
@@ -205,6 +279,13 @@ func _draw() -> void:
 	y += MIDDLE_HEIGHT + GAP
 	RanchArt.panel(self, Rect2(PAD, y, inner, NAME_HEIGHT - 3.0), Color("6abe30"), Color("37946e"))
 	RanchArt.text(self, title, Vector2(WIDTH / 2.0, y + 27.0), RanchArt.BIG, WHITE, RanchArt.INK)
+	if _monster != null:
+		RanchArt.text(self, "Shift: care   Ctrl: moves", Vector2(WIDTH / 2.0, size.y + 15.0), RanchArt.SMALL, WHITE, RanchArt.INK)
+
+
+## Care and moves have no portrait: the rows take the whole width, as their words are long.
+func _wide() -> bool:
+	return _monster != null and _page != "stats"
 
 
 func _draw_portrait() -> void:
@@ -261,7 +342,7 @@ func _draw_row(row: Array, area: Rect2) -> void:
 	var baseline := area.position.y + 21.0
 	_write(row[0], area.position.x + 9.0, baseline, ink, RanchArt.INK)
 	# A monster's values leave a column free for the changes beside them.
-	var value_end := area.end.x - (48.0 if _monster != null else 9.0)
+	var value_end := area.end.x - (48.0 if _monster != null and not _wide() else 9.0)
 	_write_to(row[1], value_end, baseline, WHITE)
 	_write_to(change, area.end.x - 9.0, baseline, ink)
 

@@ -161,7 +161,7 @@ const SUPPLY_PRICES := {"food": 10, "medicine": 30}
 const SUPPLY_NAMES := {"food": "Food", "medicine": "Medicine"}
 ## Upgrades to the ranch, bought once. "effect" is two short lines for its card.
 const UPGRADES := {
-	"iv_reader": {"name": "IV Reader", "price": 400, "effect": ["Shows your", "monsters' IVs"]},
+	"iv_reader": {"name": "IV Reader", "rank": 2, "price": 400, "effect": ["Shows your", "monsters' IVs"]},
 }
 ## What a station costs. A level 2 station is bought as an upgrade of its level 1
 ## and takes its place (the old one is given up), so it needs the level 1 first.
@@ -171,6 +171,10 @@ const STATION_PRICES := {
 	"pool2": 400, "garden2": 400, "post2": 400, "log2": 400, "spar2": 400,
 	"track2": 400, "shrine2": 400,
 }
+
+## The rank that opens a station for sale, when it is not there from the start.
+const STATION_RANKS := {"pool2": 1, "garden2": 1, "post2": 1, "log2": 1, "spar2": 1,
+		"track2": 1, "shrine2": 1, "clinic": 1}
 
 # --- Training ---
 
@@ -209,6 +213,21 @@ const BATTLE_MODES := [
 const FREE_BATTLE_ENEMIES := {
 	"pip": "zygot", "tidlet": "tidlet", "slimie": "slimie",
 	"gablino": "gablino", "shroomie": "shroomie",
+	# The rest are only met in challenge battles.
+	"mach": "mach", "drillop": "drillop", "seraph": "seraph", "holy_snake": "holy_snake",
+	"fluff": "fluff", "puff": "puff", "mermaid": "mermaid", "sealeon": "sealeon",
+	"birdman": "birdman", "veil_spirit": "veil_spirit", "needle_wyrm": "needle_wyrm", "pibble": "pibble",
+	"lizard": "lizard", "redhorn": "redhorn", "bird_knight": "bird_knight", "fire_dog": "fire_dog",
+	"orrery": "orrery", "sleeping_guardian": "sleeping_guardian", "croc": "croc", "loko": "loko",
+	"brainoscope": "brainoscope", "brainy": "brainy", "twin_dog": "twin_dog", "ferret": "ferret",
+	"embereen": "embereen", "sob": "sob", "fire_cannonier": "fire_cannonier", "temple_cat": "temple_cat",
+	"spirit_fox": "spirit_fox", "keewee": "keewee", "teddy": "teddy", "steeli": "steeli",
+	"jadkin": "jadkin", "sand_bear": "sand_bear", "gold_ox": "gold_ox", "leaf_guardian": "leaf_guardian",
+	"jackal_beast": "jackal_beast", "maaph": "maaph", "lopper": "lopper", "luna": "luna",
+	"meggstic": "meggstic", "ice_mage": "ice_mage", "snow_fox": "snow_fox", "bell_warden": "bell_warden",
+	"skopt": "skopt", "helmer": "helmer", "chubby": "chubby", "mourner": "mourner",
+	"phoenix": "phoenix", "falcon_god": "falcon_god", "serpent": "serpent", "baboon": "baboon",
+	"spirit_monk": "spirit_monk",
 }
 ## The teams you can choose to fight, listed by how many monsters you bring (up
 ## to three), babies first, with the stats their species has untrained. Each team is that many ids from FREE_BATTLE_ENEMIES.
@@ -269,11 +288,20 @@ const CLEAR_LEAD := 2.0
 ## With the best base stat (5, 10, 18, 32, 38), all training so far and perfect IVs, a
 ## stat reaches 15, 30, 50, 85 and 120.
 const IV_PERFECT := {"baby": 4, "rookie": 6, "challenger": 8, "master": 12, "legend": 17}
-const IV_START_MAX := 5
+const IV_START_MAX := 7
 const IV_MAX := 15
-## The reincarnation bonus: the most trained stat gets the first, the second most
-## trained the second, every other one the last.
-const IV_BONUS := [3, 2, 1]
+## How many times a monster is reincarnated before a veteran can grow into a legend.
+const LEGEND_REBIRTHS := 2
+## The reincarnation bonus by the stage it is done from: the most trained stat gets the
+## first, the second most trained the second, and so on; the rest get IV_REST (nothing
+## if it has no entry), and a ranked stat that was not trained gets IV_REST too. Each tier up adds one more.
+const IV_BONUS := {
+	"challenger": [1],
+	"master": [2, 1],
+	"legend": [3, 2],
+}
+## What every other stat gets, trained or not, by the stage it is done from.
+const IV_REST := {"legend": 1}
 
 # --- Growing up ---
 

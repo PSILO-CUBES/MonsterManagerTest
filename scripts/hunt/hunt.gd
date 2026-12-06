@@ -9,6 +9,7 @@ extends Node2D
 
 signal return_requested(caught: Array[RaisedMonster])
 
+const ClickSparks := preload("res://scripts/visuals/click_sparks.gd")
 const CatchEffect := preload("res://scripts/hunt/catch_effect.gd")
 const BagMenu := preload("res://scripts/hunt/bag_menu.gd")
 const TerrainPainter := preload("res://scripts/hunt/terrain_painter.gd")
@@ -38,11 +39,23 @@ const CAVE_INSIDE := -12.0
 const GRAB_RADIUS := 54.0
 const ROPED_RADIUS := 72.0
 const MAX_FOOD := 3
+## How many apples and gems lie about, how often one more turns up, and how many
+## of them are gems.
+const PICKUPS := 8
+## The least room between two of them, so that they lie spread over the map.
+const PICKUPS_APART := 650.0
+const PICKUP_EVERY := 20.0
+const GEM_CHANCE := 0.07
+## Of what is buried: a gem, credits, otherwise an apple.
+const CREDITS_CHANCE := 0.33
+const CREDITS_FOUND := 5
 ## Food this near an open cage goes into it as bait.
 const BAIT_RADIUS := 130.0
 ## Seconds into a tug of war during which speed cannot break the rope.
 const SETTLE_SECONDS := 0.35
 
+## For tests: every wild monster is this species, "" for the place's own.
+static var only := ""
 ## The ground painted for each place, kept for the next visit.
 static var _grounds := {}
 
@@ -58,6 +71,10 @@ var terrain: Terrain
 var caught: Array[RaisedMonster] = []
 ## The monster in the tug of war, null if none.
 var target: WildMonster
+## The monster of yours that came along, if you picked one.
+var companion: Companion
+var _pickups: Array[Dictionary] = []
+var _pickup_wait := PICKUP_EVERY
 
 var lasso := Lasso.new()
 ## Holds everything that stands on the ground, nearer things in front.
@@ -103,6 +120,7 @@ var _mouse := Vector2.ZERO
 var _last_mouse := Vector2.ZERO
 ## Where the view is, before rounding to whole screen pixels.
 var _view := Vector2.ZERO
+var _spot_timer := 0.0
 ## How fast your hand is moving, smoothed.
 var _speed := 0.0
 var _tug_time := 0.0
@@ -143,9 +161,14 @@ func _ready() -> void:
 	camera.make_current()
 	_view = size / 2.0
 	_pan(0.0)
-	for who: Dictionary in place["wild"]:
-		for i in who["count"]:
-			_add_wild(who)
+	var challengers := 0
+	for i in HuntData.WILD_COUNT:
+		var who := HuntData.entry_of(only, "baby") if only != "" else HuntData.roll(node_id, challengers)
+		challengers += int(who["stage"] == "challenger")
+		_add_wild(who)
+	_add_companion()
+	for i in PICKUPS:
+		_add_pickup()
 	add_child(Weather.new(place["biome"]))
 	add_child(Daylight.new())
 	add_child(lasso)
@@ -173,10 +196,28 @@ func _process(delta: float) -> void:
 	if _placing != null:
 		_placing.position = keep_clear(mouse_world())
 	_update_hover()
+	_pickup_wait -= delta
+	if _pickup_wait <= 0.0:
+		_pickup_wait = PICKUP_EVERY
+		if _pickups.size() < PICKUPS:
+			_add_pickup()
+	_spot_timer -= delta
+	if _spot_timer <= 0.0:
+		_spot_timer = 0.25
+		_note_seen()
 	if _message_left > 0.0:
 		_message_left -= delta
 		if _message_left <= 0.0:
 			_message.text = ""
+
+
+## What the camera shows is what you have seen: the Monstropedia notes those.
+func _note_seen() -> void:
+	var half := get_viewport_rect().size / 2.0 / ZOOM
+	var shown := Rect2(camera.position - half, half * 2.0)
+	for monster: WildMonster in _wild:
+		if is_instance_valid(monster) and shown.has_point(monster.position):
+			Game.spot(monster.entry["sprite"])
 
 
 func mouse_world() -> Vector2:
@@ -215,6 +256,9 @@ func step(from: Vector2, to: Vector2, leaving := false) -> Vector2:
 ## The points a monster walks through to get from one place to another.
 func route(from: Vector2, to: Vector2) -> PackedVector2Array:
 	var feet := Vector2(0.0, RanchArt.FEET)
+	# Nowhere to go from one island to another.
+	if not terrain.reachable(from + feet, to + feet):
+		return PackedVector2Array([from])
 	var way := terrain.route(from + feet, to + feet)
 	for i in way.size():
 		way[i] -= feet
@@ -241,7 +285,8 @@ func way_length(from: Vector2, to: Vector2) -> float:
 ## there is none.
 func cave_near(point: Vector2, reach: float) -> Dictionary:
 	var near := caves.filter(func(cave: Dictionary) -> bool:
-		return point.distance_to(cave["front"]) < reach)
+		return point.distance_to(cave["front"]) < reach and terrain.reachable(
+				point + Vector2(0.0, RanchArt.FEET), cave["front"] + Vector2(0.0, RanchArt.FEET)))
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return point.distance_squared_to(a["front"]) < point.distance_squared_to(b["front"]))
 	var nearest := {}
@@ -258,7 +303,7 @@ func cave_near(point: Vector2, reach: float) -> Dictionary:
 ## Where a monster at a point would head to run off the map. Null if no way off
 ## is near.
 func exit_near(point: Vector2) -> Variant:
-	if edge_distance(point) >= EDGE_ZONE:
+	if _exits.is_empty() or edge_distance(point) >= EDGE_ZONE:
 		return null
 	var exit := exit_from(point)
 	return exit if way_length(point, exit) < EDGE_ZONE * 2.5 else null
@@ -266,6 +311,10 @@ func exit_near(point: Vector2) -> Variant:
 
 ## The way off the map that is the shortest walk, however far that is.
 func exit_from(point: Vector2) -> Vector2:
+	# With no way off, a cave it is.
+	if _exits.is_empty():
+		var cave := cave_near(point, INF)
+		return point if cave.is_empty() else cave["front"]
 	var near := _exits.duplicate()
 	near.sort_custom(func(a: Vector2, b: Vector2) -> bool:
 		return point.distance_squared_to(a) < point.distance_squared_to(b))
@@ -363,6 +412,10 @@ func _press() -> void:
 			place_cage(point)
 		else:
 			place_bait(point)
+		return
+	if Input.is_key_pressed(KEY_SHIFT) and companion != null:
+		if not _mark_at(point):
+			order_companion(point)
 		return
 	var down := _monster_at(point, WildMonster.State.KNOCKED_OUT)
 	var roped := _monster_at(point, WildMonster.State.ROPED, ROPED_RADIUS)
@@ -517,6 +570,8 @@ func grab_cage() -> void:
 func _into_bag(who: Dictionary, creature: Node2D, at: Vector2, middle: Vector2) -> void:
 	var taken := RaisedMonster.create_grown(who)
 	Game.monsters.append(taken)
+	Game.remember(taken.sprite)
+	Game.note_catch(taken.sprite, taken.stage)
 	caught.append(taken)
 	_caught_from[taken] = who
 	var effect := CatchEffect.new()
@@ -842,6 +897,137 @@ func _exit_tree() -> void:
 # --- Setting up -------------------------------------------------------------
 
 ## The painted ground and its flowers, then the shadows of what stands there.
+# --- The companion -----------------------------------------------------------
+
+func _add_companion() -> void:
+	var who := Game.companion
+	if who == null or not who in Game.monsters or not who.hatched:
+		return
+	companion = Companion.new()
+	companion.setup(who, self)
+	world.add_child(companion)
+
+
+## Shift-click on open ground: the companion walks there, with the same sparks as a
+## move order in a battle. It goes back to its own ways once it is there.
+func order_companion(point: Vector2) -> void:
+	var spot := keep_clear(point)
+	if not can_reach(companion.position, spot):
+		say("%s cannot get there." % companion.monster.display_name())
+		return
+	var sparks := ClickSparks.new()
+	sparks.position = spot
+	# The battle's sparks are drawn for its zoom.
+	sparks.scale = Vector2.ONE / ZOOM
+	world.add_child(sparks)
+	companion.order = spot
+
+
+## Shift-click: the monster there is the one the companion helps against. False if
+## there is none.
+func _mark_at(point: Vector2) -> bool:
+	var best: WildMonster = null
+	var nearest := GRAB_RADIUS
+	for monster: WildMonster in _wild:
+		if not is_instance_valid(monster) or monster.state in [WildMonster.State.KNOCKED_OUT, WildMonster.State.HIDDEN]:
+			continue
+		var distance := monster.middle().distance_to(point)
+		if distance < nearest:
+			nearest = distance
+			best = monster
+	if best == null:
+		return false
+	companion.mark = best
+	say("%s will help against %s." % [companion.monster.display_name(), best.entry["name"]])
+	return true
+
+
+## The companion's help does what the rope does.
+func hurt_wild(monster: WildMonster, amount: float) -> void:
+	if monster.hurt(amount):
+		say("%s is knocked out! Click it to take it along." % monster.entry["name"])
+		if target == monster:
+			target = null
+			lasso.clear()
+
+
+## Something to fetch, a little way off. A pickup is an apple, or rarely a gem.
+func _add_pickup() -> void:
+	var area := Rect2(Vector2.ZERO, size).grow(-EDGE_ZONE - 260.0)
+	var spot := Vector2.INF
+	# Bare, open ground that the companion can walk to, away from trees and caves.
+	for attempt in 800:
+		var point := area.position + Vector2(randf(), randf()) * area.size
+		var cell := terrain.cell_at(point)
+		if _bare(cell) and can_reach(camera.position, point) and _pickups.all(
+				func(other: Dictionary) -> bool: return other["node"].position.distance_to(point) > PICKUPS_APART):
+			spot = point
+			break
+	if spot == Vector2.INF:
+		return
+	# What is buried there is only known once it is dug out.
+	var roll := randf()
+	var loot := "gem" if roll < GEM_CHANCE else ("credits" if roll < GEM_CHANCE + CREDITS_CHANCE else "apple")
+	var thing := Sparkle.new()
+	thing.position = spot
+	world.add_child(thing)
+	_pickups.append({"node": thing, "loot": loot})
+
+
+## Whether a cell and the ones around it have nothing standing on them.
+func _bare(cell: Vector2i) -> bool:
+	# Well back from cliffs and water.
+	for y in range(-2, 3):
+		for x in range(-2, 3):
+			if not terrain.is_open(cell + Vector2i(x, y)):
+				return false
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			var around := cell + Vector2i(x, y)
+			var letter := terrain.thing(around)
+			if PROPS.has(letter) or letter == "C":
+				return false
+	return true
+
+
+## Whether there is a way on foot from one point to another.
+func can_reach(from: Vector2, to: Vector2) -> bool:
+	var feet := Vector2(0.0, RanchArt.FEET)
+	return terrain.reachable(from + feet, to + feet)
+
+
+## The nearest pickup within reach of a point, as seen from where it stands.
+func pickup_near(point: Vector2, reach: float, from: Vector2) -> Variant:
+	var best: Variant = null
+	var nearest := INF
+	for pickup: Dictionary in _pickups:
+		var at: Vector2 = pickup["node"].position
+		if at.distance_to(point) <= reach and at.distance_to(from) < nearest and can_reach(from, at):
+			nearest = at.distance_to(from)
+			best = pickup
+	return best
+
+
+## The companion brings one home: food for the ranch, or a gem.
+## Returns what it was, for the companion to show.
+func collect(pickup: Dictionary, who: RaisedMonster) -> String:
+	_pickups.erase(pickup)
+	pickup["node"].queue_free()
+	var loot: String = pickup.get("loot", "apple")
+	match loot:
+		"gem":
+			Game.gems += 1
+			Game.save_collection()
+			say("%s dug up a gem!" % who.display_name())
+		"credits":
+			Game.money += CREDITS_FOUND
+			say("%s dug up %d credits." % [who.display_name(), CREDITS_FOUND])
+		_:
+			Game.stock["food"] += 1
+			say("%s dug up an apple." % who.display_name())
+	return loot
+
+
 func _add_ground() -> void:
 	# Added on its own, the place has not been prepared.
 	if not _grounds.has(node_id):
@@ -925,7 +1111,19 @@ func _add_wild(who: Dictionary) -> void:
 		spot = keep_clear(area.position + Vector2(randf(), randf()) * area.size)
 		if _wild.all(func(other: WildMonster) -> bool: return other.position.distance_to(spot) > 420.0):
 			break
+	if who["species"] in HuntData.BY_WATER:
+		spot = _by_water(spot)
 	_new_wild(who, spot)
+
+
+## Open ground beside some water, or `otherwise` where there is none.
+func _by_water(otherwise: Vector2) -> Vector2:
+	var wet: Array[Vector2i] = []
+	for y in terrain.size.y:
+		for x in terrain.size.x:
+			if terrain.thing(Vector2i(x, y)) == "~":
+				wet.append(Vector2i(x, y))
+	return otherwise if wet.is_empty() else keep_clear(terrain.middle_of(wet.pick_random()))
 
 
 func _new_wild(who: Dictionary, spot: Vector2) -> WildMonster:
@@ -953,7 +1151,7 @@ func _add_hud() -> void:
 	layer.add_child(screen)
 
 	var help := Label.new()
-	help.text = "WASD, mouse 3: look   Circle a monster, then hold it   Right click: bait"
+	help.text = "WASD, mouse 3: look   Circle a monster, then hold it   Right click: bait   Shift-click: send companion, or mark a monster"
 	_add_label(screen, help, 6.0, RanchArt.SMALL, Color.WHITE)
 	_add_label(screen, _message, 30.0, RanchArt.BIG, RanchArt.GOLD)
 

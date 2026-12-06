@@ -99,9 +99,17 @@ func _ready() -> void:
 	_burst.z_index = 6
 	add_child(_burst)
 	refresh()
+	if monster.hatched:
+		Game.remember(monster.sprite)
+
+
+## Whether it has evolved but the scene for it has not got to the flash yet.
+var _changing := false
 
 
 func refresh() -> void:
+	if _changing and monster.hatched:
+		return
 	creature.visible = monster.hatched
 	egg.visible = not monster.hatched
 	if monster.hatched:
@@ -111,9 +119,16 @@ func refresh() -> void:
 		egg.progress = monster.hatch_progress()
 
 
+## The new form comes in, behind the flash of its scene.
+func finish_change() -> void:
+	_changing = false
+	refresh()
+
+
 func hatch() -> void:
 	var spots := monster.color()
 	monster.hatch()
+	Game.remember(monster.sprite)
 	Game.achieve("hatch_egg")
 	refresh()
 	creature.pop_in()
@@ -199,11 +214,12 @@ func step(delta: float) -> void:
 	var was := monster.sprite
 	var grown := monster.grow_up()
 	if grown != "":
-		refresh()
+		# It keeps its old look until the scene for it is under way.
+		_changing = true
 		_target = monster.position
+		Game.count("evolved" if grown.begins_with("Evolved") else "reborn")
 		if grown.begins_with("Evolved"):
-			Game.evolution_seen[monster.sprite] = true
-			Game.evolution_routes[EvolutionData.route_key(was, monster.sprite)] = true
+			Game.remember(monster.sprite, was)
 		# The ranch shows the scene for it.
 		changed_form.emit(self, grown, was)
 	if carried:

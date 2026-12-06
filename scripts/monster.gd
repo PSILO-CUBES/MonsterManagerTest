@@ -109,6 +109,12 @@ var static_hits := 0
 var _second_head := false
 ## For the legends' passives: its age this battle, its ice and its saved plating.
 var age := 0.0
+## What it did this battle, for the summary: HP it took off the other side, damage thrown
+## at it (what guards and shields stopped included), and HP it gave back to its own side.
+var dealt := 0.0
+var tanked := 0.0
+var healed := 0.0
+var _burned_by: Monster
 var ice := 0.0
 var plating := 0.0
 ## From ultimates: a share taken off what hurts it, a shield, and not going down.
@@ -435,11 +441,13 @@ func end_rampage() -> void:
 
 
 ## Damage over time: it neither staggers nor can be dodged.
-func drain(damage: float) -> void:
+func drain(damage: float, by: Monster = null) -> void:
 	if is_down() or _rising_left > 0.0:
 		return
 	damage = _shatter(damage)
 	var taken := _lose(damage)
+	if by != null:
+		by.dealt += taken
 	_store(taken)
 	_flash = 0.06
 	if hp <= 0.0:
@@ -453,6 +461,7 @@ func is_sunlit() -> bool:
 
 ## Takes `damage` off its HP, less what guard and shield stop. Returns what it lost.
 func _lose(damage: float) -> float:
+	tanked += damage
 	if _guard_left > 0.0:
 		damage *= 1.0 - _guard_share
 	var frozen := minf(ice, damage)
@@ -484,9 +493,12 @@ func is_slowed() -> bool:
 	return _pace_left > 0.0 and _pace < 1.0
 
 
-func heal(amount: float) -> void:
+## Gives HP back. `by` is who gets the credit in the summary, itself if left out.
+func heal(amount: float, by: Monster = null) -> void:
 	if not is_down():
-		hp = minf(max_hp, hp + amount)
+		var gained := minf(max_hp - hp, amount)
+		hp += gained
+		(by if by != null else self).healed += gained
 
 
 ## Pushes it `distance` pixels towards `direction` and staggers it, `delay` seconds from now.
@@ -650,9 +662,10 @@ func is_hasted() -> bool:
 
 
 ## Sets it on fire, or starts the burn over without putting off its next damage.
-func ignite(damage: float, seconds: float, tick: float) -> void:
+func ignite(damage: float, seconds: float, tick: float, by: Monster = null) -> void:
 	if is_down():
 		return
+	_burned_by = by
 	if _burn_left <= 0.0:
 		_burn_wait = tick
 	_burn_left = seconds
@@ -805,7 +818,7 @@ func _update_timers(delta: float) -> void:
 		if _burn_wait <= 0.001:
 			_burn_wait += _burn_tick
 			burned.emit(self, _burn_damage)
-			drain(_burn_damage)
+			drain(_burn_damage, _burned_by)
 
 	_knock_immune = maxf(0.0, _knock_immune - delta)
 	if _knock_stagger > 0.0:

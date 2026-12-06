@@ -19,8 +19,10 @@ const LAST_X := 1060.0
 const BEFORE_FEET_X := 465.0
 const AFTER_FEET_X := 815.0
 const BEFORE_BOX_X := 48.0
-const AFTER_BOX_X := 892.0
-const BOX_SIZE := Vector2(340.0, 90.0)
+const AFTER_BOX_X := 880.0
+const BOX_SIZE := Vector2(360.0, 90.0)
+## The two lines under a name are smaller, so the longest fit.
+const LINE_SIZE := 16
 ## Art is shown this much bigger than on the ranch.
 const SHRINK := 1.3
 const LINE := Color("222034")
@@ -45,17 +47,21 @@ const SWING_DRAG := 4.0
 const GRAPH := Color("66779a")
 const GRID := Color("7587aa")
 const ARROW := Color("e8b64a")
-const ARROW_UNSEEN := Color("2f3750")
 ## An arrow of the monster pointed at that nobody has found, and how faint the
 ## rest becomes meanwhile.
 const ARROW_TRACED := Color("fff1d6")
 const FADED := 0.2
-## Where the babies stand on it, up from the bottom, and the last evolutions, down
-## from the top.
-const GRAPH_BOTTOM := 80.0
-const GRAPH_TOP := 110.0
-const GRAPH_SIDE := 30.0
-const ARROW_WIDTH := 4.0
+## The picture of a monster you have only seen.
+const SPOTTED := Color(0.42, 0.46, 0.62)
+## Each tier is one line in a band of its own, all of them on screen at once, with
+## its name at the left.
+const TIER_ROOM := 122.0
+const GRAPH_SIDE := 22.0
+const TIERS: Array[String] = ["Babies", "Rookies", "Challengers", "Veterans", "Legends"]
+const BAND := Color(0.13, 0.13, 0.2, 0.22)
+## The arrows when none is pointed at, there to be seen but not to stand out.
+const ARROW_DIM := Color("4a5778")
+const ARROW_WIDTH := 3.0
 ## How far the page with every tree can be zoomed in; at the first it all fits.
 const ZOOMS: Array[float] = [1.0, 1.25, 1.5, 2.0, 2.5, 3.0]
 const GRID_STEP := 32.0
@@ -96,6 +102,9 @@ var _nodes := {}
 var _arrows: Array[Array] = []
 var _names := {}
 var _graph_shrink := 1.0
+## How tall one tier's band is, and where each monster stands in its line.
+var _rise := 0.0
+var _places := {}
 ## The order of each row, worked out once for the trees it was worked out from.
 var _rows: Array[Array] = []
 var _rows_of := 0
@@ -292,16 +301,16 @@ func _show() -> void:
 		_show_all_trees()
 		_tree.queue_redraw()
 		return
-	_title.text = "Monstropedia: %s" % tree()["name"] if found(ids[selected]) \
+	_title.text = "Monstropedia: %s" % tree()["name"] if revealed(ids[selected]) \
 			else "Monstropedia: ???"
-	var own := Color.WHITE if found(ids[selected]) else Color.BLACK
+	var own := _tint(ids[selected])
 	_tree.add_child(_picture(ids[selected], Vector2(_own_x(), _middle() + 45.0), own))
 	for side: String in ["before", "into"]:
 		var branches: Array = tree()[side]
 		for i in branches.size():
 			_add_branch(branches[i], _row(i, branches.size()), side == "before", branches.size())
 	for i in _picks.size():
-		_picks[i].get_child(0).self_modulate = Color.WHITE if found(ids[i]) else Color.BLACK
+		_picks[i].get_child(0).self_modulate = _tint(ids[i])
 		var style := StyleBoxFlat.new()
 		style.bg_color = BOX
 		style.set_corner_radius_all(9)
@@ -343,9 +352,9 @@ func _show_all_trees() -> void:
 	_layout_graph()
 	# Laid out again at each zoom, not stretched, so that the writing stays sharp.
 	var times := ZOOMS[_zoom_index]
-	_graph_shrink *= times
+	_graph_shrink = times
 	for sprite: String in _nodes:
-		_nodes[sprite] = AREA.get_center() + (_nodes[sprite] - AREA.get_center()) * times + _pan
+		_nodes[sprite] = _on_screen(_nodes[sprite])
 	# Cuts off what is past the edge of the page. Inside, places are still the screen's.
 	var frame := Control.new()
 	frame.position = AREA.position + Vector2.ONE * 6.0
@@ -359,33 +368,42 @@ func _show_all_trees() -> void:
 	_page.draw.connect(_draw_graph.bind(_page))
 	frame.add_child(_page)
 	_parts.clear()
-	# Neighbours in a row have their names at two heights, so that they do not meet.
-	var places := {}
-	for row in _rows.size():
-		for i in _rows[row].size():
-			places[_rows[row][i]] = Vector2i(i % 2, row)
+	for h in _rows.size():
+		var tier := Label.new()
+		tier.text = TIERS[mini(h, TIERS.size() - 1)]
+		tier.position = _on_screen(Vector2(AREA.position.x + 12.0, AREA.end.y - _rise * (h + 0.5) - 12.0))
+		tier.add_theme_font_size_override("font_size", int(15 * times))
+		tier.add_theme_color_override("font_color", RanchArt.GOLD)
+		tier.add_theme_color_override("font_outline_color", RanchArt.INK)
+		tier.add_theme_constant_override("outline_size", 5)
+		_page.add_child(tier)
 	for sprite: String in _nodes:
 		var middle: Vector2 = _nodes[sprite]
-		var picture := _picture(sprite, middle + Vector2(0.0, 40.0 * _graph_shrink),
-				Color.WHITE if found(sprite) else Color.BLACK, _graph_shrink)
+		# A bigger sheet is shrunk more, so that they all fill about the same box.
+		var fit := 0.5 * minf(1.0, 64.0 / SpriteData.SHEETS[sprite]["cell"]) * times
+		var picture := _picture(sprite, middle + Vector2(0.0, 14.0) * times,
+				_tint(sprite), fit)
 		_page.add_child(picture)
 		_parts[sprite] = [picture]
-		if found(sprite):
+		if revealed(sprite):
 			var name_label := Label.new()
 			name_label.text = _names[sprite]
-			# Under the babies and over the rest.
-			var y: float = 44.0 * _graph_shrink
-			if places[sprite].y > 0:
-				y = -66.0 * _graph_shrink - 24.0 - 22.0 * places[sprite].x
-			name_label.position = middle + Vector2(-80.0, y)
-			name_label.size.x = 160.0
+			# Neighbours have their names at two heights, so that they do not meet.
+			name_label.position = middle + Vector2(-60.0, 13.0 + 12.0 * (_places[sprite] % 2)) * times
+			name_label.size.x = 120.0 * times
 			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			name_label.add_theme_font_size_override("font_size", int(11 * times))
 			name_label.add_theme_color_override("font_color", Color("fff1d6"))
 			name_label.add_theme_color_override("font_outline_color", RanchArt.INK)
-			name_label.add_theme_constant_override("outline_size", 6)
+			name_label.add_theme_constant_override("outline_size", 4)
 			_page.add_child(name_label)
 			_parts[sprite].append(name_label)
 	trace(_traced)
+
+
+## Where a spot of the page, as it is when it all fits, is on screen.
+func _on_screen(at: Vector2) -> Vector2:
+	return AREA.get_center() + (at - AREA.get_center()) * ZOOMS[_zoom_index] + _pan
 
 
 ## Picks out one monster of the page with every tree, with all it comes from and all
@@ -423,8 +441,8 @@ func _monster_at(point: Vector2) -> String:
 	if not AREA.has_point(point):
 		return ""
 	for sprite: String in _nodes:
-		if Rect2(_nodes[sprite] + Vector2(-45.0, -60.0) * _graph_shrink,
-				Vector2(90.0, 110.0) * _graph_shrink).has_point(point):
+		if Rect2(_nodes[sprite] + Vector2(-27.0, -32.0) * _graph_shrink,
+				Vector2(54.0, 70.0) * _graph_shrink).has_point(point):
 			return sprite
 	return ""
 
@@ -451,17 +469,18 @@ func _layout_graph() -> void:
 	if _rows_of != data.hash():
 		_rows_of = data.hash()
 		_rows = _order_rows(order, parents)
-	var most := 1
-	for row in _rows:
-		most = maxi(most, row.size())
-	var width := AREA.size.x - 2.0 * GRAPH_SIDE
-	_graph_shrink = clampf(width / most / 100.0, 0.4, 0.8)
-	var rise := (AREA.size.y - GRAPH_TOP - GRAPH_BOTTOM) / maxi(1, _rows.size() - 1)
-	for row in _rows.size():
-		for i in _rows[row].size():
-			_nodes[_rows[row][i]] = Vector2(
-					AREA.position.x + GRAPH_SIDE + width * (i + 0.5) / _rows[row].size(),
-					AREA.end.y - GRAPH_BOTTOM - rise * row)
+	_rise = AREA.size.y / _rows.size()
+	var width := AREA.size.x - TIER_ROOM - GRAPH_SIDE
+	_places.clear()
+	for h in _rows.size():
+		var row: Array = _rows[h]
+		# Short lines are spread out, but not all the way across.
+		var step := minf(width / row.size(), 100.0)
+		for i in row.size():
+			_places[row[i]] = i
+			_nodes[row[i]] = Vector2(
+					AREA.position.x + TIER_ROOM + width / 2.0 + (i - (row.size() - 1) / 2.0) * step,
+					AREA.end.y - _rise * (h + 0.5))
 
 
 ## The monsters in rows by how many evolutions in they are (the longest way from any
@@ -584,39 +603,50 @@ func _tangle(rows: Array[Array]) -> float:
 ## Whether you have, or have found out about, a monster.
 func found(sprite: String) -> bool:
 	return Game.reveal_evolutions or Game.evolution_seen.has(sprite) \
-			or Game.monsters.any(func(m: RaisedMonster) -> bool: return m.sprite == sprite)
+			or Game.monsters.any(func(m: RaisedMonster) -> bool: return m.hatched and m.sprite == sprite)
 
 
 ## Whether the branch's monster has been found out, and its way there.
 func seen(branch: Dictionary) -> bool:
-	return found(branch["sprite"])
+	return revealed(branch["sprite"])
+
+
+## Whether you have only seen it, hunting or fighting. That shows its name and how to
+## get it, and the picture dimmed.
+func spotted(sprite: String) -> bool:
+	return Game.evolution_spotted.has(sprite)
+
+
+## Whether its name is shown: you have it, or have seen it.
+func revealed(sprite: String) -> bool:
+	return found(sprite) or spotted(sprite)
+
+
+## The picture of one: its colours, half of them, or a black shape.
+func _tint(sprite: String) -> Color:
+	if found(sprite):
+		return Color.WHITE
+	return SPOTTED if spotted(sprite) else Color.BLACK
 
 
 ## You get the vague hints of the tree on screen once you have a monster of it to watch.
 func hinted(branch: Dictionary) -> bool:
 	var root: String = branch.get("from", ids[selected])
-	return Game.reveal_evolutions or Game.evolution_hinted.has(branch.get("to", branch["sprite"])) or Game.monsters.any(
-			func(m: RaisedMonster) -> bool: return m.hatched and (m.root == root or m.sprite == root))
+	return Game.reveal_evolutions or spotted(branch["sprite"]) \
+			or Game.evolution_hinted.has(branch.get("to", branch["sprite"])) \
+			or Game.evolution_seen.has(root) or Game.monsters.any(
+				func(m: RaisedMonster) -> bool: return m.hatched and (m.root == root or m.sprite == root))
 
 
-## The exact way there is yours once you have been that monster, by that way.
+## The exact way there is yours only once you have done that very evolution: other
+## monsters have other thresholds for the same one.
 func known(branch: Dictionary) -> bool:
-	var to: String = branch.get("to", branch["sprite"])
-	return Game.reveal_evolutions or Game.evolution_known.has(to) \
-			or route_found(branch.get("from", ids[selected]), to)
+	return route_found(branch.get("from", ids[selected]), branch.get("to", branch["sprite"]))
 
 
-## Whether one monster growing into another has been found out. Having the second is
-## enough when there is only one way to it; where branches merge it has to have happened.
+## Whether one monster has really grown into another.
 func route_found(from: String, to: String) -> bool:
-	if Game.reveal_evolutions or Game.evolution_routes.has(EvolutionData.route_key(from, to)):
-		return true
-	var ways := 0
-	for entry: Dictionary in data.values():
-		for branch: Dictionary in entry["into"]:
-			if branch["sprite"] == to:
-				ways += 1
-	return ways == 1 and found(to)
+	return Game.reveal_evolutions or Game.evolution_routes.has(EvolutionData.route_key(from, to))
 
 
 func _middle() -> float:
@@ -631,7 +661,7 @@ func _row(index: int, count: int) -> float:
 
 ## One monster beside the one on screen, on the left if that grows from it.
 func _add_branch(branch: Dictionary, middle: float, before: bool, count: int) -> void:
-	var tint := Color.WHITE if seen(branch) else Color.BLACK
+	var tint := _tint(branch["sprite"])
 	# A bigger sheet is shrunk more, to leave room for the line.
 	var shrink := minf(1.0, 64.0 / SpriteData.SHEETS[branch["sprite"]]["cell"]) * (0.8 if count > 4 else 1.0)
 	_tree.add_child(_picture(branch["sprite"],
@@ -642,7 +672,8 @@ func _add_branch(branch: Dictionary, middle: float, before: bool, count: int) ->
 	box.size = BOX_SIZE
 	var style := StyleBoxFlat.new()
 	style.bg_color = BOX
-	style.set_corner_radius_all(9)
+	style.set_border_width_all(3)
+	style.border_color = Color("8f563b")
 	style.set_content_margin_all(9.0)
 	style.content_margin_top = 3.0
 	style.content_margin_bottom = 3.0
@@ -660,6 +691,10 @@ func _add_branch(branch: Dictionary, middle: float, before: bool, count: int) ->
 	for tier in [["hint", hinted(branch)], ["needs", known(branch)]]:
 		var line := Label.new()
 		line.text = branch[tier[0]] if tier[1] else "???"
+		# It is unlocked, just not by this monster.
+		if tier[0] == "needs" and not tier[1] and found(branch["sprite"]):
+			line.text = "Not done from this one"
+		line.add_theme_font_size_override("font_size", LINE_SIZE)
 		line.add_theme_color_override("font_color", Color("cbdbfc") if tier[1] else Color("847e87"))
 		column.add_child(line)
 	_tree.add_child(box)
@@ -773,8 +808,9 @@ func _draw_line_piece(from: Vector2, to: Vector2) -> void:
 	_tree.draw_rect(Rect2(from.min(to) - half, (to - from).abs() + half * 2.0), LINE)
 
 
-## The page with every tree: a dark grid, and an arrow from each monster to what it
-## can become, gold where that has been found out.
+## The page with every tree: a dark grid with a band for each tier, and a faint line
+## with square corners from each monster to what it can become. Those of the monster
+## pointed at light up, gold where that has been found out.
 func _draw_graph(page: Control) -> void:
 	var square := GRID_STEP * ZOOMS[_zoom_index]
 	var middle := AREA.get_center() + _pan
@@ -786,27 +822,31 @@ func _draw_graph(page: Control) -> void:
 	while y < AREA.end.y:
 		page.draw_line(Vector2(AREA.position.x, y), Vector2(AREA.end.x, y), GRID, 2.0)
 		y += square
+	for h in range(0, _rows.size(), 2):
+		var from := _on_screen(Vector2(0.0, AREA.end.y - _rise * (h + 1))).y
+		page.draw_rect(Rect2(AREA.position.x, from, AREA.size.x, _rise * ZOOMS[_zoom_index]), BAND)
+	for arrow in _arrows:
+		_draw_link(page, arrow, ARROW_DIM)
 	var traced := _traced_arrows()
-	# The faded first and the traced last, with the found ones over the others, so
-	# that where they meet the brighter stays whole.
-	for layer in 4:
-		for arrow in _arrows:
-			var picked: bool = _traced == "" or arrow in traced
+	# The found ones over the others, so that where they meet the brighter stays whole.
+	for layer in 2:
+		for arrow in traced:
 			var is_found := route_found(arrow[0], arrow[1])
-			if layer != (2 if picked else 0) + (1 if is_found else 0):
-				continue
-			var color := ARROW if is_found else ARROW_UNSEEN
-			if not picked:
-				color.a = FADED
-			elif _traced != "" and not is_found:
-				color = ARROW_TRACED
-			var start: Vector2 = _nodes[arrow[0]] - Vector2(0.0, (10.0 if arrow[0] in _babies() else 40.0) * _graph_shrink)
-			var end: Vector2 = _nodes[arrow[1]] + Vector2(0.0, 46.0 * _graph_shrink)
-			var along := start.direction_to(end)
-			var side := along.orthogonal() * 8.0
-			var neck := end - along * 13.0
-			page.draw_line(start, neck, color, ARROW_WIDTH)
-			page.draw_colored_polygon(PackedVector2Array([neck + side, end, neck - side]), color)
+			if layer == (1 if is_found else 0):
+				_draw_link(page, arrow, ARROW if is_found else ARROW_TRACED)
+
+
+## Up from one monster, level between the bands, and up into the other. All the
+## arrows between two bands run level along the same line.
+func _draw_link(page: Control, arrow: Array, color: Color) -> void:
+	var times := _graph_shrink
+	var start: Vector2 = _nodes[arrow[0]] - Vector2(0.0, 30.0 * times)
+	var end: Vector2 = _nodes[arrow[1]] + Vector2(0.0, 40.0 * times)
+	var level: float = end.y + 14.0 * times
+	page.draw_polyline(PackedVector2Array([start, Vector2(start.x, level),
+			Vector2(end.x, level), Vector2(end.x, end.y + 6.0 * times)]), color, ARROW_WIDTH)
+	page.draw_colored_polygon(PackedVector2Array([end + Vector2(-5.0, 7.0) * times, end,
+			end + Vector2(5.0, 7.0) * times]), color)
 
 
 func _add_label(label: Label, top: float, print_size: int) -> void:

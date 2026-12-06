@@ -125,12 +125,14 @@ func _fill() -> void:
 			_cards.add_child(card)
 		_heading("Upgrades")
 		for id: String in RanchData.UPGRADES:
+			if not HuntData.open(RanchData.UPGRADES[id], Game.rank):
+				continue
 			var card := ShopCard.new("", RanchData.UPGRADES[id]["price"], "", "", "", id)
 			card.pressed.connect(func() -> void: Game.buy_upgrade(id))
 			_cards.add_child(card)
 	elif category == "Modules":
 		for id: String in ModuleData.MODULES:
-			if Game.modules.has(id):
+			if Game.modules.has(id) or not HuntData.open(ModuleData.MODULES[id], Game.rank):
 				continue
 			var card := ShopCard.new("", ModuleData.MODULES[id]["price"], "", id)
 			card.pressed.connect(func() -> void: Game.buy_module(id))
@@ -138,7 +140,8 @@ func _fill() -> void:
 	elif category == "Hunting":
 		for id: String in HuntData.GEAR:
 			var item: Dictionary = HuntData.GEAR[id]
-			if not item.has("price") or (Game.gear.has(id) and not item.has("pack")):
+			if not item.has("price") or not HuntData.open(item, Game.rank) \
+					or (Game.gear.has(id) and not item.has("pack")):
 				continue
 			var card := ShopCard.new("", HuntData.GEAR[id]["price"], "", "", id)
 			card.pressed.connect(func() -> void: Game.buy_gear(id))

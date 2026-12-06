@@ -65,6 +65,19 @@ var challengers: Array[RaisedMonster] = []
 var wild: Array = []
 ## How much of its training the wild team has had, 0 to 1 (challenge battles).
 var wild_training := 0.0
+## Credits a win pays, and what you had before, for the summary to count up.
+var reward := 0
+var money_before := 0
+## The medal this win gives for the first time, by challenge id and name, and the ones you had.
+var medal_id := ""
+var medal_name := ""
+var medals_before: Array = []
+## How many medals the next rank asks for (the row in the case), and for a title match
+## the rank you reach and what it opens.
+var medals_needed := 0
+var rank_up_to := 0
+## One line for each thing it opens, such as "Fights: A, B", and the next goal.
+var rank_up_lines: Array[String] = []
 ## A key of ThemeData.THEMES. Set it before the arena is added.
 var theme_id := "sky_garden"
 
@@ -145,6 +158,7 @@ func _start_free_battle() -> void:
 				RanchData.trained_stats(wild[i], EvolutionData.stage_of(looks), wild_training))
 		enemy.facing = Vector2.LEFT
 		enemy.show_art(looks, SpriteData.roll_color(looks, Color.TRANSPARENT))
+		Game.spot(looks)
 		enemy.brain = EnemyBrain.new(self)
 		enemies.append(enemy)
 	for fighter in team:
@@ -192,7 +206,7 @@ func _take_root(group: Array[Monster], delta: float) -> void:
 				lerpf(MonsterData.ROOTS_HEAL, MonsterData.ROOTS_MOST, grown)) * delta
 		for other in group:
 			if other.position.distance_to(source.position) <= MonsterData.ROOTS_RANGE:
-				other.heal(amount)
+				other.heal(amount, source)
 
 
 ## Melting Ice: while there is ice, it waters its side nearby.
@@ -203,7 +217,7 @@ func _melt(group: Array[Monster], delta: float) -> void:
 		var amount := MonsterData.heal_for(source.stats["wis"], MonsterData.ICE_HEAL) * delta
 		for other in group:
 			if other.position.distance_to(source.position) <= MonsterData.ICE_RANGE:
-				other.heal(amount)
+				other.heal(amount, source)
 
 
 ## Rebirth: the flare as it gets back up.
@@ -213,9 +227,9 @@ func _on_revived(monster: Monster) -> void:
 	_show_burst(monster.position, MonsterData.REBIRTH_RANGE, Color("ff7020"), 0.6)
 	for target in opponents_of(monster):
 		if not target.is_down() and target.position.distance_to(monster.position) <= MonsterData.REBIRTH_RANGE + hit_pad(target):
-			target.drain(MonsterData.damage_for(monster.stats["int"], MonsterData.REBIRTH_DAMAGE, target.stats["wis"]))
+			target.drain(MonsterData.damage_for(monster.stats["int"], MonsterData.REBIRTH_DAMAGE, target.stats["wis"]), monster)
 			target.ignite(MonsterData.damage_for(monster.stats["int"], MonsterData.KINDLING_DOT, target.stats["wis"]),
-					MonsterData.KINDLING_BURN, MonsterData.KINDLING_TICK)
+					MonsterData.KINDLING_BURN, MonsterData.KINDLING_TICK, monster)
 
 
 ## Mirror Plating: what its defence stops is saved, then blasts out round it.
@@ -229,7 +243,7 @@ func _plate(target: Monster, stopped: float) -> void:
 	for other in opponents_of(target):
 		if not other.is_down() and other.position.distance_to(target.position) <= MonsterData.PLATING_RANGE + hit_pad(other):
 			popup(other.position, MonsterData.shown(blast), Color.SKY_BLUE)
-			other.drain(blast)
+			other.drain(blast, target)
 
 
 ## A rampage ends on the first opponent in its way, or at the wall.
@@ -546,7 +560,7 @@ func _heal_side(caster: Monster, attack: Dictionary, origin: Vector2, direction:
 		if friend.is_down() or friend.hp >= friend.max_hp:
 			continue
 		if AttackShape.contains(attack, origin, direction, friend.position, Monster.RADIUS):
-			friend.heal(amount)
+			friend.heal(amount, caster)
 			popup(friend.position, "+" + MonsterData.shown(amount), Color.LIGHT_GREEN)
 
 
@@ -673,6 +687,7 @@ func land_hit(attacker: Monster, attack: Dictionary, target: Monster) -> bool:
 	damage -= covered
 	var shatter := MonsterData.FREEZE_BREAK if target.is_frozen() else 1.0
 	if target.receive_hit(damage, attack["special"], attack.get("stagger", 0.0)):
+		attacker.dealt += hp_before - target.hp
 		if shelter != null:
 			_bear(shelter, saved)
 		if guard != null:
@@ -756,7 +771,7 @@ func _spark_on(attacker: Monster, from: Monster) -> void:
 	var damage := MonsterData.damage_for(attacker.stats["int"], MonsterData.STATIC_DAMAGE, best.stats["wis"])
 	_show_burst(best.position, 30.0, Color("a0d8ff"), 0.2)
 	popup(best.position, MonsterData.shown(damage), Color.SKY_BLUE)
-	best.drain(damage)
+	best.drain(damage, attacker)
 
 
 ## What the passives of the two do about a hit that landed.
@@ -766,11 +781,11 @@ func _after_hit(attacker: Monster, attack: Dictionary, target: Monster, damage: 
 		var share := MonsterData.THORNS_2_SHARE if target.has_passive("thorns_2") else MonsterData.THORNS_SHARE
 		var back := damage * share
 		popup(attacker.position, MonsterData.shown(back), Color.ORCHID)
-		attacker.drain(back)
+		attacker.drain(back, target)
 	# After the hit, so the one that lights the fire is not itself raised.
 	if attacker.has_passive("kindling") and not attack["special"] and randf() < MonsterData.KINDLING_CHANCE:
 		target.ignite(MonsterData.damage_for(attacker.stats["int"], MonsterData.KINDLING_DOT, target.stats["wis"]),
-				MonsterData.KINDLING_BURN, MonsterData.KINDLING_TICK)
+				MonsterData.KINDLING_BURN, MonsterData.KINDLING_TICK, attacker)
 	if attacker.has_passive("heavy_hits") and randf() < MonsterData.HEAVY_HITS_CHANCE:
 		target.stagger_for(MonsterData.HEAVY_HITS_STAGGER)
 	# A field of bubbles is an ability, though its bubbles hit like basic ones.
@@ -782,7 +797,7 @@ func _after_hit(attacker: Monster, attack: Dictionary, target: Monster, damage: 
 		target.frighten(attacker.position, attack["fear"])
 	if attack.has("ignites"):
 		target.ignite(MonsterData.damage_for(attacker.stats["int"], attack["dot"], target.stats["wis"]),
-				attack["burn"], attack["tick"])
+				attack["burn"], attack["tick"], attacker)
 	if attack.has("leech") and not attacker.is_down():
 		var drunk := damage * float(attack["leech"])
 		attacker.heal(drunk)
@@ -875,11 +890,12 @@ func _end_battle(player_won: bool) -> void:
 			if team[i].is_down():
 				challengers[i].lose_battle()
 				hurt.append(challengers[i].display_name())
+		var notes := ""
 		if hurt.size() == 1:
-			result += "\n%s is hurt" % hurt[0]
+			notes = "%s is hurt" % hurt[0]
 		elif hurt.size() > 1:
-			result += "\n%d of yours are hurt" % hurt.size()
-		hud.show_banner(result)
+			notes = "%d of yours are hurt" % hurt.size()
+		hud.show_summary(self, player_won, notes, money_before, reward)
 		hud.offer_return(func() -> void: return_requested.emit(player_won))
 	battle_ended.emit(player_won)
 

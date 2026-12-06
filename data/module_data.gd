@@ -27,12 +27,12 @@ const MODULES := {
 		"picture": ["......##.", "......##.", "...##.##.", "...##.##.", "##.##.##.", "##.##.##.", "##.##.##."],
 	},
 	"temper_analyzer": {
-		"name": "Temper Analyzer", "type": "analyzer", "reads": "temper", "price": 150,
+		"name": "Temper Analyzer", "rank": 1, "type": "analyzer", "reads": "temper", "price": 150,
 		"about": "Shows how hard wild monsters fight the rope.",
 		"picture": ["##.....##", ".##...##.", "..#...#..", ".........", "..#####..", ".#.....#.", "........."],
 	},
 	"iv_analyzer": {
-		"name": "IV Analyzer", "type": "analyzer", "reads": "iv", "price": 400,
+		"name": "IV Analyzer", "rank": 2, "type": "analyzer", "reads": "iv", "price": 400,
 		"about": "Shows the IV total of wild monsters.",
 		"picture": ["###.#...#", ".#..#...#", ".#..#...#", ".#..#...#", ".#...#.#.", "###...#..", "........."],
 	},
@@ -42,7 +42,7 @@ const MODULES := {
 		"picture": ["..#####..", ".#.....#.", "#...#...#", "#..###..#", "#...#...#", ".#.....#.", "..#####.."],
 	},
 	"cave_radar": {
-		"name": "Cave Radar", "type": "radar", "finds": "cave", "price": 200,
+		"name": "Cave Radar", "rank": 1, "type": "radar", "finds": "cave", "price": 200,
 		"about": "Shows caves on the hunt map.",
 		"picture": ["...###...", "..#####..", ".#######.", ".##...##.", "##.....##", "##.....##", "##.....##"],
 	},

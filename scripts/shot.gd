@@ -136,7 +136,7 @@ func _drain(delta: float) -> void:
 		arena.popup(_held.position, MonsterData.shown(damage),
 				Color.YELLOW if attacker.team == Monster.PLAYER_TEAM else Color.TOMATO)
 		var taken := minf(damage, _held.hp)
-		_held.drain(damage)
+		_held.drain(damage, attacker)
 		_leech(taken)
 	if _hold_left <= 0.001:
 		_end()

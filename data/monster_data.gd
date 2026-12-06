@@ -206,13 +206,13 @@ const MONSTERS := {
 		"stamina": 12, "bond": 8, "attack": "mind_shot", "special": "fright",
 		"heir_of": "abomination", "passive": "dread",
 	},
-	# The first legend. A working name, placeholder stats, and nothing grows into it yet.
+	# The first legend. A working name, placeholder stats.
 	"temple_cat": {
 		"name": "Temple Cat", "color": Color("7e3d76"),
 		"stats": {"hp": 76, "mp": 40, "atk": 16, "def": 10, "int": 20, "wis": 16, "speed": 20},
 		"stamina": 12, "bond": 8, "attack": "swipe", "special": "rush", "heir_of": "ferret", "ultimate": "nine_lives",
 	},
-	# A legend, a metal ghost fox. Placeholder stats, and nothing grows into it yet.
+	# A legend, a metal ghost fox. Placeholder stats.
 	"spirit_fox": {
 		"name": "Spirit Fox", "color": Color("5050cc"),
 		"stats": {"hp": 70, "mp": 36, "atk": 10, "def": 21, "int": 19, "wis": 12, "speed": 17},
@@ -245,17 +245,17 @@ const MONSTERS := {
 	"serpent": {
 		"name": "Serpent", "color": Color("1ca893"),
 		"stats": {"hp": 84, "mp": 30, "atk": 14, "def": 12, "int": 10, "wis": 10, "speed": 20},
-		"stamina": 12, "bond": 8, "attack": "swipe", "special": "iron_guard", "heir_of": "birdman", "ultimate": "constrict",
+		"stamina": 12, "bond": 8, "attack": "swipe", "special": "iron_guard", "heir_of": "yaldabaoth", "ultimate": "constrict",
 	},
 	"spirit_monk": {
 		"name": "Spirit Monk", "color": Color("93cfa6"),
 		"stats": {"hp": 66, "mp": 52, "atk": 22, "def": 10, "int": 9, "wis": 14, "speed": 11},
-		"stamina": 12, "bond": 8, "attack": "swipe", "special": "iron_guard", "heir_of": "yaldabaoth", "ultimate": "thousand_palms",
+		"stamina": 12, "bond": 8, "attack": "swipe", "special": "iron_guard", "heir_of": "sand_bear", "ultimate": "thousand_palms",
 	},
 	"falcon_god": {
 		"name": "Falcon God", "color": Color("a86414"),
 		"stats": {"hp": 64, "mp": 30, "atk": 19, "def": 10, "int": 9, "wis": 10, "speed": 23},
-		"stamina": 12, "bond": 8, "attack": "swipe", "special": "iron_guard", "heir_of": "needle_wyrm", "passive": "sun_and_moon",
+		"stamina": 12, "bond": 8, "attack": "swipe", "special": "iron_guard", "heir_of": "veil_spirit", "passive": "sun_and_moon",
 	},
 	# From Fire Dog or Mach. A working name, and the stats are placeholders.
 	"twin_dog": {

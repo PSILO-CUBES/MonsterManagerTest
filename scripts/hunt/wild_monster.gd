@@ -260,6 +260,17 @@ func hurt(amount: float) -> bool:
 	return true
 
 
+## Dazed for a while by a companion; damage does not wake it.
+func stun(seconds: float) -> void:
+	asleep = maxf(asleep, seconds)
+	_wake_hp = 0.0
+
+
+## Calmed by a companion, as if it had eaten.
+func soothe() -> void:
+	calm = true
+
+
 ## Let out of your bag: knocked out, until it comes round.
 func lie_down() -> void:
 	state = State.KNOCKED_OUT

@@ -14,6 +14,8 @@ const TODAY := Color("e8b64a")
 const FIGHT := Color("df7126")
 const INK := Color("222034")
 
+const ROWS_PER_COLUMN := 7
+
 ## Which season is showing, 0 to 3.
 var season := 0
 var left_button := Button.new()
@@ -60,10 +62,11 @@ func _draw_page() -> void:
 	var season_name: String = RanchData.SEASONS[season]
 	RanchArt.text(_page, "Year %d   %s" % [now["year"], season_name], Vector2(640.0, 70.0),
 			RanchArt.BIG, Color("fff1d6"), INK)
-	RanchArt.text(_page, "Rank %d    Credits %d    Medals %d" % [Game.rank, Game.money, Game.medals.size()],
+	RanchArt.text(_page, "Rank %d    Credits %d    Medals %d%s" % [Game.rank, Game.money, Game.medals.size(), _next_rank_text()],
 			Vector2(640.0, 104.0), RanchArt.SMALL, Color("fff1d6"), INK)
 
-	var fights := ChallengeData.in_season(season_name)
+	var fights := ChallengeData.in_season(season_name).filter(
+			func(c: Dictionary) -> bool: return not ChallengeData.hidden(c, Game.rank))
 	for i in RanchData.DAYS_PER_SEASON:
 		var day := i + 1
 		var at := GRID_AT + Vector2(i % 4 * (CELL.x + GAP), i / 4 * (CELL.y + GAP))
@@ -72,25 +75,43 @@ func _draw_page() -> void:
 		RanchArt.panel(_page, Rect2(at, CELL), TODAY if is_today else (DAY_PAPER if i < 4 else Color("d6caae")),
 				FIGHT if not held.is_empty() else Color("8f7a56"))
 		RanchArt.text(_page, str(day), at + Vector2(24.0, 38.0), RanchArt.BIG, INK)
-		for k in held.size():
-			var done: bool = Game.medals.has(held[k]["id"])
-			var label: String = held[k]["name"] + (" *" if done else "")
-			RanchArt.text(_page, label, at + Vector2(CELL.x / 2.0, 70.0 + k * 24.0), RanchArt.SMALL,
+		# Two names fit in a day; more are only counted.
+		for k in mini(held.size(), 2):
+			var label: String = held[k]["name"] + (" *" if Game.medals.has(held[k]["id"]) else "")
+			RanchArt.text(_page, label, at + Vector2(CELL.x / 2.0, 70.0 + k * 22.0), RanchArt.SMALL,
 					FIGHT, Color.TRANSPARENT)
+		if held.size() > 2:
+			RanchArt.text(_page, "+%d more" % (held.size() - 2), at + Vector2(CELL.x / 2.0, 70.0 + 44.0),
+					RanchArt.SMALL, FIGHT, Color.TRANSPARENT)
 
-	# What each fight is.
-	var y := 440.0
-	for fight in fights:
-		var lines := "Day %d   %s   %s   %d credits" % [fight["day"], fight["name"],
+	# What each fight is, in two columns: day, name, the team, credits, and its mark
+	# (R3: the rank it waits for).
+	var rows := ROWS_PER_COLUMN
+	for i in fights.size():
+		var fight: Dictionary = fights[i]
+		var line := "%d  %s: %s  %d" % [fight["day"], fight["name"],
 				", ".join(fight["team"].map(func(id: String) -> String: return id.capitalize())), fight["money"]]
-		if fight.has("medal"):
-			lines += "   " + fight["medal"]
-		if fight.get("title", false):
-			lines += "   Title match (needs %s medals)" % ChallengeData.TITLE_MEDALS[mini(Game.rank, ChallengeData.TITLE_MEDALS.size() - 1)]
-		if fight.get("hard", false):
-			lines += "   Very hard"
-		RanchArt.text(_page, lines, Vector2(640.0, y), RanchArt.SMALL, Color("fff1d6"), INK)
-		y += 30.0
+		var mark := ""
+		if Game.medals.has(fight["id"]):
+			mark = " (won)"
+		elif fight.get("title", false):
+			mark = " (rank up)"
+		elif fight.get("rank", 0) > 0:
+			mark = " R%d" % fight["rank"]
+		_write(line + mark, Vector2(50.0 + i / rows * 590.0, 430.0 + i % rows * 25.0), Color("fff1d6"))
 	if fights.is_empty():
-		RanchArt.text(_page, "No challenge battles this season.", Vector2(640.0, y), RanchArt.SMALL,
+		RanchArt.text(_page, "No challenge battles this season.", Vector2(640.0, 430.0), RanchArt.SMALL,
 				Color("fff1d6"), INK)
+
+
+## Small text starting at a point.
+func _write(what: String, at: Vector2, color: Color) -> void:
+	RanchArt.text(_page, what, Vector2(at.x + RanchArt.text_width(what, RanchArt.SMALL) / 2.0, at.y),
+			RanchArt.SMALL, color, INK)
+
+
+## " (rank up at 7)": the medals in all that the next step needs.
+func _next_rank_text() -> String:
+	if Game.rank < ChallengeData.TITLE_MEDALS.size():
+		return " (rank up at %d)" % ChallengeData.TITLE_MEDALS[Game.rank]
+	return " (master at %d)" % ChallengeData.MASTER_MEDALS if Game.medals.size() < ChallengeData.MASTER_MEDALS else ""

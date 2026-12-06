@@ -7,7 +7,7 @@ extends RefCounted
 ## World pixels along a side of a cell.
 const CELL := 96
 ## The letters of a map's "things" rows that cannot be walked on.
-const BLOCKING := "~#TrkhslpCc"
+const BLOCKING := "~#TrkhslpCc_"
 ## Where around its feet a monster needs room.
 const PROBES: Array[Vector2] = [Vector2.ZERO, Vector2(-18.0, 0.0), Vector2(18.0, 0.0),
 		Vector2(0.0, -12.0), Vector2(0.0, 12.0)]
@@ -22,6 +22,8 @@ var _face := PackedByteArray()
 var _open := PackedByteArray()
 var _thing := PackedByteArray()
 var _paths := AStar2D.new()
+## Which stretch of joined ground each cell is part of, 0 for none.
+var _area := PackedInt32Array()
 
 
 ## `ground` has "heights" and "things", rows of one letter for each cell.
@@ -51,6 +53,7 @@ func _init(ground: Dictionary) -> void:
 	for i in _open.size():
 		_open[i] = 1 if _face[i] == 0 and not String.chr(_thing[i]) in BLOCKING else 0
 	_link()
+	_find_areas()
 
 
 func level(cell: Vector2i) -> int:
@@ -156,6 +159,29 @@ func nearest_open(point: Vector2) -> Vector2:
 				if point.distance_squared_to(spot) < point.distance_squared_to(best):
 					best = spot
 	return best
+
+
+## Whether there is any way on foot from one point to another.
+func reachable(from: Vector2, to: Vector2) -> bool:
+	var a := _point_for(from)
+	var b := _point_for(to)
+	return _area[a] == _area[b]
+
+
+func _find_areas() -> void:
+	_area.resize(size.x * size.y)
+	var found := 0
+	for id in _paths.get_point_ids():
+		if _area[id] != 0:
+			continue
+		found += 1
+		var todo: Array = [id]
+		_area[id] = found
+		while not todo.is_empty():
+			for next in _paths.get_point_connections(todo.pop_back()):
+				if _area[next] == 0:
+					_area[next] = found
+					todo.append(next)
 
 
 ## The points to walk through to get from one place to another, ending on it.

@@ -39,7 +39,7 @@ func _run() -> void:
 	game.evolution_hinted["embereen"] = true
 	game.evolution_hinted["keewee"] = true
 	game.evolution_known["embereen"] = true
-	var wild: Dictionary = HuntData.NODES["plains"]["wild"][0]
+	var wild: Dictionary = HuntData.entry_of("slimie", "baby")
 	game.monsters.append(RaisedMonster.create_grown(wild))
 	await _key(KEY_M)
 	_check(menu.found("slimie") and menu.selected == 0, "a second baby is now known")
@@ -70,7 +70,7 @@ func _run() -> void:
 	_check(menu.selected == 9 and menu.tree()["into"].size() == 4, "Egg has four")
 	await _shot("3_egg")
 	await _click(menu.right_button.get_global_rect().get_center())
-	_check(menu.selected == 10 and menu.tree()["name"] == "Embereen" and menu.tree()["before"].size() == 2 and menu.tree()["into"].size() == 2, "then the rookies, with what they grow from and into")
+	_check(menu.selected == 10 and menu.tree()["name"] == "Embereen" and menu.tree()["before"].size() == 2 and menu.tree()["into"].size() == 3, "then the rookies, with what they grow from and into")
 	await _shot("3_rookie")
 	menu.select(0)
 	await _click(menu._picks[3].get_global_rect().get_center())
@@ -86,7 +86,7 @@ func _run() -> void:
 	_check(menu.tree()["before"].size() == 2 and menu.tree()["into"].size() == 2, "a rookie shows both ends")
 	await _shot("3_both_ends")
 	menu.select(menu.ids.find("mourner"))
-	_check(menu.tree()["name"] == "Mourner" and menu.tree()["before"][0]["sprite"] == "sob" and menu.tree()["into"].is_empty(), "a challenger shows its rookie")
+	_check(menu.tree()["name"] == "Mourner" and menu.tree()["before"].any(func(b: Dictionary) -> bool: return b["sprite"] == "sob") and menu.tree()["into"].is_empty(), "a challenger shows its rookie")
 	await _shot("3_challenger")
 	game.reveal_evolutions = true
 	for look in ["gablino", "luna", "croc", "seraph", "slimie"]:
@@ -108,8 +108,17 @@ func _run() -> void:
 	twisted.grow_up()
 	_check(twisted.sprite == "yaldabaoth" and twisted.stage == "master" and twisted.grew_from == "abomination", "Abomination grows into Yaldabaoth")
 	twisted.lived = twisted.stage_since + RanchData.STAGE_DAYS["master"] * RanchData.DAY_SECONDS
+	var before_legend: String = twisted.grow_up()
+	_check(before_legend == "Reincarnated!" and twisted.stage == "baby" and twisted.reborn == 1, "a veteran that has not been reborn twice starts over: " + before_legend)
+	# Brought back up to a veteran with two rebirths behind it.
+	twisted.sprite = "yaldabaoth"
+	twisted.species_id = "yaldabaoth"
+	twisted.stage = "master"
+	twisted.grew_from = "abomination"
+	twisted.reborn = RanchData.LEGEND_REBIRTHS
+	twisted.lived = twisted.stage_since + RanchData.STAGE_DAYS["master"] * RanchData.DAY_SECONDS
 	twisted.grow_up()
-	_check(twisted.sprite == twisted.root and twisted.stage == "baby", "which is then reincarnated")
+	_check(twisted.sprite == "serpent" and twisted.stage == "legend", "after two rebirths it grows into the Serpent")
 	for from in ["fire_dog", "mach"]:
 		var hound := RaisedMonster.create_grown({"name": from.capitalize(), "sprite": from,
 				"species": from, "stage": "challenger", "color": Color.GRAY})
@@ -168,10 +177,10 @@ func _run() -> void:
 	for i in 3:
 		await process_frame
 	_check(menu._traced == "zygot", "the mouse over a monster traces it")
-	_check(menu._traced_arrows().size() == 33, "pointing at a baby traces its arrows, and on from them")
+	_check(menu._traced_arrows().size() == 75,   "pointing at a baby traces its arrows, and on from them")
 	await _shot("4_trace_baby")
 	menu.trace("keewee")
-	_check(menu._traced_arrows().size() == 10, "and at a shared evolution, both ways to it and one on")
+	_check(menu._traced_arrows().size() == 23,   "and at a shared evolution, both ways to it and one on")
 	await _shot("4_trace_shared")
 	menu.trace("")
 	var seen_before: Dictionary = game.evolution_seen.duplicate()
@@ -194,6 +203,17 @@ func _run() -> void:
 	_check(not menu.all and menu.left_button.visible, "the Monster tab goes back")
 	await _click(menu.close_button.get_global_rect().get_center())
 	_check(not menu.visible, "Close closes it")
+	game.reset_collection()
+	_check(not menu.revealed("croc") and menu._tint("croc") == Color.BLACK, "a monster never seen is a black shape")
+	game.spot("croc")
+	_check(menu.revealed("croc") and not menu.found("croc") and menu._tint("croc") == menu.SPOTTED, "one seen hunting or fighting is half shown")
+	_check(not menu.known({"sprite": "croc", "from": "lizard", "to": "croc"}) and menu.hinted({"sprite": "croc", "from": "lizard", "to": "croc"}), "seen, but the exact way needs that very evolution")
+	game.remember("croc", "lizard")
+	_check(menu.known({"sprite": "croc", "from": "lizard", "to": "croc"}) and not menu.known({"sprite": "croc", "from": "redhorn", "to": "croc"}), "done from one monster, not from another")
+	game.remember("keewee", "zygot")
+	game.new_ranch()
+	_check(game.evolution_seen.has("zygot") and game.evolution_seen.has("keewee") and game.evolution_routes.has("zygot>keewee"), "what it grew from stays found, through a new ranch")
+	game.reset_collection()
 	_end()
 
 

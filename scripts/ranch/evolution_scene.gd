@@ -7,6 +7,8 @@ extends CanvasLayer
 ## a flash, and the new form is revealed.
 
 signal finished
+## The flash, when nothing of the ranch shows: the time to swap in the new form.
+signal covered
 
 const MonsterShade := preload("res://scripts/visuals/monster_shade.gd")
 const WHITE := preload("res://scripts/visuals/white_glow.gdshader")
@@ -155,6 +157,7 @@ func _update_motes(delta: float) -> void:
 	# And fall like glitter once the new form is there.
 	if _t >= MORPH and not _burst_done:
 		_burst_done = true
+		covered.emit()
 		for i in 70:
 			_motes.append({
 				"at": middle + Vector2(_rng.randf_range(-230.0, 230.0), _rng.randf_range(-260.0, 60.0)),

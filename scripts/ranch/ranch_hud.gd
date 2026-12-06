@@ -11,6 +11,7 @@ signal skip_day_pressed
 signal shop_pressed
 signal modules_pressed
 signal achievements_pressed
+signal options_pressed
 signal item_pressed(kind: String)
 ## The mouse went down on a stored station in the tray.
 signal station_grabbed(station_id: String)
@@ -54,6 +55,7 @@ var _building := false
 @onready var shop_button: Button = $ManageMenu/Items/Shop
 @onready var modules_button: Button = $ManageMenu/Items/Modules
 @onready var achievements_button: Button = $ManageMenu/Items/Achievements
+@onready var options_button: Button = $ManageMenu/Items/Options
 
 
 func _ready() -> void:
@@ -65,11 +67,12 @@ func _ready() -> void:
 	play_button.toggled.connect(func(on: bool) -> void: _open_menu(play_menu if on else null))
 	manage_button.toggled.connect(_manage_toggled)
 	for button: Button in [battle_button, hunt_button, monstropedia_button, build_button, calendar_button, skip_day_button,
-			shop_button, modules_button, achievements_button]:
+			shop_button, modules_button, achievements_button, options_button]:
 		button.pressed.connect(close_menus)
 	shop_button.pressed.connect(func() -> void: shop_pressed.emit())
 	modules_button.pressed.connect(func() -> void: modules_pressed.emit())
 	achievements_button.pressed.connect(func() -> void: achievements_pressed.emit())
+	options_button.pressed.connect(func() -> void: options_pressed.emit())
 	calendar_button.pressed.connect(func() -> void: calendar_pressed.emit())
 	skip_day_button.pressed.connect(func() -> void: skip_day_pressed.emit())
 	speed_button.pressed.connect(_cycle_speed)

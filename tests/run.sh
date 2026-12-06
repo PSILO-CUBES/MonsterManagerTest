@@ -18,7 +18,7 @@ rm -rf "$COPY" && mkdir -p "$COPY" && tar -C "$T/.." --exclude=./.git -cf - . | 
 sed -i 's/^config\/name=.*/config\/name="MonsterManagerTest_tests"/' "$COPY/project.godot"
 failed=""
 for name in "${names[@]}"; do
-	rm -f "$APPDATA/Godot/app_userdata/MonsterManagerTest_tests/settings.cfg"
+	rm -f "$APPDATA/Godot/app_userdata/MonsterManagerTest_tests/settings.cfg" "$APPDATA/Godot/app_userdata/MonsterManagerTest_tests/collection.cfg" "$APPDATA/Godot/app_userdata/MonsterManagerTest_tests/ranch.save"
 	fps="--fixed-fps 60"
 	# This one measures real loading time.
 	[ "$name" = transition ] && fps=""

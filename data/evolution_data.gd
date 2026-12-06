@@ -142,40 +142,54 @@ const ROOKIE_TREES := {
 				"needs": "Top stat: HP/DEF", "top": ["hp", "def"]},
 		{"sprite": "drillop", "name": "Drillop", "hint": "Digs in and keeps going",
 				"needs": "Top stat: ATK", "top": ["atk"]},
+		{"sprite": "snoobb", "name": "Snoobb", "hint": "Still waiting, still eating",
+				"needs": "None of the others"},
 	]},
 	"helmer": {"name": "Helmer", "species": "helmer", "into": [
 		{"sprite": "bird_knight", "name": "Bird Knight", "hint": "Stands guard",
 				"needs": "Top stat: HP/DEF", "top": ["hp", "def"]},
 		{"sprite": "brainoscope", "name": "Brainoscope", "hint": "Walls itself in thought",
 				"needs": "Top stat: INT", "top": ["int"]},
+		{"sprite": "snoobb", "name": "Snoobb", "hint": "Still waiting, still eating",
+				"needs": "None of the others"},
 	]},
 	"steeli": {"name": "Steeli", "species": "steeli", "into": [
 		{"sprite": "bird_knight", "name": "Bird Knight", "hint": "Stands guard",
 				"needs": "Top stat: HP/DEF", "top": ["hp", "def"]},
+		{"sprite": "snoobb", "name": "Snoobb", "hint": "Still waiting, still eating",
+				"needs": "None of the others"},
 	]},
 	"loko": {"name": "Loko", "species": "loko", "into": [
 		{"sprite": "fire_dog", "name": "Fire Dog", "hint": "Runs hot",
 				"needs": "Top stat: ATK/SPEED", "top": ["atk", "speed"]},
 		{"sprite": "drillop", "name": "Drillop", "hint": "Digs in and keeps going",
 				"needs": "Top stat: HP", "top": ["hp"]},
+		{"sprite": "crasher", "name": "Crasher", "hint": "Nobody taught it better",
+				"needs": "None of the others"},
 	]},
 	"teddy": {"name": "Teddy", "species": "teddy", "into": [
 		{"sprite": "fire_dog", "name": "Fire Dog", "hint": "Runs hot",
 				"needs": "Top stat: ATK", "top": ["atk"]},
 		{"sprite": "mach", "name": "Mach", "hint": "Faster than its shadow",
 				"needs": "Top stat: SPEED", "top": ["speed"]},
+		{"sprite": "crasher", "name": "Crasher", "hint": "Nobody taught it better",
+				"needs": "None of the others"},
 	]},
 	"croc": {"name": "Croc", "species": "croc", "into": [
 		{"sprite": "fire_dog", "name": "Fire Dog", "hint": "Runs hot",
 				"needs": "Top stat: ATK/SPEED", "top": ["atk", "speed"]},
 		{"sprite": "drillop", "name": "Drillop", "hint": "Digs in and keeps going",
 				"needs": "Top stat: HP", "top": ["hp"]},
+		{"sprite": "crasher", "name": "Crasher", "hint": "Nobody taught it better",
+				"needs": "None of the others"},
 	]},
 	"embereen": {"name": "Embereen", "species": "embereen", "into": [
 		{"sprite": "fire_dog", "name": "Fire Dog", "hint": "Runs hot",
 				"needs": "Top stat: ATK/SPEED", "top": ["atk", "speed"]},
 		{"sprite": "fire_cannonier", "name": "Fire Cannonier", "hint": "Takes aim and ignites",
 				"needs": "Top stat: INT", "top": ["int"]},
+		{"sprite": "abomination", "name": "Abomination", "hint": "Left to twist further",
+				"needs": "None of the others"},
 	]},
 	"sealeon": {"name": "Sealeon", "species": "sealeon", "into": [
 		{"sprite": "seraph", "name": "Seraph", "hint": "Looks up and sees further",
@@ -184,12 +198,16 @@ const ROOKIE_TREES := {
 				"needs": "Top stat: INT", "top": ["int"]},
 		{"sprite": "mermaid", "name": "Mermaid", "hint": "Answers the tide",
 				"needs": "Top stat: HP", "top": ["hp"]},
+		{"sprite": "mourner", "name": "Mourner", "hint": "The crying never stopped",
+				"needs": "None of the others"},
 	]},
 	"meggstic": {"name": "Meggstic", "species": "meggstic", "into": [
 		{"sprite": "seraph", "name": "Seraph", "hint": "Looks up and sees further",
 				"needs": "Top stat: WIS/MP", "top": ["wis", "mp"]},
 		{"sprite": "ice_mage", "name": "Ice Mage", "hint": "Studies something cold",
 				"needs": "Top stat: INT", "top": ["int"]},
+		{"sprite": "mourner", "name": "Mourner", "hint": "The crying never stopped",
+				"needs": "None of the others"},
 	]},
 	"maaph": {"name": "Maaph", "species": "maaph", "into": [
 		{"sprite": "seraph", "name": "Seraph", "hint": "Looks up and sees further",
@@ -198,12 +216,16 @@ const ROOKIE_TREES := {
 				"needs": "Top stat: INT", "top": ["int"]},
 		{"sprite": "fire_cannonier", "name": "Fire Cannonier", "hint": "Takes aim and ignites",
 				"needs": "Top stat: SPEED", "top": ["speed"]},
+		{"sprite": "abomination", "name": "Abomination", "hint": "Left to twist further",
+				"needs": "None of the others"},
 	]},
 	"shroomie": {"name": "Shroomie", "species": "shroomie", "into": [
 		{"sprite": "seraph", "name": "Seraph", "hint": "Looks up and sees further",
 				"needs": "Top stat: WIS/MP", "top": ["wis", "mp"]},
 		{"sprite": "ice_mage", "name": "Ice Mage", "hint": "Studies something cold",
 				"needs": "Top stat: INT", "top": ["int"]},
+		{"sprite": "mourner", "name": "Mourner", "hint": "The crying never stopped",
+				"needs": "None of the others"},
 	]},
 	"luna": {"name": "Luna", "species": "luna", "into": [
 		{"sprite": "seraph", "name": "Seraph", "hint": "Looks up and sees further",
@@ -212,6 +234,8 @@ const ROOKIE_TREES := {
 				"needs": "Top stat: HP", "top": ["hp"]},
 		{"sprite": "holy_snake", "name": "Holy Snake", "hint": "Has never raised a fang",
 				"needs": "Battles: none", "max_battles": 0},
+		{"sprite": "mourner", "name": "Mourner", "hint": "The crying never stopped",
+				"needs": "None of the others"},
 	]},
 	"sob": {"name": "Sob", "species": "sob", "into": [
 		{"sprite": "mourner", "name": "Mourner", "hint": "The crying never stopped",
@@ -238,22 +262,30 @@ const ROOKIE_TREES := {
 				"needs": "Top stat: ATK/HP", "top": ["atk", "hp"]},
 		{"sprite": "fire_cannonier", "name": "Fire Cannonier", "hint": "Takes aim and ignites",
 				"needs": "Top stat: INT/SPEED", "top": ["int", "speed"]},
+		{"sprite": "crasher", "name": "Crasher", "hint": "Nobody taught it better",
+				"needs": "None of the others"},
 	]},
 	"lopper": {"name": "Lopper", "species": "lopper", "into": [
 		{"sprite": "drillop", "name": "Drillop", "hint": "Digs in and keeps going",
 				"needs": "Top stat: ATK/HP", "top": ["atk", "hp"]},
 		{"sprite": "prophecy", "name": "Calamdy", "hint": "Everything in equal measure",
 				"needs": "Top stat lead < 2"},
+		{"sprite": "snoobb", "name": "Snoobb", "hint": "Still waiting, still eating",
+				"needs": "None of the others"},
 	]},
 	"brainy": {"name": "Braindy", "species": "brainy", "into": [
 		{"sprite": "ice_mage", "name": "Ice Mage", "hint": "Studies something cold",
 				"needs": "Top stat: INT/MP", "top": ["int", "mp"]},
 		{"sprite": "brainoscope", "name": "Brainoscope", "hint": "Walls itself in thought",
 				"needs": "Top stat: DEF", "top": ["def"]},
+		{"sprite": "abomination", "name": "Abomination", "hint": "Left to twist further",
+				"needs": "None of the others"},
 	]},
 	"shellter": {"name": "Shellter", "species": "shellter", "into": [
 		{"sprite": "brainoscope", "name": "Brainoscope", "hint": "Walls itself in thought",
 				"needs": "Top stat: INT/DEF", "top": ["int", "def"]},
+		{"sprite": "abomination", "name": "Abomination", "hint": "Left to twist further",
+				"needs": "None of the others"},
 	]},
 }
 
@@ -338,6 +370,73 @@ const CHALLENGER_TREES := {
 }
 
 
+## What veterans grow into, the legends. Yaldabaoth grows into nothing.
+const VETERAN_TREES := {
+	"ferret": {"name": "Ferret", "species": "ferret", "into": [
+		{"sprite": "temple_cat", "name": "Temple Cat", "hint": "The shrine has a keeper",
+				"needs": "None of the others"},
+	]},
+	"orrery": {"name": "Orrery", "species": "orrery", "into": [
+		{"sprite": "temple_cat", "name": "Temple Cat", "hint": "The shrine has a keeper",
+				"needs": "Top stat: SPEED/MP", "top": ["speed", "mp"]},
+		{"sprite": "phoenix", "name": "Phoenix", "hint": "Too hot to stay down",
+				"needs": "Top stat: INT/ATK", "top": ["int", "atk"]},
+	]},
+	"gold_ox": {"name": "Gold Ox", "species": "gold_ox", "into": [
+		{"sprite": "spirit_fox", "name": "Spirit Fox", "hint": "Metal that moves like mist",
+				"needs": "Top stat: DEF/INT", "top": ["def", "int"]},
+		{"sprite": "jackal_beast", "name": "Jackal Beast", "hint": "Rises in a red cloud",
+				"needs": "Top stat: ATK/HP", "top": ["atk", "hp"]},
+	]},
+	"bell_warden": {"name": "Bell Warden", "species": "bell_warden", "into": [
+		{"sprite": "leaf_guardian", "name": "Leaf Guardian", "hint": "Sprouts beneath the ice",
+				"needs": "Top stat: WIS/HP", "top": ["wis", "hp"]},
+		{"sprite": "spirit_fox", "name": "Spirit Fox", "hint": "Metal that moves like mist",
+				"needs": "Top stat: DEF/SPEED", "top": ["def", "speed"]},
+	]},
+	"veil_spirit": {"name": "Veil Spirit", "species": "veil_spirit", "into": [
+		{"sprite": "leaf_guardian", "name": "Leaf Guardian", "hint": "Sprouts beneath the ice",
+				"needs": "Top stat: WIS/DEF", "top": ["wis", "def"]},
+		{"sprite": "falcon_god", "name": "Falcon God", "hint": "The sky bows to it",
+				"needs": "Top stat: SPEED/HP", "top": ["speed", "hp"]},
+	]},
+	"sand_bear": {"name": "Sand Bear", "species": "sand_bear", "into": [
+		{"sprite": "jackal_beast", "name": "Jackal Beast", "hint": "Rises in a red cloud",
+				"needs": "Top stat: HP/DEF", "top": ["hp", "def"]},
+		{"sprite": "spirit_monk", "name": "Spirit Monk", "hint": "A thousand hands, one calm",
+				"needs": "Top stat: ATK/MP", "top": ["atk", "mp"]},
+	]},
+	"twin_dog": {"name": "Twin Dog", "species": "twin_dog", "into": [
+		{"sprite": "phoenix", "name": "Phoenix", "hint": "Too hot to stay down",
+				"needs": "Top stat: INT/ATK", "top": ["int", "atk"]},
+		{"sprite": "falcon_god", "name": "Falcon God", "hint": "The sky bows to it",
+				"needs": "Top stat: SPEED/WIS", "top": ["speed", "wis"]},
+	]},
+	"sleeping_guardian": {"name": "Sleeping Guardian", "species": "sleeping_guardian", "into": [
+		{"sprite": "baboon", "name": "Baboon", "hint": "Old and wise, it mends",
+				"needs": "None of the others"},
+	]},
+	"snow_fox": {"name": "Snow Fox", "species": "snow_fox", "into": [
+		{"sprite": "baboon", "name": "Baboon", "hint": "Old and wise, it mends",
+				"needs": "None of the others"},
+	]},
+	"birdman": {"name": "Birdman", "species": "birdman", "into": [
+		{"sprite": "falcon_god", "name": "Falcon God", "hint": "The sky bows to it",
+				"needs": "Top stat: WIS/HP", "top": ["wis", "hp"]},
+		{"sprite": "phoenix", "name": "Phoenix", "hint": "Too hot to stay down",
+				"needs": "Top stat: DEF/INT", "top": ["def", "int"]},
+	]},
+	"needle_wyrm": {"name": "Needle Wyrm", "species": "needle_wyrm", "into": [
+		{"sprite": "serpent", "name": "Serpent", "hint": "Coils and will not let go",
+				"needs": "None of the others"},
+	]},
+	"yaldabaoth": {"name": "Yaldabaoth", "species": "yaldabaoth", "into": [
+		{"sprite": "serpent", "name": "Serpent", "hint": "Coils and will not let go",
+				"needs": "None of the others"},
+	]},
+}
+
+
 ## How Game.evolution_routes names growing from one monster into another.
 static func route_key(from: String, to: String) -> String:
 	return "%s>%s" % [from, to]
@@ -345,12 +444,13 @@ static func route_key(from: String, to: String) -> String:
 
 ## Every tree there is, the babies' first.
 static func all_trees() -> Dictionary:
-	return TREES.merged(ROOKIE_TREES).merged(CHALLENGER_TREES)
+	return TREES.merged(ROOKIE_TREES).merged(CHALLENGER_TREES).merged(VETERAN_TREES)
 
 
 ## What a sheet is and can grow into, {} if it grows into nothing.
 static func tree_of(sprite: String) -> Dictionary:
-	return TREES.get(sprite, ROOKIE_TREES.get(sprite, CHALLENGER_TREES.get(sprite, {})))
+	return TREES.get(sprite, ROOKIE_TREES.get(sprite, CHALLENGER_TREES.get(sprite,
+			VETERAN_TREES.get(sprite, {}))))
 
 
 ## The baby a sheet belongs to: itself if it is one, or the one whose line leads to
@@ -371,6 +471,10 @@ static func root_of(sprite: String) -> String:
 		for branch: Dictionary in CHALLENGER_TREES[challenger]["into"]:
 			if branch["sprite"] == sprite:
 				return root_of(challenger)
+	for veteran: String in VETERAN_TREES:
+		for branch: Dictionary in VETERAN_TREES[veteran]["into"]:
+			if branch["sprite"] == sprite:
+				return root_of(veteran)
 	return ""
 
 
@@ -379,7 +483,7 @@ static func grows(sprite: String) -> bool:
 	return not tree_of(sprite).is_empty()
 
 
-## The legends. Nothing grows into them yet.
+## The legends, grown from veterans.
 const LEGENDS: Array[String] = ["temple_cat", "spirit_fox", "leaf_guardian", "jackal_beast", "phoenix", "baboon", "serpent", "spirit_monk", "falcon_god"]
 
 

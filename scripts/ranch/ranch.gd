@@ -65,6 +65,7 @@ var monstropedia := Monstropedia.new()
 var calendar := CalendarScreen.new()
 var shop := ShopScreen.new()
 var achievement_screen := AchievementScreen.new()
+var options_screen := OptionsScreen.new()
 var module_menu := ModuleMenu.new()
 ## Opened from the globe, and goes back to it.
 var belt_menu := BeltMenu.new()
@@ -134,6 +135,7 @@ func _add_menus() -> void:
 	_add_menu(calendar, hud.calendar_pressed, "calendar")
 	_add_menu(shop, hud.shop_pressed, "shop")
 	_add_menu(achievement_screen, hud.achievements_pressed)
+	_add_menu(options_screen, hud.options_pressed)
 	_add_menu(module_menu, hud.modules_pressed)
 	_add_menu(belt_menu)
 
@@ -578,6 +580,7 @@ func _show_next_change() -> void:
 	add_child(evolution)
 	var title := "EVOLUTION" if change["what"].begins_with("Evolved") else "REINCARNATION"
 	evolution.finished.connect(_end_change)
+	evolution.covered.connect(critter.finish_change)
 	evolution.play(change["old"], critter.monster.sprite, title, change["what"],
 			critter.get_global_transform_with_canvas().origin, critter.monster.baby_tint)
 
@@ -622,29 +625,65 @@ func start_battle(fighters: Array[RaisedMonster], wild: Array, challenge := {}) 
 	_challenge = challenge
 	if not challenge.is_empty():
 		battle.wild_training = ChallengeData.training_of(challenge, Game.rank)
+		battle.reward = challenge["money"]
+		battle.money_before = Game.money
+		_prepare_rewards(challenge)
 	battle.return_requested.connect(func(won: bool) -> void:
 		Transition.change(_finish_battle.bind(won)))
 	get_tree().root.add_child(battle)
 
 
+## Tells the battle what a win would give, so its summary can show it before it is paid.
+func _prepare_rewards(challenge: Dictionary) -> void:
+	var rank := Game.rank
+	battle.medals_before = Game.medals.keys()
+	battle.medals_needed = ChallengeData.TITLE_MEDALS[rank] if rank < ChallengeData.TITLE_MEDALS.size() \
+			else ChallengeData.MASTER_MEDALS
+	if challenge.has("medal") and not Game.medals.has(challenge["id"]):
+		battle.medal_id = challenge["id"]
+		battle.medal_name = challenge["medal"]
+	if not challenge.get("title", false):
+		return
+	var next := rank + 1
+	battle.rank_up_to = next
+	var fights: Array[String] = []
+	for fight: Dictionary in ChallengeData.CHALLENGES:
+		if fight.get("rank", 0) == next and not fight.get("title", false):
+			fights.append(fight["name"])
+	var places: Array[String] = []
+	for place: Dictionary in HuntData.NODES.values():
+		if place.get("rank", 0) == next:
+			places.append(place["name"])
+	var for_buying: Array[String] = []
+	for table: Dictionary in [HuntData.GEAR, ModuleData.MODULES, RanchData.UPGRADES]:
+		for thing: Dictionary in table.values():
+			if thing.get("rank", 0) == next:
+				for_buying.append(thing["name"])
+	if RanchData.STATION_RANKS.values().has(next):
+		for_buying.append("Level 2 stations")
+	for station: String in RanchData.STATION_RANKS:
+		if RanchData.STATION_RANKS[station] == next and not station.ends_with("2"):
+			for_buying.append(station.capitalize())
+	battle.rank_up_lines.clear()
+	for entry: Array in [["Fights", fights], ["Hunting places", places], ["Shop", for_buying]]:
+		if not entry[1].is_empty():
+			battle.rank_up_lines.append("%s: %s" % [entry[0], ", ".join(entry[1])])
+	if battle.rank_up_lines.is_empty():
+		battle.rank_up_lines.append("Title matches get harder")
+	var goal := ChallengeData.TITLE_MEDALS[next] if next < ChallengeData.TITLE_MEDALS.size() else ChallengeData.MASTER_MEDALS
+	battle.rank_up_lines.append("Next goal: %d medals" % goal)
+
+
 func _finish_battle(won: bool) -> void:
-	var fighters := battle.challengers
-	var hurt := fighters.filter(func(m: RaisedMonster) -> bool: return m.injured)
-	var who := fighters[0].display_name() if fighters.size() == 1 else "Your team"
-	var message := "%s won!" % who
-	if not won:
-		message = "%s lost and is hurt" % who
-	elif hurt.size() == 1:
-		message = "%s won, but %s is hurt" % [who, hurt[0].display_name()]
-	elif hurt.size() > 1:
-		message = "%s won, but %d are hurt" % [who, hurt.size()]
+	# The summary in the arena has already told the result, so nothing is said here.
+	if won:
+		Game.count("wins")
 	if won and not _challenge.is_empty():
-		message += ". " + Game.win_challenge(_challenge)
+		Game.win_challenge(_challenge)
 	_challenge = {}
 	battle.queue_free()
 	battle = null
 	_show_ranch(true)
-	hud.say(message)
 
 
 # --- Evolutions -------------------------------------------------------------
@@ -692,6 +731,8 @@ func open_belt() -> void:
 
 ## Loads the place behind the loading bar, then goes there.
 func go_to_hunt(node_id: String) -> void:
+	if not HuntData.open(HuntData.NODES[node_id], Game.rank):
+		return
 	var steps: Array[Callable] = [Hunt.prepare.bind(node_id)]
 	Transition.change(start_hunt.bind(node_id), steps)
 
@@ -701,6 +742,7 @@ func start_hunt(node_id: String) -> void:
 	if battle != null or hunt != null:
 		return
 	globe.close()
+	Game.note_place(node_id)
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	_show_ranch(false)
 	hunt = Hunt.new()

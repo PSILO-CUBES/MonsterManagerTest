@@ -45,7 +45,7 @@ func _weep() -> void:
 		var damage := MonsterData.damage_for(caster.stats["wis" if by_wis else ("int" if by_int else "atk")], attack["dot"],
 				target.stats["wis" if by_int or by_wis else "def"])
 		arena.popup(target.position, MonsterData.shown(damage), Color.LIGHT_SKY_BLUE)
-		target.drain(damage)
+		target.drain(damage, caster)
 
 
 func _draw() -> void:

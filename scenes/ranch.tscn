@@ -59,17 +59,17 @@ horizontal_alignment = 1
 
 [node name="Clock" type="Control" parent="HUD"]
 offset_left = 15.0
-offset_top = 33.0
+offset_top = 10.0
 offset_right = 285.0
-offset_bottom = 69.0
+offset_bottom = 46.0
 mouse_filter = 2
 script = ExtResource("8_clock")
 
 [node name="Speed" type="Button" parent="HUD"]
 offset_left = 292.0
-offset_top = 33.0
+offset_top = 10.0
 offset_right = 352.0
-offset_bottom = 69.0
+offset_bottom = 46.0
 focus_mode = 0
 text = "x1"
 
@@ -210,6 +210,12 @@ custom_minimum_size = Vector2(240, 48)
 layout_mode = 2
 focus_mode = 0
 text = "Achievements"
+
+[node name="Options" type="Button" parent="HUD/ManageMenu/Items"]
+custom_minimum_size = Vector2(240, 48)
+layout_mode = 2
+focus_mode = 0
+text = "Options"
 
 [node name="SkipDay" type="Button" parent="HUD/ManageMenu/Items"]
 custom_minimum_size = Vector2(240, 48)

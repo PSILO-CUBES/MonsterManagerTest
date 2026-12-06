@@ -10,7 +10,9 @@ const WANDER := 4.5
 ## Half the width of a dirt path, in art pixels.
 const ROAD := 13
 
-enum Kind { GRASS, PATH, WATER, WALL, FACE, RAMP }
+enum Kind { GRASS, PATH, WATER, WALL, FACE, RAMP, VOID }
+## The open sky round floating islands, from the top of the map to the bottom.
+const SKY: Array[Color] = [Color("6fb8e8"), Color("a8dcf4")]
 
 
 ## `look` is from ThemeLooks, and `grass` the bare low ground, a
@@ -37,6 +39,8 @@ static func paint(terrain: Terrain, grass: Image, look: Dictionary) -> Image:
 						kind = Kind.WATER
 					"#":
 						kind = Kind.WALL
+					"_":
+						kind = Kind.VOID
 			kinds[y * cells.x + x] = kind
 			levels[y * cells.x + x] = terrain.level(cell)
 
@@ -105,21 +109,122 @@ static func paint(terrain: Terrain, grass: Image, look: Dictionary) -> Image:
 									color = tones[level][shades.get(color.to_rgba32(), 0)]
 						Kind.WATER:
 							if rim > SIDE / 2.0 - 3.0 and kinds[at] == Kind.WATER:
-								color = Color("5fcde4")
+								color = look["water"][3] if look.has("water") else Color("5fcde4")
 							else:
 								color = _water(x, y, lx, ly, kinds[up], kinds[down], kinds[left], kinds[right], look["earth"])
+								if look.has("water"):
+									color = _recolor(color, look["water"])
 						Kind.WALL:
 							color = _wall(x, y, lx, ly, kinds[up], kinds[down], kinds[left], kinds[right], look["wall"])
 						Kind.FACE:
 							color = _face(x, y, lx, ly, level, kinds[left], kinds[right], levels[left], levels[right], look)
 						Kind.RAMP:
 							color = _ramp(x, y, lx, ly, kinds[left], kinds[right])
+						Kind.VOID:
+							# Cut to the island's shape afterwards.
+							color = grass.get_pixel(x, y)
 					# Edges and shadows between heights, on ground you walk on.
 					if kind == Kind.GRASS or kind == Kind.PATH:
 						color = _relief(color, lx, ly, level, kinds, levels, up, left, right, look)
 					image.set_pixel(x, y, color)
 
+	_open_sky(image, grass, terrain, look)
 	return image
+
+
+## The sky where there is no ground. The islands get ragged, rounded shores, a
+## rocky rim, and their soil hanging underneath.
+static func _open_sky(image: Image, grass: Image, terrain: Terrain, look: Dictionary) -> void:
+	var cells := terrain.size
+	var solid := PackedByteArray()
+	solid.resize(cells.x * cells.y)
+	var any_sky := false
+	for y in cells.y:
+		for x in cells.x:
+			var open := terrain.thing(Vector2i(x, y)) == "_"
+			any_sky = any_sky or open
+			solid[y * cells.x + x] = 0 if open else 1
+	if not any_sky:
+		return
+	var soil: Array = look["island"]
+	var width := image.get_width()
+	var height := image.get_height()
+	var rough := _wander(width, height, 21)
+	var land := PackedByteArray()
+	land.resize(width * height)
+	for y in height:
+		var gy := float(y) / SIDE - 0.5
+		var y0 := clampi(floori(gy), 0, cells.y - 1)
+		var y1 := clampi(floori(gy) + 1, 0, cells.y - 1)
+		var fy := gy - floorf(gy)
+		for x in width:
+			var gx := float(x) / SIDE - 0.5
+			var x0 := clampi(floori(gx), 0, cells.x - 1)
+			var x1 := clampi(floori(gx) + 1, 0, cells.x - 1)
+			var fx := gx - floorf(gx)
+			# How much ground there is around, blended between the cells' middles.
+			var near := lerpf(lerpf(solid[y0 * cells.x + x0], solid[y0 * cells.x + x1], fx),
+					lerpf(solid[y1 * cells.x + x0], solid[y1 * cells.x + x1], fx), fy)
+			if near + (rough[y * width + x] - 128) / 128.0 * 0.28 > 0.44:
+				land[y * width + x] = 1
+	var clouds := _clouds(width, height)
+	for x in width:
+		# How far below the last ground this pixel is.
+		var below := 1000
+		var hang := 0
+		for y in height:
+			var i := y * width + x
+			if land[i] == 1:
+				below = 0
+				if solid[(y / SIDE) * cells.x + x / SIDE] == 0:
+					image.set_pixel(x, y, grass.get_pixel(x, y))
+				# The lip round the island.
+				var rim := 7
+				for reach in range(1, 7):
+					if x >= reach and land[i - reach] == 0 or x + reach < width and land[i + reach] == 0 							or y >= reach and land[i - reach * width] == 0 							or y + reach < height and land[i + reach * width] == 0:
+						rim = reach
+						break
+				if rim <= 2:
+					image.set_pixel(x, y, soil[2])
+				elif rim <= 4:
+					image.set_pixel(x, y, soil[0])
+				continue
+			below += 1
+			if below == 1:
+				hang = 12 + int(RoomPainter._hash(x / 5, y / SIDE) * 12.0 + RoomPainter._hash(x / 23, 7) * 14.0)
+			var color := SKY[0].lerp(SKY[1], snappedf(float(y) / height, 0.05))
+			if below <= hang:
+				color = soil[0] if below < 3 else soil[2] if below < 11 else soil[3] if below < 22 else soil[4]
+			elif clouds[i] > 0:
+				color = color.lerp(Color.WHITE, 0.75 if clouds[i] == 2 else 0.4)
+			image.set_pixel(x, y, color)
+
+
+## Puffy clouds, 2 where they are bright and 1 on their shaded bellies.
+static func _clouds(width: int, height: int) -> PackedByteArray:
+	var result := PackedByteArray()
+	result.resize(width * height)
+	var puffs := [Vector3(0, 0, 11), Vector3(13, -5, 14), Vector3(28, 1, 10), Vector3(-12, 3, 7)]
+	for row in height / 80 + 1:
+		for column in width / 130 + 1:
+			if RoomPainter._hash(column, row + 40) > 0.55:
+				continue
+			var at := Vector2(column * 130 + RoomPainter._hash(column, row) * 80.0,
+					row * 80 + RoomPainter._hash(row, column + 9) * 40.0)
+			for puff: Vector3 in puffs:
+				var middle := at + Vector2(puff.x, puff.y)
+				var r := int(puff.z)
+				for dy in range(-r, r + 1):
+					var y := int(middle.y) + dy
+					# Flat underneath.
+					if y < 0 or y >= height or y > at.y + 6:
+						continue
+					for dx in range(-r, r + 1):
+						var x := int(middle.x) + dx
+						if x >= 0 and x < width and dx * dx + dy * dy <= r * r:
+							var shade := 1 if y > at.y + 1 else 2
+							result[y * width + x] = maxi(result[y * width + x], shade)
+	return result
 
 
 ## Low bare grass with nothing but the same all round keeps what it was painted.
@@ -265,6 +370,13 @@ static func _water(x: int, y: int, lx: int, ly: int, up: int, down: int, left: i
 	return Color("3b6f9e") if RoomPainter._hash(x / 11, y / 6) > 0.18 else Color("386996")
 
 
+## Water in a place's own colours: lava, bog or ice.
+static func _recolor(color: Color, tones: Array) -> Color:
+	var usual := ["3b6f9e", "386996", "306082", "5fcde4", "cbdbfc"]
+	var at := usual.find(color.to_html(false))
+	return color if at < 0 else tones[at]
+
+
 ## A ridge of rock: its top, and its front where nothing of it lies below.
 static func _wall(x: int, y: int, lx: int, ly: int, up: int, down: int, left: int, right: int,
 		tones: Array) -> Color:
@@ -353,6 +465,6 @@ static func flower_spots(terrain: Terrain, flower: Vector2i, count: int, seed_of
 				spots.randi_range(0, area.y - flower.y - 1))
 		var cell := (at + flower / 2) / SIDE
 		if not terrain.is_ramp(cell) and not terrain.is_face(cell) \
-				and not terrain.thing(cell) in [",", "~", "#"]:
+				and not terrain.thing(cell) in [",", "~", "#", "_"]:
 			result.append(at)
 	return result

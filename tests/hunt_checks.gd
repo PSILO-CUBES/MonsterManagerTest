@@ -202,6 +202,8 @@ func _free_one():
 
 
 func _run() -> void:
+	# These count on easy baby Slimies; places have all sorts.
+	(func() -> void: load("res://scripts/hunt/hunt.gd").only = "slimie").call_deferred()
 	await process_frame
 	game = root.get_node("Game")
 	game.new_ranch()

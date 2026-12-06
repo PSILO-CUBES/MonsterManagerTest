@@ -42,7 +42,7 @@ func _drift() -> void:
 			continue
 		var damage := MonsterData.damage_for(caster.stats["int"], attack["dot"], target.stats["wis"])
 		arena.popup(target.position, MonsterData.shown(damage), Color.LIGHT_GREEN.lerp(Color.YELLOW, 0.5))
-		target.drain(damage)
+		target.drain(damage, caster)
 
 
 ## Small dark specks drifting about, with the edge of the hit at first.

@@ -42,7 +42,7 @@ func _physics_process(delta: float) -> void:
 		if not _touches(target):
 			continue
 		var damage := MonsterData.damage_for(caster.stats["int"], attack["dot"], target.stats["wis"])
-		target.ignite(damage, attack["burn"], attack["tick"])
+		target.ignite(damage, attack["burn"], attack["tick"], caster)
 
 
 func _drop() -> void:

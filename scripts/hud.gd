@@ -8,6 +8,19 @@ const WASD_CONTROLS := "WASD move   LMB/J attack   RMB/K ability   E ultimate   
 @onready var team_list: TeamList = $Team
 @onready var banner_label: Label = $Banner
 
+const DamageTracker := preload("res://scripts/damage_tracker.gd")
+const BattleSummary := preload("res://scripts/battle_summary.gd")
+
+## The live damage tally in the corner.
+var tracker := DamageTracker.new()
+## The sheet that comes up when a battle is over.
+var summary := BattleSummary.new()
+
+
+func _ready() -> void:
+	add_child(tracker)
+	add_child(summary)
+
 
 func refresh(arena: Arena) -> void:
 	var controls := WASD_CONTROLS if Game.wasd_controls else MOBA_CONTROLS
@@ -24,6 +37,13 @@ func refresh(arena: Arena) -> void:
 						arena.enemies.size(), Arena.enemy_scale, arena.ally_order.to_upper(),
 						switch_keys]
 	team_list.refresh(arena)
+	tracker.refresh(arena)
+
+
+## The result and who did most, instead of a banner.
+func show_summary(arena: Arena, won: bool, notes: String, money_before := 0, reward := 0) -> void:
+	summary.show_summary(arena, won, notes, money_before, reward)
+	tracker.visible = false
 
 
 func show_banner(text: String) -> void:
@@ -38,7 +58,7 @@ func offer_return(pressed: Callable) -> void:
 	button.name = "Return"
 	button.text = "Back to the ranch"
 	button.focus_mode = Control.FOCUS_NONE
-	button.position = Vector2(520.0, 490.0)
+	button.position = Vector2(520.0, summary.bottom() + 14.0)
 	button.size = Vector2(240.0, 56.0)
 	button.theme = RanchTheme.create()
 	button.visible = false

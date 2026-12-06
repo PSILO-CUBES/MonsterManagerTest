@@ -8,6 +8,7 @@ signal modules_pressed
 signal belt_pressed
 
 ## The globe's middle on screen, and its size in art pixels.
+const MonsterShade := preload("res://scripts/visuals/monster_shade.gd")
 const MIDDLE := Vector2(640.0, 348.0)
 const RADIUS := 80
 const PIXEL := 3
@@ -41,6 +42,10 @@ const BIOMES := {
 			"shore": Color("8a6f30"), "sparse": 0.25},
 	"snow": {"ground": Color("e6eef8"), "patch": Color("cbdbfc"), "detail": Color("ffffff"),
 			"shore": Color("9fc4d8"), "sparse": 0.4},
+	"caverns": {"ground": Color("5a5470"), "patch": Color("433f58"), "detail": Color("7cf0e0"),
+			"shore": Color("322c44"), "sparse": 0.55},
+	"sky_garden": {"ground": Color("95c64e"), "patch": Color("c0ec6e"), "detail": Color("ffffff"),
+			"shore": Color("a8dcf4"), "sparse": 0.4},
 }
 const GlobeShader := preload("res://scripts/hunt/globe.gdshader")
 
@@ -60,6 +65,13 @@ var _dragged := false
 var _last := Vector2.ZERO
 
 var belt_button := Button.new()
+var companion_button := Button.new()
+var companion_picker := PanelContainer.new()
+## What shows about a monster pointed at in the picker.
+var companion_info := PanelContainer.new()
+var companion_info_label := Label.new()
+const PICK := Vector2(80.0, 86.0)
+const PICKER_COLUMNS := 5
 
 
 func _ready() -> void:
@@ -108,6 +120,28 @@ func _ready() -> void:
 	belt_button.pressed.connect(func() -> void: belt_pressed.emit())
 	_screen.add_child(belt_button)
 
+	companion_button.position = Vector2(1172.0, 12.0)
+	companion_button.size = Vector2(92.0, 92.0)
+	companion_button.focus_mode = Control.FOCUS_NONE
+	companion_button.pressed.connect(func() -> void: companion_picker.visible = not companion_picker.visible)
+	_screen.add_child(companion_button)
+	companion_picker.visible = false
+	companion_picker.position = Vector2(1264.0, 110.0)
+	# Grows to the left, so that its right edge stays at the window's.
+	companion_picker.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	companion_picker.add_theme_stylebox_override("panel", _dark_box())
+	_screen.add_child(companion_picker)
+	companion_info.position = Vector2(1264.0, 640.0)
+	companion_info.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	companion_info.add_theme_stylebox_override("panel", _dark_box())
+	companion_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	companion_info.visible = false
+	companion_info_label.add_theme_font_size_override("font_size", RanchArt.SMALL)
+	companion_info_label.add_theme_color_override("font_color", Color("fff1d6"))
+	companion_info.add_child(companion_info_label)
+	_screen.add_child(companion_info)
+	_show_companion()
+
 	var first: Vector2 = HuntData.NODES.values()[0]["at"]
 	turn = deg_to_rad(first.x)
 	tilt = deg_to_rad(first.y)
@@ -132,7 +166,105 @@ static func prepare() -> void:
 		_map = ImageTexture.create_from_image(image)
 
 
+## The dark box with a wood edge the picker and its note stand in.
+func _dark_box() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("2b2b2b")
+	style.set_border_width_all(3)
+	style.border_color = Color("8f563b")
+	style.set_content_margin_all(8.0)
+	return style
+
+
+## Shows or hides the note at the bottom right: what is at the pointer.
+func _note(text: String) -> void:
+	companion_info_label.text = text
+	companion_info.visible = text != ""
+	# Just under the picker.
+	companion_info.reset_size()
+	companion_info.position = Vector2(1264.0 - companion_info.get_combined_minimum_size().x,
+			companion_picker.position.y + companion_picker.get_combined_minimum_size().y + 6.0)
+
+
+## The picture of a monster inside a button, feet at its lower middle.
+func _icon(button: Button, sprite: String, room: Vector2) -> void:
+	var fit := 0.8 * minf(1.0, 64.0 / SpriteData.SHEETS[sprite]["cell"])
+	var picture := Sprite2D.new()
+	MonsterShade.show_portrait(picture, sprite, Vector2(room.x / 2.0, room.y - 10.0), fit)
+	button.add_child(picture)
+
+
+## What its tooltip says: name, stage, stats and how it would help.
+static func companion_tip(monster: RaisedMonster) -> String:
+	var lines: Array[String] = ["%s - %s" % [monster.display_name(), monster.stage.capitalize()]]
+	var row := ""
+	for stat: String in MonsterData.STAT_NAMES:
+		row += "%s %d   " % [MonsterData.STAT_LABELS[stat], monster.stats[stat]]
+		if stat in ["mp", "def", "wis"]:
+			lines.append(row.strip_edges())
+			row = ""
+	lines.append(row.strip_edges())
+	lines.append("Helps by: " + HuntData.HELP_WORDS[HuntData.help_style(monster.stats)])
+	return "
+".join(lines)
+
+
+## Picks who comes hunting, from the monsters' pictures, or no one.
+func choose_companion(monster: RaisedMonster) -> void:
+	Game.companion = monster
+	companion_picker.visible = false
+	_note("")
+	_show_companion()
+
+
+func _show_companion() -> void:
+	if Game.companion != null and not Game.companion in Game.monsters:
+		Game.companion = null
+	for child in companion_button.get_children():
+		child.queue_free()
+	if Game.companion != null:
+		_icon(companion_button, Game.companion.sprite, companion_button.size)
+		companion_button.text = ""
+	else:
+		companion_button.text = "Hunt\nbuddy"
+	companion_button.add_theme_font_size_override("font_size", 16)
+	_fill_picker()
+
+
+func _fill_picker() -> void:
+	for child in companion_picker.get_children():
+		child.queue_free()
+	var grid := GridContainer.new()
+	grid.columns = PICKER_COLUMNS
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	companion_picker.add_child(grid)
+	var none := Button.new()
+	none.text = "None"
+	none.custom_minimum_size = PICK
+	none.focus_mode = Control.FOCUS_NONE
+	none.pressed.connect(choose_companion.bind(null))
+	none.mouse_entered.connect(_note.bind("Nobody comes along"))
+	none.mouse_exited.connect(_note.bind(""))
+	grid.add_child(none)
+	for monster: RaisedMonster in Game.monsters:
+		if not monster.hatched:
+			continue
+		var pick := Button.new()
+		pick.custom_minimum_size = PICK
+		pick.focus_mode = Control.FOCUS_NONE
+		pick.mouse_entered.connect(_note.bind(companion_tip(monster)))
+		pick.mouse_exited.connect(_note.bind(""))
+		pick.toggle_mode = false
+		if monster == Game.companion:
+			pick.modulate = Color("fbf236")
+		pick.pressed.connect(choose_companion.bind(monster))
+		_icon(pick, monster.sprite, PICK)
+		grid.add_child(pick)
+
+
 func open() -> void:
+	_show_companion()
 	if _map == null:
 		_map = ImageTexture.create_from_image(paint_map())
 	(_ball.material as ShaderMaterial).set_shader_parameter("map", _map)
@@ -205,7 +337,7 @@ func _turned() -> void:
 	for node_id: String in ids:
 		var mark := mark_of(node_id)
 		var button: Button = places[node_id]
-		button.visible = mark.z > IN_VIEW
+		button.visible = mark.z > IN_VIEW and HuntData.open(HuntData.NODES[node_id], Game.rank)
 		button.position = Vector2(mark.x - button.size.x / 2.0, mark.y + 15.0).round()
 		_screen.move_child(button, -1)
 	_pins.queue_redraw()
@@ -215,7 +347,7 @@ func _turned() -> void:
 func _draw_pins() -> void:
 	for node_id: String in HuntData.NODES:
 		var mark := mark_of(node_id)
-		if mark.z <= IN_VIEW:
+		if mark.z <= IN_VIEW or not HuntData.open(HuntData.NODES[node_id], Game.rank):
 			continue
 		var at := Vector2(mark.x, mark.y).round()
 		var fill := RanchArt.GOLD if HuntData.NODES[node_id].has("wild") else Color("cbdbfc")

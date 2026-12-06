@@ -35,6 +35,9 @@ var taps := 0
 var grew_from := ""
 ## What that grew from in turn, oldest first, for the kit it carries.
 var older_forms: Array[String] = []
+## How many times it has been reincarnated. A veteran needs RanchData.LEGEND_REBIRTHS
+## of them before it can grow into a legend.
+var reborn := 0
 ## Seconds spent as an egg.
 var brooded := 0.0
 ## Seconds lived since hatching.
@@ -55,6 +58,38 @@ var station_anchor := Vector2i.ZERO
 ## Seconds into the current repetition, or into being healed.
 var station_timer := 0.0
 var heal_timer := 0.0
+
+
+## What is kept of a monster when the game is saved: every variable of it above.
+const SAVED: Array[String] = ["species_id", "nickname", "sprite", "tint", "stats", "stage", "stage_stats",
+		"stage_since", "root", "baby_tint", "iv", "life_trained", "battles", "hatched", "taps", "grew_from",
+		"older_forms", "reborn", "brooded", "lived", "hp", "fullness", "injured", "dropping_in", "position",
+		"station_id", "station_anchor", "station_timer", "heal_timer"]
+
+
+func to_save() -> Dictionary:
+	var saved := {}
+	for name: String in SAVED:
+		var value: Variant = get(name)
+		saved[name] = value.duplicate() if value is Array or value is Dictionary else value
+	return saved
+
+
+## A monster from to_save(). What an older save did not have keeps its start value.
+static func from_save(saved: Dictionary) -> RaisedMonster:
+	var monster := RaisedMonster.new()
+	for name: String in SAVED:
+		if not saved.has(name):
+			continue
+		var value: Variant = saved[name]
+		var now: Variant = monster.get(name)
+		if now is Array:
+			now.assign(value)
+		elif now is Dictionary:
+			now.assign(value)
+		else:
+			monster.set(name, value)
+	return monster
 
 
 static func create_egg(entry: Dictionary) -> RaisedMonster:
@@ -188,6 +223,10 @@ func grow_up() -> String:
 	if days < 0 or days_in_stage() < days:
 		return ""
 	if EvolutionData.grows(sprite):
+		# A legend is out of reach of a natural life: a veteran that has not yet been
+		# reincarnated enough starts over instead.
+		if stage == "master" and reborn < RanchData.LEGEND_REBIRTHS:
+			return _reincarnate()
 		return _evolve()
 	return _reincarnate()
 
@@ -239,20 +278,20 @@ func _evolve() -> String:
 
 
 ## Back to a baby, with its individual values raised by what it trained this
-## life: the most trained stat gets IV_BONUS[0], the second IV_BONUS[1], the others
-## the last.
+## life, by how far up its line it got (RanchData.IV_BONUS).
 func _reincarnate() -> String:
 	var order: Array = MonsterData.STAT_NAMES.duplicate()
 	order.sort_custom(func(a: String, b: String) -> bool:
 			var left: float = life_trained.get(a, 0.0)
 			var right: float = life_trained.get(b, 0.0)
 			return left > right if left != right else MonsterData.STAT_NAMES.find(a) < MonsterData.STAT_NAMES.find(b))
+	var bonuses: Array = RanchData.IV_BONUS.get(stage, [])
+	var rest: int = RanchData.IV_REST.get(stage, 0)
 	for i in order.size():
 		var stat: String = order[i]
-		var bonus: int = RanchData.IV_BONUS[mini(i, RanchData.IV_BONUS.size() - 1)]
-		# Nothing trained in a stat means it gets only the smallest bonus.
-		if life_trained.get(stat, 0.0) <= 0.0:
-			bonus = RanchData.IV_BONUS[-1]
+		var bonus := rest
+		if i < bonuses.size():
+			bonus = bonuses[i] if life_trained.get(stat, 0.0) > 0.0 else rest
 		iv[stat] = mini(RanchData.IV_MAX, iv[stat] + bonus)
 	var was_named_so := nickname == _form_name()
 	sprite = root
@@ -261,6 +300,7 @@ func _reincarnate() -> String:
 	if was_named_so:
 		nickname = EvolutionData.TREES[root]["name"]
 	stage = "baby"
+	reborn += 1
 	grew_from = ""
 	older_forms.clear()
 	stats = _species_stats()
