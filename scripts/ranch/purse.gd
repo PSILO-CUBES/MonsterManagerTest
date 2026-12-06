@@ -31,7 +31,14 @@ static func paint_coin(canvas: CanvasItem, at: Vector2, radius := 11.0, bright :
 func _draw() -> void:
 	RanchArt.panel(self, Rect2(Vector2.ZERO, size - Vector2(0.0, 3.0)), RanchArt.PAPER, RanchArt.WOOD)
 	paint_coin(self, Vector2(26.0, 21.0))
-	RanchArt.text(self, str(Game.money), Vector2(106.0, 27.0), RanchArt.SMALL, RanchArt.INK)
+	_right(str(Game.money), 27.0)
 	var gem := RanchArt.icon("items/gem", 2)
 	draw_texture(gem, Vector2(26.0 - gem.get_width() / 2.0, 52.0 - gem.get_height() / 2.0).round())
-	RanchArt.text(self, str(Game.gems), Vector2(106.0, 57.0), RanchArt.SMALL, RanchArt.INK)
+	_right(str(Game.gems), 57.0)
+
+
+## Numbers line up on their right edge, so long ones grow to the left.
+func _right(what: String, y: float) -> void:
+	var edge := size.x - 16.0
+	var half := RanchArt.text_width(what, RanchArt.SMALL) / 2.0
+	RanchArt.text(self, what, Vector2(edge - half, y), RanchArt.SMALL, RanchArt.INK)

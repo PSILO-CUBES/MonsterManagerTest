@@ -26,7 +26,7 @@ func _run() -> void:
 	var limits := RanchData.stat_range("atk", m.stage_stats["atk"], m.stage)
 	m.stats["atk"] = limits.y
 	_check(m.training_capped(), "atk at its cap: the post warns")
-	var said := m.train_rep("post", 1.0)
+	var said := m.train_rep("post", 1.0, 0.5)
 	_check("At its limit!" in said, "the rep says so: %s" % [said])
 	m.stats["atk"] = limits.y - 5
 	_check(not m.training_capped(), "below the cap: no warning")

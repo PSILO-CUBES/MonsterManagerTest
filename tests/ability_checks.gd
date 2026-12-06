@@ -53,11 +53,11 @@ func _run() -> void:
 	var middle: Vector2 = floor_shape.CENTER
 
 	var zygot = _spawn("pip", 0, middle + Vector2(-500, 0), "zygot")
-	zygot.gain_mp(10.0)
+	zygot.gain_mp(1000.0)
 	_check(zygot.mp == 0.0 and not zygot.try_special(Vector2.RIGHT), "Zygot has no ability")
 	_check(zygot.special_problem() == "no ability", "and it says so")
 	var ember = _spawn("embereen", 0, middle + Vector2(-500, 200), "embereen")
-	ember.gain_mp(10.0)
+	ember.gain_mp(1000.0)
 	_check(ember.try_special(Vector2.RIGHT) and ember.attack["id"] == "fire_rush", "Embereen lights up")
 	await _frames(30)
 	_check(ember.is_hasted() and ember.state == 0, "and is hasted, free to move")
@@ -66,7 +66,7 @@ func _run() -> void:
 	var near = _spawn("gablino", 1, middle + Vector2(200, 40), "gablino")
 	var far = _spawn("gablino", 1, middle + Vector2(200, 250), "gablino")
 	_check(lopper.special_problem() == "not charged", "the slam needs MP")
-	lopper.gain_mp(20.0)
+	lopper.gain_mp(1000.0)
 	_check(lopper.try_special(Vector2(200, 0)), "Lopper jumps")
 	await _frames(24)
 	_check(lopper.is_leaping() and lopper.visual.position.y < -40.0 and near.hp == near.max_hp, "halfway it is in the air and has hit nobody")
@@ -81,7 +81,8 @@ func _run() -> void:
 	_check(far.hp == far.max_hp and far.state == 0, "who is further off is not")
 	await _frames(60)
 	_check(near.state == 0, "the stagger ends")
-	_check(lopper.mp >= 10.0 and not lopper.try_special(Vector2.RIGHT) and lopper.special_problem().ends_with(" s"), "MP left, but it has to wait: " + lopper.special_problem())
+	lopper.mp = lopper.max_mp
+	_check(lopper.mp >= lopper.special_cost() and not lopper.try_special(Vector2.RIGHT) and lopper.special_problem().ends_with(" s"), "MP left, but it has to wait: " + lopper.special_problem())
 	await _frames(60 * 11)
 	_check(not lopper.special_ready(), "still waiting after 13 s")
 	await _frames(60 * 3)
@@ -94,7 +95,7 @@ func _run() -> void:
 	await _frames(55)
 	_check(lopper.position.distance_to(lopper.landing) < 5.0, "it lands where the shadow was")
 	lopper._special_cooldown = 0.0
-	lopper.mp = 10.0
+	lopper.mp = lopper.max_mp
 	lopper.position = middle + Vector2(-400, -300)
 	await _frames(60)
 	var start: Vector2 = lopper.position
@@ -148,7 +149,7 @@ func _shots_fly(data, middle: Vector2) -> void:
 	var expected: float = data.damage_for(8, 1.0, 2)
 	_check(is_equal_approx(near.max_hp - near.hp, expected), "it hits with INT against WIS: %.0f" % (near.max_hp - near.hp))
 	_check(behind.hp == behind.max_hp and arena.shots.is_empty(), "only the first one it touches")
-	_check(absf(sealeon.mp - data.MP_PER_HIT) < 0.01, "a hit gives MP")
+	_check(absf(sealeon.mp - sealeon.max_mp * data.MP_SHARE_PER_HIT) < 0.01, "a hit gives MP")
 	await _frames(30)
 	_check(sealeon.try_attack(Vector2.LEFT) and not sealeon.try_attack(Vector2.LEFT), "it shoots again")
 	await _frames(35)
@@ -194,14 +195,14 @@ func _shots_fly(data, middle: Vector2) -> void:
 	expected = data.damage_for(10, 2.7, 2)
 	_check(is_equal_approx(far.max_hp - far.hp, expected), "and hits from 700 px away: %.0f" % (far.max_hp - far.hp))
 	var skopt = _spawn("skopt", 0, middle + Vector2(-400, 200), "skopt")
-	skopt.mp = 10.0
+	skopt.mp = skopt.max_mp
 	await _frames(30)
 	skopt.try_special(Vector2.RIGHT)
 	await _frames(5)
 	_check(skopt.art.pose == "cast", "its special has a pose of its own")
 	await _shot("cast")
 	sealeon = _spawn("sealeon", 0, middle, "sealeon")
-	sealeon.mp = 10.0
+	sealeon.mp = sealeon.max_mp
 	sealeon.try_special(Vector2.RIGHT)
 	await _frames(5)
 	_check(sealeon.art.pose == "train", "one without it keeps the usual")
@@ -253,7 +254,7 @@ func _slimies(data, middle: Vector2) -> void:
 	var shroomie = _spawn("shroomie", 0, middle, "shroomie")
 	var one = _spawn("brainy", 1, middle + Vector2(250, 0), "brainy")
 	var two = _spawn("brainy", 1, middle + Vector2(310, 0), "brainy")
-	shroomie.gain_mp(10.0)
+	shroomie.gain_mp(1000.0)
 	shroomie.try_special(Vector2(250, 0))
 	await _frames(50)
 	_check(one.hp == one.max_hp, "the spore shower is slow to land")
@@ -270,7 +271,7 @@ func _slimies(data, middle: Vector2) -> void:
 	var first = _spawn("lopper", 1, brainy.position + Vector2(65, -85), "lopper")
 	var second = _spawn("lopper", 1, brainy.position + Vector2(195, 85), "lopper")
 	var aside = _spawn("lopper", 1, brainy.position + Vector2(65, 110), "lopper")
-	brainy.gain_mp(10.0)
+	brainy.gain_mp(1000.0)
 	brainy.try_special(Vector2.RIGHT)
 	await _frames(150)
 	var wave: float = data.damage_for(10, data.ATTACKS["mind_wave"]["damage"], 7)
@@ -282,10 +283,10 @@ func _slimies(data, middle: Vector2) -> void:
 	var prey = _spawn("pip", 0, middle + Vector2(200, 0), "zygot")
 	prey.max_hp = 100000.0
 	prey.hp = 100000.0
-	shroomie.mp = 10.0
+	shroomie.mp = shroomie.max_mp
 	shroomie.brain = load("res://scripts/brains/enemy_brain.gd").new(arena)
 	await _frames(60 * 4)
-	_check(shroomie.mp < 10.0 or prey.hp < prey.max_hp, "a wild one uses its special")
+	_check(shroomie.mp < shroomie.max_mp or prey.hp < prey.max_hp, "a wild one uses its special")
 
 
 func _claws(data, middle: Vector2) -> void:
@@ -303,7 +304,7 @@ func _claws(data, middle: Vector2) -> void:
 		var both: float = quick + (data.damage_for(9, data.ATTACKS["claw_second"]["damage"], 6) if stays else 0.0)
 		_check(is_equal_approx(foe.max_hp - foe.hp, both), ("the second follows and hits harder" if stays else "and can be got away from") + ": %.1f" % (foe.max_hp - foe.hp))
 		if stays:
-			_check(is_equal_approx(teddy.mp, 5.0), "both together give the MP of one hit")
+			_check(is_equal_approx(teddy.mp, teddy.max_mp * data.MP_SHARE_PER_HIT), "both together give the MP of one hit")
 
 
 func _slash_shape(data) -> void:
@@ -325,7 +326,7 @@ func _moon(data, middle: Vector2) -> void:
 	luna.hp = 10.0
 	friend.hp = 5.0
 	foe.hp = 20.0
-	luna.gain_mp(10.0)
+	luna.gain_mp(1000.0)
 	luna.try_special(Vector2.RIGHT)
 	await _frames(70)
 	await _shot("moonlight")
@@ -338,7 +339,7 @@ func _tears(data, middle: Vector2) -> void:
 	_clear()
 	var sob = _spawn("sob", 0, middle, "sob")
 	var foe = _spawn("brainy", 1, middle + Vector2(300, 0), "brainy")
-	sob.gain_mp(10.0)
+	sob.gain_mp(1000.0)
 	sob.try_special(Vector2.RIGHT)
 	await _frames(40)
 	_check(foe.hp == foe.max_hp, "Sob's tears miss who is far")
@@ -357,7 +358,7 @@ func _mine(data, middle: Vector2) -> void:
 	var shellter = _spawn("shellter", 0, middle, "shellter")
 	var one = _spawn("brainy", 1, middle + Vector2(300, 0), "brainy")
 	var two = _spawn("brainy", 1, middle + Vector2(300, 60), "brainy")
-	shellter.gain_mp(20.0)
+	shellter.gain_mp(1000.0)
 	shellter.try_special(Vector2.RIGHT)
 	await _frames(60)
 	shellter.position = middle + Vector2(-200, 0)
@@ -378,7 +379,7 @@ func _surge(middle: Vector2) -> void:
 	_clear()
 	var jadkin = _spawn("jadkin", 0, middle, "jadkin")
 	var walk: float = jadkin.move_speed
-	jadkin.gain_mp(20.0)
+	jadkin.gain_mp(1000.0)
 	jadkin.try_special(Vector2.RIGHT)
 	await _frames(40)
 	_check(is_equal_approx(jadkin.stats["atk"], 8 * 1.4) and jadkin.move_speed > walk, "Jadkin powers up: ATK %.1f, %.0f px/s" % [jadkin.stats["atk"], jadkin.move_speed])
@@ -391,7 +392,7 @@ func _flash(data, middle: Vector2) -> void:
 	_clear()
 	var skopt = _spawn("skopt", 0, middle, "skopt")
 	var foe = _spawn("brainy", 1, middle + Vector2(0, 80), "brainy")
-	skopt.gain_mp(10.0)
+	skopt.gain_mp(1000.0)
 	skopt.try_special(Vector2.RIGHT)
 	await _frames(24)
 	_check(foe.is_knocked(), "Skopt's light burst staggers")
@@ -404,7 +405,7 @@ func _bide(middle: Vector2) -> void:
 	_clear()
 	var helmer = _spawn("helmer", 0, middle, "helmer")
 	var foe = _spawn("brainy", 1, middle + Vector2(90, 0), "brainy")
-	helmer.gain_mp(10.0)
+	helmer.gain_mp(1000.0)
 	helmer.try_special(Vector2.RIGHT)
 	await _frames(20)
 	helmer.receive_hit(5.0, true)
@@ -416,7 +417,7 @@ func _bide(middle: Vector2) -> void:
 	await _shot("bide")
 	await _frames(90)
 	_check(is_equal_approx(foe.max_hp - foe.hp, 20.0), "and gives back two and a half times: %.1f" % (foe.max_hp - foe.hp))
-	helmer.mp = 10.0
+	helmer.mp = helmer.max_mp
 	await _frames(60)
 	helmer.try_special(Vector2.RIGHT)
 	await _frames(10)
@@ -429,7 +430,7 @@ func _bite(data, middle: Vector2) -> void:
 	var croc = _spawn("croc", 0, middle, "croc")
 	var foe = _spawn("brainy", 1, middle + Vector2(130, 0), "brainy")
 	croc.hp = 20.0
-	croc.gain_mp(10.0)
+	croc.gain_mp(1000.0)
 	croc.try_special(Vector2.RIGHT)
 	var walked := 0
 	while croc.state == 1:
@@ -448,7 +449,7 @@ func _kicks(data, middle: Vector2) -> void:
 	_clear()
 	var loko = _spawn("loko", 0, middle, "loko")
 	var foe = _spawn("brainy", 1, middle + Vector2(55, 0), "brainy")
-	loko.gain_mp(10.0)
+	loko.gain_mp(1000.0)
 	loko.try_special(Vector2.RIGHT)
 	await _frames(100)
 	var first: float = data.damage_for(10, data.ATTACKS["double_kick"]["damage"], 6)
@@ -461,7 +462,7 @@ func _guard(data, middle: Vector2) -> void:
 	_clear()
 	var steeli = _spawn("steeli", 0, middle, "steeli")
 	var foe = _spawn("lopper", 1, middle + Vector2(50, 0), "lopper")
-	steeli.gain_mp(10.0)
+	steeli.gain_mp(1000.0)
 	steeli.try_special(Vector2.RIGHT)
 	await _frames(60)
 	await _shot("guard")
@@ -478,7 +479,7 @@ func _trail_and_life(middle: Vector2) -> void:
 	var maaph = _spawn("maaph", 0, middle, "maaph")
 	var friend = _spawn("pip", 0, middle + Vector2(0, 300), "zygot")
 	var foe = _spawn("brainy", 1, middle + Vector2(0, -300), "brainy")
-	maaph.gain_mp(10.0)
+	maaph.gain_mp(1000.0)
 	maaph.try_special(Vector2.RIGHT)
 	await _frames(40)
 	friend.position = middle
@@ -510,7 +511,7 @@ func _babies(data, middle: Vector2) -> void:
 	var zygot = _spawn("pip", 0, middle, "zygot")
 	var foe = _spawn("brainy", 1, middle + Vector2(65, 0), "brainy")
 	zygot.try_attack(Vector2.RIGHT)
-	await _frames(40)
+	await _frames(75)
 	_check(foe.hp < foe.max_hp and zygot.position.x < middle.x and zygot.state == 0, "Zygot taps and hops back: %.0f px" % (zygot.position.x - middle.x))
 
 	_clear()
@@ -565,7 +566,7 @@ func _fire(data, middle: Vector2) -> void:
 	var ember = _spawn("embereen", 0, middle, "embereen")
 	var foe = _spawn("gablino", 1, middle + Vector2(0, 300), "gablino")
 	var friend = _spawn("pip", 0, middle + Vector2(0, -300), "zygot")
-	ember.gain_mp(10.0)
+	ember.gain_mp(1000.0)
 	ember.try_special(Vector2.RIGHT)
 	await _frames(15)
 	# Walk a square round, the trail following.
@@ -596,7 +597,7 @@ func _vine(data, middle: Vector2) -> void:
 	var keewee = _spawn("keewee", 0, middle, "keewee")
 	var near = _spawn("gablino", 1, middle + Vector2(260, 0), "gablino")
 	var behind = _spawn("gablino", 1, middle + Vector2(320, 0), "gablino")
-	keewee.gain_mp(10.0)
+	keewee.gain_mp(1000.0)
 	keewee.hp = 20.0
 	_check(keewee.try_special(Vector2.RIGHT) and keewee.attack["id"] == "vine", "Keewee throws its vine")
 	await _frames(25)
@@ -623,7 +624,7 @@ func _vine(data, middle: Vector2) -> void:
 	_clear()
 	keewee = _spawn("keewee", 0, middle, "keewee")
 	near = _spawn("gablino", 1, middle + Vector2(200, 90), "gablino")
-	keewee.gain_mp(10.0)
+	keewee.gain_mp(1000.0)
 	keewee.hp = 20.0
 	keewee.try_special(Vector2.RIGHT)
 	await _frames(90)
@@ -632,7 +633,8 @@ func _vine(data, middle: Vector2) -> void:
 	_spawn("gablino", 1, middle + Vector2(0, 400), "gablino")
 	near.position = middle + Vector2(100, 0)
 	near.hp = 1.0
-	keewee.gain_mp(10.0)
+	await _frames(60)
+	keewee.gain_mp(1000.0)
 	keewee.try_special(Vector2.RIGHT)
 	await _frames(60)
 	_check(near.is_down() and is_equal_approx(keewee.hp, 21.0) and arena.units.get_children().all(func(n) -> bool: return n is CharacterBody2D), "one it knocks out is let go, and heals what it took")
@@ -647,7 +649,7 @@ func _field(data, middle: Vector2) -> void:
 	var sealeon = _spawn("sealeon", 0, middle, "sealeon")
 	var friend = _spawn("pip", 0, middle + Vector2(0, 400), "zygot")
 	var foe = _spawn("gablino", 1, middle + Vector2(0, -400), "gablino")
-	sealeon.gain_mp(10.0)
+	sealeon.gain_mp(1000.0)
 	_check(sealeon.try_special(Vector2(200, 0)) and sealeon.attack["id"] == "bubble_field", "Sealeon throws a bubble field")
 	await _frames(35)
 	var bubbles := _bubbles()
@@ -678,7 +680,7 @@ func _field(data, middle: Vector2) -> void:
 	_check(_bubbles().is_empty(), "and gone after 8")
 
 	sealeon.position = middle + Vector2(840, 0)
-	sealeon.gain_mp(10.0)
+	sealeon.gain_mp(1000.0)
 	sealeon.try_special(Vector2(300, 0))
 	await _frames(35)
 	var floor_shape = load("res://scripts/arena_floor.gd")
@@ -691,7 +693,7 @@ func _field(data, middle: Vector2) -> void:
 		foe = _spawn("gablino", 1, middle + Vector2(230, 0), "gablino")
 		if hurt:
 			friend.hp = 6.0
-		sealeon.gain_mp(10.0)
+		sealeon.gain_mp(1000.0)
 		sealeon.brain = load("res://scripts/brains/ally_brain.gd").new(arena)
 		var wait := 0
 		while sealeon.mp >= 10.0 and wait < 300:

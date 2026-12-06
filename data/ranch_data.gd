@@ -304,7 +304,22 @@ const POTENTIAL := {
 	"legend": {"up": 24, "down": 12},
 }
 ## HP counts in threes: three HP for every point of another stat, in training and IVs.
-const POTENTIAL_SCALE := {"hp": 3.0}
+const POTENTIAL_SCALE := {"hp": 2.3}
+## All the training a stage allows, across every stat, as this many stats' worth of room:
+## you can fill a stat or two and the rest has to wait for another stage.
+const TOTAL_SHARE := 3.0
+## A station's gain is rolled between these shares of what it lists.
+const GAIN_LOW := 0.5
+const GAIN_HIGH := 1.5
+
+
+static func total_room(stage: String) -> float:
+	return POTENTIAL[stage]["up"] * TOTAL_SHARE
+
+
+## The lowest and highest a station may give of a stat it lists at `base`.
+static func gain_range(base: int) -> Vector2i:
+	return Vector2i(maxi(1, roundi(base * GAIN_LOW)), maxi(1, roundi(base * GAIN_HIGH)))
 
 # --- Days ---
 
@@ -460,5 +475,10 @@ static func effect_text(station_id: String) -> String:
 		return "Heals HP"
 	var parts: Array[String] = []
 	for stat: String in station["gains"]:
-		parts.append("%+d %s" % [station["gains"][stat], MonsterData.STAT_LABELS[stat]])
+		var base: int = station["gains"][stat]
+		if base > 0:
+			var span := gain_range(base)
+			parts.append("+%d~%d %s" % [span.x, span.y, MonsterData.STAT_LABELS[stat]])
+		else:
+			parts.append("%+d %s" % [base, MonsterData.STAT_LABELS[stat]])
 	return " ".join(parts)

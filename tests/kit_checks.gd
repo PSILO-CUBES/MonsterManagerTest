@@ -24,6 +24,9 @@ func _frames(n: int) -> void:
 func _spawn(id: String, team: int, at: Vector2, sprite: String):
 	var one = arena._spawn_monster(id, team, at, 1.0)
 	one.show_art(sprite)
+	# Hits are harder now; keep test monsters alive so they only check what they test.
+	one.max_hp = maxf(one.max_hp, 500.0)
+	one.hp = one.max_hp
 	(arena.team if team == 0 else arena.enemies).append(one)
 	return one
 
@@ -322,10 +325,12 @@ func _run() -> void:
 	var snoobb = _spawn("snoobb", 0, middle + Vector2(-200, 0), "snoobb")
 	var under = _spawn("gablino", 1, middle + Vector2(60, 0), "gablino")
 	under.data["passives"] = []
+	under.max_hp = 400.0
+	under.hp = 400.0
 	snoobb.mp = snoobb.max_mp
 	_check(snoobb.try_special(Vector2(220, 0)), "Snoobb jumps")
 	await _frames(80)
-	_check(under.hp < under.max_hp and under.position.x > middle.x + 120.0 and under.state == 5, "and flattens and throws who is there: %s" % (under.position - middle))
+	_check(under.hp < under.max_hp and under.position.x > middle.x + 120.0 and under.state == 5, "and flattens and throws who is there: %s hp %.1f/%.1f state %s snoobb %s" % [under.position - middle, under.hp, under.max_hp, under.state, snoobb.state])
 	var brute: Dictionary = data.kit_for("crasher", "gablino")
 	_check(brute["attack"] == "bite" and brute["special"] == "rampage" and brute["passives"] == ["thorns_2"], "Crasher: bite, Rampage, better thorns")
 	var thing: Dictionary = data.kit_for("abomination", "skopt")

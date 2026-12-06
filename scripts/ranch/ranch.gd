@@ -1010,7 +1010,7 @@ func _update_hover() -> void:
 	if is_instance_valid(selected):
 		selected.highlighted = true
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND \
-			if item != null or critter != null else Input.CURSOR_ARROW)
+			if item != null or critter != null or hud.card.hover_tab != "" else Input.CURSOR_ARROW)
 
 
 func _exit_tree() -> void:
@@ -1019,6 +1019,7 @@ func _exit_tree() -> void:
 
 
 func _update_card() -> void:
+	hud.card.hover_at(Vector2(-1000.0, -1000.0) if _menu_open() else _mouse)
 	if _menu_open():
 		hud.hide_card()
 		return

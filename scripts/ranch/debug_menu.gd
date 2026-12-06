@@ -219,7 +219,25 @@ func _ready() -> void:
 	reveal.toggled.connect(func(on: bool) -> void:
 		Game.reveal_evolutions = on
 		reveal.text = "Reveal evolutions: " + ("on" if on else "off"))
+	var cheats := HBoxContainer.new()
+	cheats.alignment = BoxContainer.ALIGNMENT_CENTER
+	cheats.add_theme_constant_override("separation", 8)
+	rows.add_child(cheats)
+	var trips := _skin_button(cheats)
+	trips.toggle_mode = true
+	trips.toggled.connect(func(on: bool) -> void:
+		RaisedMonster.unlimited_trips = on
+		trips.text = "Infinite trips: " + ("on" if on else "off"))
+	var credits := _skin_button(cheats)
+	credits.toggle_mode = true
+	credits.toggled.connect(func(on: bool) -> void:
+		Game.infinite_credits = on
+		credits.text = "Infinite credits: " + ("on" if on else "off"))
 	visibility_changed.connect(func() -> void:
+		trips.set_pressed_no_signal(RaisedMonster.unlimited_trips)
+		trips.text = "Infinite trips: " + ("on" if RaisedMonster.unlimited_trips else "off")
+		credits.set_pressed_no_signal(Game.infinite_credits)
+		credits.text = "Infinite credits: " + ("on" if Game.infinite_credits else "off")
 		reveal.set_pressed_no_signal(Game.reveal_evolutions)
 		reveal.text = "Reveal evolutions: " + ("on" if Game.reveal_evolutions else "off")
 		island.text = "Island: " + ThemeData.SKINS[Game.island_theme]

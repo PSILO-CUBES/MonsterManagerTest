@@ -41,6 +41,8 @@ var rows: Array = []
 var pinned := false
 ## The page the tabs picked.
 var tab := "stats"
+## The tab the mouse is over, "" if none.
+var hover_tab := ""
 var _monster: RaisedMonster
 ## What the panel shows of a monster: "stats", "care" (held Shift) or "kit" (held Ctrl).
 var _page := "stats"
@@ -147,7 +149,7 @@ static func monster_rows(monster: RaisedMonster, target: String) -> Array:
 			value = "%d/%s" % [int(monster.hp), value]
 		if Game.upgrades.has("iv_reader") and monster.iv.get(stat, 0) > 0:
 			value += " (iv %d)" % monster.iv[stat]
-		result.append([MonsterData.STAT_LABELS[stat], value, "%+d" % change if change != 0 else ""])
+		result.append([MonsterData.STAT_LABELS[stat], value, "%+d" % change if change != 0 else "", monster.stat_fill(stat)])
 	return result
 
 
@@ -284,6 +286,7 @@ func _draw() -> void:
 	var left := PAD
 	if not _wide():
 		_draw_portrait()
+		_draw_total(Rect2(PAD + 6.0, y + MIDDLE_HEIGHT - 33.0, PORTRAIT_WIDTH - 12.0, 30.0))
 		left = PAD + PORTRAIT_WIDTH + GAP
 	var width := WIDTH - PAD - left
 	for i in rows.size():
@@ -310,11 +313,25 @@ func tab_list() -> Array[Dictionary]:
 	return tabs
 
 
+## Told where the mouse is on the screen: lights the tab under it.
+func hover_at(point: Vector2) -> void:
+	var over := ""
+	if visible and pinned and _monster != null:
+		for entry in tab_list():
+			if entry["rect"].has_point(point - global_position):
+				over = entry["id"]
+	if over != hover_tab:
+		hover_tab = over
+		queue_redraw()
+
+
 func _draw_tabs() -> void:
 	for entry in tab_list():
 		var rect: Rect2 = entry["rect"]
 		var on: bool = entry["id"] == tab
-		RanchArt.panel(self, rect, Color("df7126") if on else RanchArt.PAPER, Color("8f4a24") if on else RanchArt.WOOD)
+		var lit: bool = entry["id"] == hover_tab and not on
+		RanchArt.panel(self, rect, Color("df7126") if on else (Color("ffe3b0") if lit else RanchArt.PAPER),
+				Color("8f4a24") if on else (Color("df7126") if lit else RanchArt.WOOD))
 		RanchArt.text(self, entry["text"], rect.get_center() + Vector2(0.0, 8.0), RanchArt.SMALL,
 				WHITE if on else RanchArt.INK, RanchArt.INK if on else Color.TRANSPARENT)
 		if entry["id"] == "trip" and _monster.can_expedition():
@@ -399,12 +416,32 @@ func _draw_row(row: Array, area: Rect2) -> void:
 		edge = Color("d95763")
 		ink = Color("ffb0a0")
 	RanchArt.panel(self, area, fill, edge)
-	var baseline := area.position.y + 21.0
+	var baseline := area.position.y + (19.0 if row.size() > 3 else 21.0)
 	_write(row[0], area.position.x + 9.0, baseline, ink, RanchArt.INK)
 	# A monster's values leave a column free for the changes beside them.
 	var value_end := area.end.x - (48.0 if _monster != null and not _wide() else 9.0)
 	_write_to(row[1], value_end, baseline, WHITE)
 	_write_to(change, area.end.x - 9.0, baseline, ink)
+	if row.size() > 3:
+		_draw_bar(Rect2(area.position.x + 9.0, area.end.y - 5.0, area.size.x - 18.0, 2.0), row[3])
+
+
+## A thin bar, filled from the left; the fuller, the redder.
+func _draw_bar(area: Rect2, share: float) -> void:
+	draw_rect(area, Color("1d2420"))
+	var color := Color("8bd450").lerp(Color("d95763"), clampf((share - 0.6) / 0.4, 0.0, 1.0))
+	draw_rect(Rect2(area.position, Vector2(area.size.x * clampf(share, 0.0, 1.0), area.size.y)), color)
+
+
+## How much of this stage's training room is used, over all stats.
+func _draw_total(area: Rect2) -> void:
+	if _monster == null or rows.is_empty() or rows[0].size() < 4:
+		return
+	var room := RanchData.total_room(_monster.stage)
+	var used := minf(_monster.stage_used_total(), room)
+	RanchArt.panel(self, area, Color("4b692f"), Color("323c39"))
+	_write("Train %d/%d" % [roundi(used), roundi(room)], area.position.x + 9.0, area.position.y + 16.0, RanchArt.PAPER, RanchArt.INK)
+	_draw_bar(Rect2(area.position.x + 9.0, area.end.y - 8.0, area.size.x - 18.0, 3.0), used / room)
 
 
 ## Small text starting at x.

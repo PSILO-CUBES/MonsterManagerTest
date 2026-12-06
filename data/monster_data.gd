@@ -511,7 +511,8 @@ const MONSTERS := {
 # cloud:  a cloud left "throw" ahead for this many seconds. It hits those in it once by
 #         "damage" as it appears, then drains them by "dot" every "tick" seconds.
 # light:  a small dash: no shake of the view when it hits.
-# mp:     what a basic hit gives, in place of MP_PER_HIT.
+# mp:     what a basic hit gives, as the share of the usual MP_SHARE_PER_HIT it gives times
+#         this over 5 (so 2.0 gives two fifths of it).
 const ATTACKS := {
 	"swipe": {"shape": "arc", "range": 62.0, "angle": 110.0,
 			"windup": 0.12, "strike": 0.10, "recover": 0.26, "damage": 1.0},
@@ -832,11 +833,26 @@ const PLATING_SHARE := 0.5        # of what its defence stops, saved up
 const PLATING_AT := 0.12          # of max HP saved sets off the blast
 const PLATING_RANGE := 130.0
 
-# Specials. MP starts empty and fills when a basic attack hits, two hits to a
-# special, up to the mp stat, so 20 MP holds two specials.
+# Specials. MP starts empty and a basic hit that lands fills a share of the mp stat, up to
+# the stat: the bigger the pool, the more often it can cast. An ability costs what it is
+# worth, but never more than the whole pool. SPECIAL_COST is the cheapest an ability gets.
 const SPECIAL_COST := 10.0
-const MP_PER_HIT := 5.0
-const ULTIMATE_COST := 20.0
+const MP_SHARE_PER_HIT := 0.3
+const DEFAULT_SPECIAL_COST := 16.0
+const DEFAULT_ULTIMATE_COST := 30.0
+const ABILITY_COSTS := {
+	# Quick or small.
+	"double_kick": 12.0, "rush": 12.0, "iron_guard": 12.0, "tears": 12.0, "vine": 12.0,
+	"fire_rush": 12.0, "haste_trail": 12.0, "foretell": 12.0,
+	# Heavy hitters and big effects.
+	"bide": 18.0, "moonlight": 20.0, "big_bite": 22.0, "rampage": 22.0, "flare": 22.0,
+	"mind_wave": 22.0, "body_slam": 24.0, "body_impact": 28.0,
+}
+
+
+## What an ability costs in MP, before the pool caps it.
+static func cost_of(ability: String, ultimate: bool) -> float:
+	return ABILITY_COSTS.get(ability, DEFAULT_ULTIMATE_COST if ultimate else DEFAULT_SPECIAL_COST)
 
 # What an inherited ability becomes.
 const UPGRADES := {"vine": "vine_2", "bide": "bide_2", "iron_guard": "iron_guard_2",
@@ -905,13 +921,31 @@ static func random_abilities() -> Array[String]:
 	return found
 
 
+## Past this a stat counts for less in a fight, so a monster with everything in one stat
+## fights worse than its number says. The stat itself is not changed.
+const STAT_KNEE := 80.0
+const PAST_KNEE := 0.5
+
+
+## What a stat is worth in a fight: all of it up to the knee, half of the rest.
+static func effective(stat: float) -> float:
+	return stat if stat <= STAT_KNEE else STAT_KNEE + (stat - STAT_KNEE) * PAST_KNEE
+
+
+## The same for HP, which counts in threes: its knee is three times as high.
+static func effective_hp(hp: float) -> float:
+	var scale: float = RanchData.POTENTIAL_SCALE["hp"]
+	return effective(hp / scale) * scale
+
+
 static func move_speed_for(speed_stat: float) -> float:
-	return MOVE_SPEED_BASE + sqrt(speed_stat) * MOVE_SPEED_ROOT
+	return MOVE_SPEED_BASE + sqrt(effective(speed_stat)) * MOVE_SPEED_ROOT
 
 
-## Multiplier on cooldowns: speed 10 = 1.0, speed 120 = 0.54.
+const SPEED_COOLDOWN := 0.8
+## Multiplier on cooldowns: speed 10 = 1.0, speed 100 = 0.16.
 static func recovery_scale_for(speed_stat: float) -> float:
-	return pow(10.0 / maxf(speed_stat, 1.0), 0.25)
+	return pow(10.0 / maxf(effective(speed_stat), 1.0), SPEED_COOLDOWN)
 
 
 static func max_stamina_for(stamina_stat: float) -> int:
@@ -922,17 +956,27 @@ static func bond_delay_for(bond_stat: float) -> float:
 	return maxf(BOND_DELAY_MIN, BOND_DELAY_BASE - bond_stat * BOND_DELAY_PER_POINT)
 
 
+## Defence works as in League: a hit is cut to K / (K + defence), so defence equal to K
+## halves it, and a point of defence is worth a steady slice of HP.
+const DEFENCE_K := 8.0
+## Attack counts a little less than point for point, so a stat of its own is not worth
+## far more than the others. Damage is kept the same size around ATTACK_REF.
+const ATTACK_POWER := 0.8
+const ATTACK_REF := 10.0
+## Hits are harder than heals by this much, to keep a fight with equal stats of 10 as it was.
+const HIT_SCALE := DAMAGE_SCALE * (DEFENCE_K + ATTACK_REF) / DEFENCE_K
+
+
 ## What one hit takes off: the attacker's stat, the attack's multiplier and the
-## target's defence. Only how the two compare matters, so the same fight lasts as long
-## at every stage: an equal defence takes normal damage, none at all twice that.
+## target's defence.
 static func damage_for(attack_stat: float, multiplier: float, defence: float) -> float:
-	var against := 2.0 * attack_stat / maxf(attack_stat + defence, 1.0)
-	return attack_stat * multiplier * against * DAMAGE_SCALE
+	var power := pow(effective(attack_stat), ATTACK_POWER) * pow(ATTACK_REF, 1.0 - ATTACK_POWER)
+	return power * multiplier * HIT_SCALE * DEFENCE_K / (DEFENCE_K + effective(defence))
 
 
 ## What a heal gives back.
 static func heal_for(wis: float, multiplier: float) -> float:
-	return wis * multiplier * DAMAGE_SCALE
+	return effective(wis) * multiplier * DAMAGE_SCALE
 
 
 ## Damage or healing as the screen shows it.

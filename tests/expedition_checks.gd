@@ -31,8 +31,8 @@ func _run() -> void:
 		await _key(KEY_B)
 	var screen = ranch.expedition_screen
 	var data = load("res://data/expedition_data.gd")
-	_check(data.chance(20, 20, "challenger") == 0.5 and data.chance(100, 20, "challenger") == 0.95 and data.chance(0, 90, "challenger") == 0.1, "even stats are even odds, capped either side")
-	_check(data.gains(data.EXPEDITIONS["windy_canyon"], "challenger", 3.0, 3)["speed"] == 6 and data.gains(data.EXPEDITIONS["windy_canyon"], "master", 3.0, 3)["speed"] == 10, "careful all the way is the whole reward, more at a higher tier")
+	_check(data.chance("speed", 20, 20, "challenger") == 0.5 and data.chance("speed", 100, 20, "challenger") == 0.95 and data.chance("speed", 0, 90, "challenger") == 0.1 and data.chance("hp", 46, 20, "challenger") == 0.5, "even stats are even odds, capped either side")
+	_check(data.gains(data.trip("windy_canyon"), "challenger", 3.0, 3)["speed"] == 6 and data.gains(data.trip("windy_canyon"), "master", 3.0, 3)["speed"] == 10, "careful all the way is the whole reward, more at a higher tier")
 
 	var baby = _make("baby")
 	_check(not baby.can_expedition(), "a baby cannot go")
@@ -86,6 +86,75 @@ func _run() -> void:
 	_check(screen.cleared == 1 and screen.phase == 4 and veteran.iv["speed"] == iv2 and veteran.expeditions == ["master"], "a slip ends it: %s" % [screen.result_lines])
 	_check(not veteran.can_expedition(), "and it still uses the tier's trip")
 	await _key(KEY_ESCAPE)
+
+	# Every trip is made right: a plain one for each stat, a harsh one for each of those.
+	var stats: Array = load("res://data/monster_data.gd").STAT_NAMES
+	var plain: Array = []
+	for id in data.ids():
+		var info: Dictionary = data.trip(id)
+		var okay: bool = info["stat"] in stats and info["obstacles"].size() == 3 and info["reward"].has(info["stat"])
+		for obstacle in info["obstacles"]:
+			okay = okay and obstacle["options"].size() == 2 and obstacle["options"][1]["hard"] == obstacle["options"][0]["hard"] + 8 and obstacle["options"][1]["points"] > obstacle["options"][0]["points"]
+		for stat in info["costs"]:
+			okay = okay and stat in stats and stat != info["stat"]
+		_check(okay, "the %s trip is made right" % id)
+		if not data.is_harsh(id):
+			plain.append(info["stat"])
+	plain.sort()
+	var every: Array = stats.duplicate()
+	every.sort()
+	_check(plain == every and data.ids().size() == 14, "one plain trip for each of the 7 stats, and 7 harsh ones")
+	var harsh_ok := true
+	for id in data.HARSH:
+		var h: Dictionary = data.trip(id)
+		var b: Dictionary = data.trip(data.HARSH[id]["base"])
+		harsh_ok = harsh_ok and h["reward"][h["stat"]] > b["reward"][b["stat"]] and h["costs"].size() == 2 and h["obstacles"][0]["options"][0]["hard"] > b["obstacles"][0]["options"][0]["hard"]
+	_check(harsh_ok, "harsh trips give more, cost two stats and are harder")
+
+	# A harsh trip, all the way: the bonus, and what it takes away.
+	var hard_one = _make("challenger")
+	screen.monster = hard_one
+	var before_stats: Dictionary = hard_one.stats.duplicate()
+	ranch.open_menu(screen)
+	await _frames(3)
+	_check(screen.start_buttons.size() == 14, "the pick screen lists all 14")
+	await _shot("pick")
+	screen.begin("thunder_plains")
+	for i in 3:
+		await _until(screen, 2)
+		screen.forced_roll = 0.0
+		screen.choose(0)
+		await _frames(100)
+	await _until(screen, 4)
+	_check(hard_one.stats["speed"] >= before_stats["speed"] + 11 and hard_one.stats["def"] == before_stats["def"] - 3 and hard_one.stats["wis"] == before_stats["wis"] - 3, "a harsh trip gives +11 SPEED and takes 3 DEF and 3 WIS: %s" % [screen.result_lines])
+	await _key(KEY_ESCAPE)
+
+	# The other obstacle drawings, for a look.
+	for pair in [["ruined_library", 1], ["logging_camp", 1], ["moonlit_spring", 0]]:
+		var viewer = _make("challenger")
+		screen.monster = viewer
+		ranch.open_menu(screen)
+		await _frames(3)
+		screen.begin(pair[0])
+		for i in 3:
+			await _until(screen, 2)
+			if i == pair[1]:
+				await _shot(pair[0])
+			screen.forced_roll = 0.0
+			screen.choose(0)
+			await _frames(100)
+		await _until(screen, 4)
+		await _key(KEY_ESCAPE)
+	# The debug switches.
+	var RM = load("res://scripts/ranch/raised_monster.gd")
+	RM.unlimited_trips = true
+	_check(mach.can_expedition() and not _make("rookie").can_expedition(), "infinite trips: used tiers open again, rookies still cannot")
+	RM.unlimited_trips = false
+	game.infinite_credits = true
+	game.money = 0
+	await _frames(3)
+	_check(game.money >= 999999, "infinite credits tops up")
+	game.infinite_credits = false
 
 	# Reincarnating gives the trips back; saving keeps them.
 	var saved = mach.to_save()

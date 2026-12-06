@@ -204,7 +204,7 @@ func set_strength(factor: float) -> void:
 	for key in base_stats:
 		var scale_by := factor if key in MonsterData.SCALED_STATS else 1.0
 		stats[key] = base_stats[key] * scale_by
-	max_hp = roundf(stats["hp"])
+	max_hp = roundf(MonsterData.effective_hp(stats["hp"]))
 	hp = max_hp * hp_fraction
 	max_mp = stats["mp"]
 	mp = minf(mp, max_mp)
@@ -272,7 +272,21 @@ func special_problem() -> String:
 		return "active"
 	if _special_cooldown > 0.0:
 		return "%d s" % ceili(_special_cooldown)
-	return "" if mp >= MonsterData.SPECIAL_COST else "not charged"
+	return "" if mp >= special_cost() else "not charged"
+
+
+## What its ability costs: what it is worth, or the whole pool if that is less.
+func special_cost() -> float:
+	return minf(MonsterData.cost_of(data["special"], false), max_mp)
+
+
+func ultimate_cost() -> float:
+	return minf(MonsterData.cost_of(data["ultimate"], true), max_mp)
+
+
+## What a basic hit of this attack fills.
+func hit_mp(hit: Dictionary) -> float:
+	return max_mp * MonsterData.MP_SHARE_PER_HIT * hit.get("mp", 5.0) / 5.0
 
 
 func ultimate_attack() -> Dictionary:
@@ -282,7 +296,7 @@ func ultimate_attack() -> Dictionary:
 
 
 func ultimate_ready() -> bool:
-	return data["ultimate"] != "" and mp >= MonsterData.ULTIMATE_COST and _ultimate_cooldown <= 0.0
+	return data["ultimate"] != "" and mp >= ultimate_cost() and _ultimate_cooldown <= 0.0
 
 
 func is_leaping() -> bool:
@@ -316,7 +330,7 @@ func try_attack(direction: Vector2) -> bool:
 func try_special(direction: Vector2) -> bool:
 	if state != State.FREE or not special_ready():
 		return false
-	mp -= MonsterData.SPECIAL_COST
+	mp -= special_cost()
 	var id: String = data["special"]
 	if special_attack().has("random"):
 		id = MonsterData.random_abilities().pick_random()
@@ -329,7 +343,7 @@ func try_special(direction: Vector2) -> bool:
 func try_ultimate(direction: Vector2) -> bool:
 	if state != State.FREE or not ultimate_ready():
 		return false
-	mp -= MonsterData.ULTIMATE_COST
+	mp -= ultimate_cost()
 	_start_attack(data["ultimate"], true, direction)
 	_special_cooldown = maxf(_special_cooldown, 1.0)
 	_ultimate_cooldown = attack.get("cooldown", 0.0)

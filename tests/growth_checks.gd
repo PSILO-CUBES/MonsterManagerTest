@@ -48,7 +48,7 @@ func _run() -> void:
 	for stat: String in MonsterData.STAT_NAMES:
 		in_range = in_range and z.iv[stat] >= 0 and z.iv[stat] <= RanchData.IV_START_MAX
 	_check(in_range, "starting IVs are 0 to %d" % RanchData.IV_START_MAX)
-	_check(z.stats["atk"] == 5 + z.iv["atk"] * 4 / 15 and z.stats["hp"] == 23 + z.iv["hp"] * 12 / 15, "a perfect IV adds 4 to a baby, 12 HP")
+	_check(z.stats["atk"] == 5 + z.iv["atk"] * 4 / 15 and z.stats["hp"] == 23 + RanchData.iv_bonus("hp", z.iv["hp"], "baby"), "a perfect IV adds 4 to a baby, and HP its share more")
 	_check(z.root == "zygot" and z.stage == "baby", "a Zygot is a baby in the Zygot line")
 
 	# Not before its days are up.
@@ -129,10 +129,10 @@ func _run() -> void:
 			station_int = id
 	print("stations: ", station_atk, " ", station_int)
 	for i in 4:
-		old.train_rep(station_atk, 1.0)
+		old.train_rep(station_atk, 1.0, 0.5)
 		old.hp = old.stats["hp"]
 	for i in 2:
-		old.train_rep(station_int, 1.0)
+		old.train_rep(station_int, 1.0, 0.5)
 		old.hp = old.stats["hp"]
 	_days(old, 3.0)
 	old.grow_up()

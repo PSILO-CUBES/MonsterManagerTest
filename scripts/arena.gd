@@ -836,7 +836,7 @@ func _show_burst(at: Vector2, radius: float, color := Color("8fbf4a"), seconds :
 ## MP for a basic hit, and your allies follow who you hit.
 func reward_hit(attacker: Monster, attack: Dictionary, first_hit: Monster) -> void:
 	if not attack["special"]:
-		attacker.gain_mp(attack.get("mp", MonsterData.MP_PER_HIT))
+		attacker.gain_mp(attacker.hit_mp(attack))
 	if attacker.team != Monster.PLAYER_TEAM:
 		return
 	if attacker == controlled and not first_hit.is_down() and focus_target != first_hit:

@@ -51,6 +51,13 @@ func _run() -> void:
 	_check(ranch.hud.card.visible and ranch.hud.card.title.begins_with("Mach"), "and when it is over another monster")
 	var tabs: Array = ranch.hud.card.tab_list().map(func(t) -> String: return t["id"])
 	_check(tabs == ["stats", "care", "kit", "trip"], "a challenger has the trip tab: %s" % [tabs])
+	mach.stats["atk"] += 4
+	mach.stats["speed"] += 2
+	await _frames(3)
+	await _shot("stats")
+	_move(_tab_at(ranch, "care"))
+	await _frames(4)
+	_check(ranch.hud.card.hover_tab == "care", "a tab lights up under the mouse")
 	await _click(_tab_at(ranch, "care"))
 	await _frames(3)
 	_check(ranch.selected == mach_c and ranch.hud.card.tab == "care" and ranch.hud.card.header == "Care", "the Care tab shows care")

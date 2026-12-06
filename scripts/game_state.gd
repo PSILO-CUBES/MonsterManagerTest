@@ -31,6 +31,8 @@ var progress := {}
 var evolution_routes := {}
 ## Debug menu: the Monstropedia shows everything, without touching what you have found.
 var reveal_evolutions := false
+## Debug: credits that never run out (topped up every frame), kept out of saves.
+var infinite_credits := false
 ## Stations on the ranch: station id -> anchor tile. The rest are in storage.
 var stations := {}
 ## Which controls you fight with: WASD, otherwise MOBA. Change it with
@@ -97,6 +99,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if infinite_credits:
+		money = maxi(money, 999999)
 	_review_in -= delta
 	if _review_in <= 0.0:
 		_review_in = 2.0

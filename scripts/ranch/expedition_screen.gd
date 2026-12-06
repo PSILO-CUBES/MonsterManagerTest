@@ -17,6 +17,8 @@ const MonsterShade := preload("res://scripts/visuals/monster_shade.gd")
 var monster: RaisedMonster
 var phase := Phase.PICK
 var expedition_id := ""
+## The trip under way, in full.
+var _trip := {}
 var beat := 0
 ## Points earned so far, and how many obstacles were cleared.
 var points := 0.0
@@ -53,6 +55,7 @@ func _ready() -> void:
 		button.size = Vector2(380.0, 64.0)
 		button.position = Vector2(220.0 + i * 460.0, 560.0)
 		button.focus_mode = Control.FOCUS_NONE
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		button.pressed.connect(choose.bind(i))
 		_screen.add_child(button)
 		choice_buttons.append(button)
@@ -60,6 +63,7 @@ func _ready() -> void:
 	done_button.size = Vector2(200.0, 52.0)
 	done_button.position = Vector2(540.0, 600.0)
 	done_button.focus_mode = Control.FOCUS_NONE
+	done_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	done_button.pressed.connect(close)
 	_screen.add_child(done_button)
 	rng.randomize()
@@ -73,17 +77,21 @@ func open() -> void:
 	_lift = 0.0
 	_sunk = 0.0
 	_clear_start_buttons()
-	var at := 0
-	for id: String in ExpeditionData.EXPEDITIONS:
+	# The plain trips on the left, the harsh ones on the right.
+	var at := {false: 0, true: 0}
+	for id in ExpeditionData.ids():
+		var harsh := ExpeditionData.is_harsh(id)
+		var info := ExpeditionData.trip(id)
 		var button := Button.new()
-		button.text = "%s\n%s" % [ExpeditionData.EXPEDITIONS[id]["name"], ExpeditionData.EXPEDITIONS[id]["about"]]
-		button.size = Vector2(520.0, 80.0)
-		button.position = Vector2(380.0, 300.0 + at * 96.0)
+		button.text = "%s  (%s)\n%s" % [info["name"], MonsterData.STAT_LABELS[info["stat"]], info["about"]]
+		button.size = Vector2(560.0, 62.0)
+		button.position = Vector2(70.0 + (600.0 if harsh else 0.0), 160.0 + at[harsh] * 70.0)
+		at[harsh] += 1
 		button.focus_mode = Control.FOCUS_NONE
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		button.pressed.connect(begin.bind(id))
 		_screen.add_child(button)
 		start_buttons.append(button)
-		at += 1
 	_update_buttons()
 	visible = true
 	_stage.queue_redraw()
@@ -99,6 +107,7 @@ func begin(id: String) -> void:
 	if monster == null or not monster.can_expedition():
 		return
 	expedition_id = id
+	_trip = ExpeditionData.trip(id)
 	beat = 0
 	points = 0.0
 	cleared = 0
@@ -110,7 +119,7 @@ func begin(id: String) -> void:
 
 
 func current() -> Dictionary:
-	return ExpeditionData.EXPEDITIONS[expedition_id]
+	return _trip
 
 
 func obstacle_x(i: int) -> float:
@@ -120,7 +129,8 @@ func obstacle_x(i: int) -> float:
 ## The chance the option at this index gets through the obstacle it is facing.
 func chance_of(option: int) -> float:
 	var obstacle: Dictionary = current()["obstacles"][beat]
-	return ExpeditionData.chance(monster.stats[current()["stat"]], obstacle["options"][option]["hard"], monster.stage)
+	var stat: String = current()["stat"]
+	return ExpeditionData.chance(stat, monster.stats[stat], obstacle["options"][option]["hard"], monster.stage)
 
 
 ## The monster picks a way across the obstacle in front of it.
@@ -209,7 +219,7 @@ func _finish() -> void:
 	for stat: String in costs:
 		result_lines.append("%s %d" % [MonsterData.STAT_LABELS[stat], costs[stat]])
 	if full:
-		result_lines.append("IV %s +1" % MonsterData.STAT_LABELS[exp["stat"]])
+		result_lines.append("%s IV +1" % MonsterData.STAT_LABELS[exp["stat"]])
 	phase = Phase.DONE
 	_update_buttons()
 
@@ -237,12 +247,22 @@ func _update_buttons() -> void:
 func _place_figure() -> void:
 	if monster == null:
 		return
+	_figure.visible = phase != Phase.PICK
 	var shrink := MonsterShade.fit_shrink(monster.sprite, Vector2(150.0, 150.0))
 	MonsterShade.show_portrait(_figure, monster.sprite, Vector2(_x, FLOOR_Y + 36.0 - _lift + _sunk), shrink,
 			Color(1.0, 1.0, 1.0, 1.0 - _sunk / 90.0), Color.TRANSPARENT)
 
 
 func _draw_stage() -> void:
+	if phase == Phase.PICK:
+		RanchArt.text(_stage, "Expedition", Vector2(640.0, 60.0), RanchArt.BIG, Color("fff1d6"), RanchArt.INK)
+		var note := "%s: pick a trip, one for each tier." % monster.nickname if monster != null else ""
+		if monster != null and not monster.can_expedition():
+			note = "It has been on a trip at this tier." if monster.stage in ExpeditionData.TIERS else "Only challengers and above go on trips."
+		RanchArt.text(_stage, note, Vector2(640.0, 120.0), RanchArt.SMALL, Color("fff1d6"), RanchArt.INK)
+		RanchArt.text(_stage, "Plain trips", Vector2(350.0, 150.0), RanchArt.SMALL, Color("fbf236"), RanchArt.INK)
+		RanchArt.text(_stage, "Harsh trips: more, but they cost", Vector2(950.0, 150.0), RanchArt.SMALL, Color("ff7a7a"), RanchArt.INK)
+		return
 	var frame := Rect2(60.0, 110.0, 1160.0, 380.0)
 	_stage.draw_rect(frame, SKY)
 	# Canyon walls.
@@ -251,14 +271,6 @@ func _draw_stage() -> void:
 	_stage.draw_rect(Rect2(60.0, FLOOR_Y + 36.0, 1160.0, 54.0), Color("6a4a30"))
 	_stage.draw_rect(Rect2(60.0, FLOOR_Y + 30.0, 1160.0, 10.0), Color("5a8a3a"))
 	RanchArt.text(_stage, _heading(), Vector2(640.0, 60.0), RanchArt.BIG, Color("fff1d6"), RanchArt.INK)
-	if phase == Phase.PICK:
-		RanchArt.text(_stage, "%s, a %s" % [monster.nickname, monster.stage] if monster != null else "", Vector2(640.0, 150.0),
-				RanchArt.SMALL, Color("222034"))
-		var note := "Pick a trip. One for each tier, from challenger."
-		if monster != null and not monster.can_expedition():
-			note = "It has been on a trip at this tier." if monster.stage in ExpeditionData.TIERS else "Only challengers and above go on trips."
-		RanchArt.text(_stage, note, Vector2(640.0, 220.0), RanchArt.SMALL, Color("222034"))
-		return
 	var obstacles: Array = current()["obstacles"]
 	for i in obstacles.size():
 		_draw_obstacle(obstacles[i]["kind"], obstacle_x(i), i < beat or (i == beat and phase == Phase.RESOLVE and _success))
@@ -301,6 +313,34 @@ func _draw_obstacle(kind: String, x: float, passed: bool) -> void:
 				var bx := x - 70.0 + i * 70.0
 				_stage.draw_rect(Rect2(bx, top, 18.0, FLOOR_Y - top - (30.0 if passed else 60.0 - i * 10.0)), Color("6a4a2a"))
 				_stage.draw_circle(Vector2(bx + 9.0, top), 16.0, Color("3a7a2a"))
+		"slope":
+			_stage.draw_colored_polygon(PackedVector2Array([Vector2(x - 150.0, FLOOR_Y + 36.0), Vector2(x + 40.0, FLOOR_Y - 120.0), Vector2(x + 150.0, FLOOR_Y + 36.0)]), Color("7a6a52"))
+			_stage.draw_colored_polygon(PackedVector2Array([Vector2(x + 10.0, FLOOR_Y - 90.0), Vector2(x + 40.0, FLOOR_Y - 120.0), Vector2(x + 70.0, FLOOR_Y - 75.0)]), Color("f2f2f6"))
+		"boulders":
+			for i in 3:
+				var fall := 0.0 if passed else 40.0 * absf(sin(Time.get_ticks_msec() / 400.0 + i * 1.7))
+				_stage.draw_circle(Vector2(x - 70.0 + i * 70.0, FLOOR_Y - 30.0 - fall - i * 14.0), 28.0 - i * 3.0, Color("5a5a66"))
+				_stage.draw_circle(Vector2(x - 78.0 + i * 70.0, FLOOR_Y - 38.0 - fall - i * 14.0), 10.0, Color("7a7a88"))
+		"logs":
+			for row in 3:
+				for i in 3 - row:
+					var spot := Vector2(x - 66.0 + i * 44.0 + row * 22.0, FLOOR_Y + 8.0 - row * 30.0)
+					_stage.draw_rect(Rect2(spot, Vector2(40.0, 26.0)), Color("7a4a22"))
+					_stage.draw_circle(spot + Vector2(36.0, 13.0), 12.0, Color("c89860"))
+		"runes":
+			for i in 3:
+				var glow := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 300.0 + i)
+				_stage.draw_rect(Rect2(x - 80.0 + i * 60.0, FLOOR_Y - 60.0, 44.0, 96.0), Color("6a6a7a"))
+				_stage.draw_circle(Vector2(x - 58.0 + i * 60.0, FLOOR_Y - 20.0), 11.0, Color(0.5, 0.7, 1.0, 0.4 + 0.5 * glow))
+		"gate":
+			_stage.draw_rect(Rect2(x - 70.0, FLOOR_Y - 100.0, 140.0, 136.0), Color("6a6a7a"))
+			_stage.draw_rect(Rect2(x - 40.0, FLOOR_Y - 70.0, 80.0, 106.0), Color("3a2a1a") if not passed else Color("1a1a22"))
+			_stage.draw_circle(Vector2(x + 24.0, FLOOR_Y - 14.0), 5.0, Color("e8b64a"))
+		"orbs":
+			for i in 5:
+				var t := Time.get_ticks_msec() / 500.0 + i * 1.3
+				_stage.draw_circle(Vector2(x - 80.0 + i * 40.0, FLOOR_Y - 60.0 + sin(t) * 30.0), 11.0, Color(0.6, 0.95, 1.0, 0.85))
+				_stage.draw_circle(Vector2(x - 80.0 + i * 40.0, FLOOR_Y - 60.0 + sin(t) * 30.0), 18.0, Color(0.6, 0.95, 1.0, 0.25))
 		"river":
 			var rise := 50.0 + 20.0 * sin(Time.get_ticks_msec() / 250.0)
 			_stage.draw_rect(Rect2(x - 130.0, FLOOR_Y + 36.0 - rise, 260.0, rise + 54.0), Color(0.23, 0.48, 0.78, 0.8))

@@ -299,8 +299,11 @@ func _evolve() -> String:
 
 
 ## Whether it may go on an expedition: a challenger or better that has not been at this tier.
+## Debug: as many trips as you like.
+static var unlimited_trips := false
+
 func can_expedition() -> bool:
-	return hatched and stage in ExpeditionData.TIERS and not expeditions.has(stage)
+	return hatched and stage in ExpeditionData.TIERS and (unlimited_trips or not expeditions.has(stage))
 
 
 ## Takes what an expedition brought home. The bonuses go into the stats and into the
@@ -495,9 +498,43 @@ func use_station(delta: float) -> Array[String]:
 ## at this stage allows.
 func changed_stat(stat: String, change: int) -> int:
 	var now: int = stats[stat]
+	if change > 0:
+		# What is left of this stage's room across all stats.
+		var left := maxf(0.0, RanchData.total_room(stage) - stage_used_total())
+		change = mini(change, floori(left * RanchData.POTENTIAL_SCALE.get(stat, 1.0) + 0.001))
 	var limits := RanchData.stat_range(stat, stage_stats[stat], stage)
 	# One that already sits outside the limits is not pushed back inside them.
 	return clampi(now + change, mini(now, limits.x), maxi(now, limits.y))
+
+
+## Training done in a stat at this stage, in points (HP in threes).
+func stage_used(stat: String) -> float:
+	return maxf(0.0, stats[stat] - stage_stats[stat]) / RanchData.POTENTIAL_SCALE.get(stat, 1.0)
+
+
+func stage_used_total() -> float:
+	var total := 0.0
+	for stat: String in stats:
+		total += stage_used(stat)
+	return total
+
+
+## How full a stat's room is at this stage, 0 to 1.
+func stat_fill(stat: String) -> float:
+	return clampf(stage_used(stat) / RanchData.POTENTIAL[stage]["up"], 0.0, 1.0)
+
+
+## What a station gives of a stat it lists at `base`: rolled between half and one and a
+## half times as much, and the fuller the stat is the less of the top of that it can give.
+## `pick` 0..1 chooses where in the range, for tests.
+func rolled_gain(stat: String, base: int, pick := -1.0) -> int:
+	if base <= 0:
+		return base
+	if pick < 0.0:
+		pick = randf()
+	var span := RanchData.gain_range(base)
+	var top := span.y - roundi(stat_fill(stat) * (span.y - span.x))
+	return span.x + roundi(pick * (top - span.x))
 
 
 ## Whether the station it is training in can no longer raise the stat it is for:
@@ -518,7 +555,7 @@ func _capped_at(id: String) -> bool:
 
 
 ## Finishes one repetition. Pass a roll (0..1) to decide the outcome in tests.
-func train_rep(training_id: String, roll := -1.0) -> Array[String]:
+func train_rep(training_id: String, roll := -1.0, gain_pick := -1.0) -> Array[String]:
 	var station: Dictionary = RanchData.STATIONS[training_id]
 	if roll < 0.0:
 		roll = randf()
@@ -534,7 +571,7 @@ func train_rep(training_id: String, roll := -1.0) -> Array[String]:
 	else:
 		for stat: String in station["gains"]:
 			var before: int = stats[stat]
-			stats[stat] = changed_stat(stat, station["gains"][stat])
+			stats[stat] = changed_stat(stat, rolled_gain(stat, station["gains"][stat], gain_pick))
 			if stats[stat] > before:
 				life_trained[stat] = life_trained.get(stat, 0.0) \
 						+ (stats[stat] - before) / RanchData.POTENTIAL_SCALE.get(stat, 1.0)
