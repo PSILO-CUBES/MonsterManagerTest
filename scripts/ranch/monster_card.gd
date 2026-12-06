@@ -37,6 +37,10 @@ var header := ""
 var title := ""
 var rows: Array = []
 
+## Kept open for the monster you clicked: the page is picked by the tabs under it.
+var pinned := false
+## The page the tabs picked.
+var tab := "stats"
 var _monster: RaisedMonster
 ## What the panel shows of a monster: "stats", "care" (held Shift) or "kit" (held Ctrl).
 var _page := "stats"
@@ -62,7 +66,8 @@ func _ready() -> void:
 
 ## A hatched monster. `target` is the station it is training in, or is being
 ## held over.
-func show_monster(monster: RaisedMonster, target := "") -> void:
+func show_monster(monster: RaisedMonster, target := "", keep := false) -> void:
+	pinned = keep
 	_monster = monster
 	_station = ""
 	_target = target
@@ -76,6 +81,7 @@ func show_monster(monster: RaisedMonster, target := "") -> void:
 
 
 func show_station(station_id: String) -> void:
+	pinned = false
 	_monster = null
 	_page = "stats"
 	_station = station_id
@@ -91,9 +97,13 @@ func _process(_delta: float) -> void:
 	if visible and _monster != null and _page != page_wanted():
 		_fill()
 		queue_redraw()
+	if visible and pinned and _monster != null and _monster.can_expedition():
+		queue_redraw()
 
 
-static func page_wanted() -> String:
+func page_wanted() -> String:
+	if pinned:
+		return tab
 	if Input.is_key_pressed(KEY_SHIFT):
 		return "care"
 	if Input.is_key_pressed(KEY_CTRL):
@@ -283,8 +293,54 @@ func _draw() -> void:
 	y += MIDDLE_HEIGHT + GAP
 	RanchArt.panel(self, Rect2(PAD, y, inner, NAME_HEIGHT - 3.0), Color("6abe30"), Color("37946e"))
 	RanchArt.text(self, title, Vector2(WIDTH / 2.0, y + 27.0), RanchArt.BIG, WHITE, RanchArt.INK)
-	if _monster != null:
+	if _monster != null and pinned:
+		_draw_tabs()
+	elif _monster != null:
 		RanchArt.text(self, "Shift: care   Ctrl: moves", Vector2(WIDTH / 2.0, size.y + 15.0), RanchArt.SMALL, WHITE, RanchArt.INK)
+
+
+## The tabs under a pinned card: the pages, and the expedition once it is a challenger.
+func tab_list() -> Array[Dictionary]:
+	var tabs: Array[Dictionary] = [{"id": "stats", "text": "Stats"}, {"id": "care", "text": "Care"}, {"id": "kit", "text": "Moves"}]
+	if _monster != null and _monster.stage in ExpeditionData.TIERS:
+		tabs.append({"id": "trip", "text": "Trip"})
+	var width := (WIDTH - 7.0 * (tabs.size() - 1)) / tabs.size()
+	for i in tabs.size():
+		tabs[i]["rect"] = Rect2(i * (width + 7.0), size.y + 4.0, width, 33.0)
+	return tabs
+
+
+func _draw_tabs() -> void:
+	for entry in tab_list():
+		var rect: Rect2 = entry["rect"]
+		var on: bool = entry["id"] == tab
+		RanchArt.panel(self, rect, Color("df7126") if on else RanchArt.PAPER, Color("8f4a24") if on else RanchArt.WOOD)
+		RanchArt.text(self, entry["text"], rect.get_center() + Vector2(0.0, 8.0), RanchArt.SMALL,
+				WHITE if on else RanchArt.INK, RanchArt.INK if on else Color.TRANSPARENT)
+		if entry["id"] == "trip" and _monster.can_expedition():
+			# A pulsing badge: there is a trip to go on.
+			var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
+			var at := rect.position + Vector2(rect.size.x - 4.0, 2.0)
+			draw_circle(at, 11.0 + 3.0 * pulse, Color("fbf236", 0.35))
+			draw_circle(at, 9.0, Color("e8423a"))
+			RanchArt.text(self, "!", at + Vector2(0.0, 6.0), RanchArt.SMALL, WHITE)
+
+
+## A click while pinned: a tab changes the page, "trip" asks for the expedition, "card"
+## is anywhere else on the panel, and "" is off it.
+func press_at(point: Vector2) -> String:
+	if not visible or not pinned or _monster == null:
+		return ""
+	var local := point - global_position
+	for entry in tab_list():
+		if entry["rect"].has_point(local):
+			if entry["id"] == "trip":
+				return "trip"
+			tab = entry["id"]
+			_fill()
+			queue_redraw()
+			return "tab"
+	return "card" if Rect2(Vector2.ZERO, size).has_point(local) else ""
 
 
 ## Care and moves have no portrait: the rows take the whole width, as their words are long.

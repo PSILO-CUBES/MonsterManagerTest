@@ -27,6 +27,8 @@ var iv := {}
 var life_trained := {}
 ## Battles fought this life.
 var battles := 0
+## The tiers it has been on an expedition at this life, one trip each.
+var expeditions: Array[String] = []
 
 var hatched := false
 ## Clicks an egg has had so far, out of RanchData.EGG_TAPS.
@@ -61,7 +63,7 @@ var heal_timer := 0.0
 const SAVED: Array[String] = ["species_id", "nickname", "sprite", "tint", "stats", "stage", "stage_stats",
 		"stage_since", "root", "baby_tint", "iv", "life_trained", "battles", "hatched", "taps", "grew_from",
 		"older_forms", "brooded", "lived", "hp", "fullness", "injured", "dropping_in", "position",
-		"station_id", "station_anchor", "station_timer", "heal_timer"]
+		"station_id", "station_anchor", "station_timer", "heal_timer", "expeditions"]
 
 
 func to_save() -> Dictionary:
@@ -296,6 +298,31 @@ func _evolve() -> String:
 	return "Evolved into %s!" % branch["name"]
 
 
+## Whether it may go on an expedition: a challenger or better that has not been at this tier.
+func can_expedition() -> bool:
+	return hatched and stage in ExpeditionData.TIERS and not expeditions.has(stage)
+
+
+## Takes what an expedition brought home. The bonuses go into the stats and into the
+## stats it started the stage with alike, so evolution counts them but they use up none of
+## the training limit. A full run (`iv_stat` not "") also raises that stat's IV by one.
+func finish_expedition(gains: Dictionary, iv_stat: String) -> void:
+	for stat: String in gains:
+		_shift(stat, gains[stat])
+	if iv_stat != "" and iv[iv_stat] < RanchData.IV_MAX:
+		var before := RanchData.iv_bonus(iv_stat, iv[iv_stat], stage)
+		iv[iv_stat] += 1
+		_shift(iv_stat, RanchData.iv_bonus(iv_stat, iv[iv_stat], stage) - before)
+	expeditions.append(stage)
+
+
+func _shift(stat: String, by: int) -> void:
+	var before: int = stats[stat]
+	stats[stat] = maxi(1, before + by)
+	stage_stats[stat] += stats[stat] - before
+	hp = minf(hp, stats["hp"])
+
+
 ## Whether you may reincarnate it now: a legend that has been one long enough.
 func can_reincarnate() -> bool:
 	return hatched and stage == "legend" and days_in_stage() >= RanchData.LEGEND_WAIT_DAYS
@@ -335,6 +362,7 @@ func _reincarnate() -> String:
 	stage_stats = stats.duplicate()
 	stage_since = lived
 	life_trained.clear()
+	expeditions.clear()
 	battles = 0
 	hp = stats["hp"]
 	leave_station()

@@ -163,8 +163,8 @@ func clear_message() -> void:
 
 ## The status panel for a monster; `target` is the station it is training in or
 ## being held over.
-func show_monster(monster: RaisedMonster, target := "") -> void:
-	card.show_monster(monster, target)
+func show_monster(monster: RaisedMonster, target := "", keep := false) -> void:
+	card.show_monster(monster, target, keep)
 	_place_card()
 
 
@@ -182,6 +182,9 @@ func hide_card() -> void:
 ## from side to side.
 func _place_card() -> void:
 	var screen_width := get_viewport().get_visible_rect().size.x
+	# A card kept open for a click stays where it is, so its tabs can be reached.
+	if card.pinned:
+		return
 	var reach := CARD_MARGIN + card.size.x + CARD_CLEARANCE
 	if _card_on_left and cursor_x < reach:
 		_card_on_left = false

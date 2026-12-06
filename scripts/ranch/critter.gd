@@ -43,6 +43,9 @@ var highlighted := false:
 		creature.highlighted = value
 		egg.highlighted = value
 
+## Clicked on and kept lit, with a ring on the ground, until you click off it.
+var selected := false
+
 ## Seconds into the current bite.
 var _bite_timer := 0.0
 var _target := Vector2.ZERO
@@ -594,6 +597,14 @@ func _resting() -> bool:
 
 func _draw() -> void:
 	var ground := Vector2(0.0, 27.0)
+	if selected:
+		var ring := PackedVector2Array()
+		for i in 33:
+			var angle := TAU * i / 32.0
+			ring.append(RanchArt.snap(ground + Vector2(cos(angle) * 66.0, sin(angle) * 27.0)))
+		draw_colored_polygon(ring, Color("fbf236", 0.22 + 0.12 * sin(_time * 5.0)))
+		draw_polyline(ring, Color(RanchArt.INK, 0.9), 9.0)
+		draw_polyline(ring, Color("fbf236"), 5.0)
 	if RanchData.theme_of(monster.station_id) == "pool":
 		# Ripples spreading out instead of a shadow.
 		var ripple := RanchArt.texture("props/ripple%d" % (int(_time * 3.0) % 3))

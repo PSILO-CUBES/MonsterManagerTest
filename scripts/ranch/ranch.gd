@@ -47,6 +47,8 @@ var _grab: Variant = null
 ## or a monster or egg under your hand. Null if none.
 var _hovered: RanchItem
 var _hovered_critter: RanchCritter
+## The monster you clicked: kept lit, its card kept open with tabs, until you click off it.
+var selected: RanchCritter
 ## The legend that R has asked about once.
 var _confirming: RanchCritter
 
@@ -65,6 +67,8 @@ var hunt: Hunt
 var globe := GlobeMenu.new()
 var monstropedia := Monstropedia.new()
 var calendar := CalendarScreen.new()
+## The expedition a monster goes on, opened over one with E.
+var expedition_screen := ExpeditionScreen.new()
 ## The new day's window, and the last day it was shown for.
 var day_screen := DayScreen.new()
 var seen_day := 0
@@ -148,6 +152,7 @@ func _add_menus() -> void:
 	_add_menu(module_menu, hud.modules_pressed)
 	_add_menu(belt_menu)
 	_add_menu(day_screen)
+	_add_menu(expedition_screen)
 	seen_day = Game.day()
 
 
@@ -207,6 +212,10 @@ func _current_menu() -> MenuScreen:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		_mouse = event.position
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed \
+			and not _menu_open() and _press_card(event.position):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseMotion:
 		if event.button_mask & MOUSE_BUTTON_MASK_MIDDLE and not _menu_open():
 			_move_camera(-event.relative.x / camera.zoom.x)
@@ -214,6 +223,33 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT \
 			and not event.pressed:
 		_release()
+
+
+## A click on the selected monster's card: a tab, the expedition, or just the panel.
+func _press_card(point: Vector2) -> bool:
+	if not is_instance_valid(selected):
+		return false
+	match hud.card.press_at(point):
+		"trip":
+			_try_expedition()
+			return true
+		"tab", "card":
+			return true
+	return false
+
+
+## Lights a monster you clicked and keeps its card open; null clicks off.
+func select(critter: RanchCritter) -> void:
+	if selected == critter:
+		return
+	if is_instance_valid(selected):
+		selected.selected = false
+		selected.highlighted = selected == _hovered_critter
+	selected = critter
+	hud.card.tab = "stats"
+	if critter != null:
+		critter.selected = true
+		critter.highlighted = true
 
 
 ## The mouse moved while it may be holding a monster.
@@ -254,6 +290,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _menus[menu] != "" and event.is_action_pressed(_menus[menu]):
 			open_menu(menu)
 			return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_E:
+		_try_expedition()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
 		_try_reincarnate()
 		return
@@ -273,6 +312,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		select_tool("broom")
 	elif event.is_action_pressed("ui_cancel"):
 		debug_menu.visible = false
+		select(null)
 		select_tool("")
 	elif event is InputEventMouseButton and event.pressed:
 		match event.button_index:
@@ -302,8 +342,23 @@ func _press() -> void:
 		_let_go()
 		held = _critter_at(point)
 		_held_for = 0.0
+		# A click on nothing clicks off.
+		if held == null:
+			select(null)
 		if held != null:
 			held.pressed = true
+
+
+## E over a hatched monster: the expedition it can go on, or why it cannot yet.
+func _try_expedition() -> void:
+	var critter := selected if is_instance_valid(selected) else _hovered_critter
+	if not is_instance_valid(critter) or not critter.monster.hatched:
+		return
+	if not critter.monster.can_expedition():
+		hud.say("%s goes on one trip for each tier, from challenger." % critter.monster.nickname)
+		return
+	expedition_screen.monster = critter.monster
+	open_menu(expedition_screen)
 
 
 ## R over a legend that is ready: asks, then reincarnates it on the second press.
@@ -449,6 +504,8 @@ func _drop_critter() -> void:
 		# A click without dragging.
 		if not critter.monster.hatched and not build_mode:
 			critter.tap_egg()
+		elif critter.monster.hatched and not build_mode:
+			select(critter)
 		return
 
 	var point := HexGrid.clamp_to_ranch(mouse_world())
@@ -949,6 +1006,9 @@ func _update_hover() -> void:
 	_hovered_critter = critter
 	if critter != null:
 		critter.highlighted = true
+	# The one you clicked stays lit.
+	if is_instance_valid(selected):
+		selected.highlighted = true
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND \
 			if item != null or critter != null else Input.CURSOR_ARROW)
 
@@ -981,6 +1041,9 @@ func _update_card() -> void:
 			hud.show_monster(held.monster, station_id if held.carried else held.monster.station_id)
 		else:
 			hud.hide_card()
+	elif is_instance_valid(selected) and not build_mode:
+		# The monster you clicked keeps its card, with the tabs, wherever the mouse goes.
+		hud.show_monster(selected.monster, selected.monster.station_id, true)
 	else:
 		var critter: RanchCritter = null if build_mode else _critter_at(point)
 		if critter != null and critter.monster.hatched:
