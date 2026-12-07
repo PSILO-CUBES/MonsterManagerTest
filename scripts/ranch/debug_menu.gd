@@ -59,6 +59,8 @@ const SPAWNS: Array[Dictionary] = [
 			"species": "pibble", "stage": "baby"},
 	{"name": "Fluff", "sprite": "fluff", "color": Color("f3f0f2"),
 			"species": "fluff", "stage": "baby"},
+	{"name": "Goldie", "sprite": "gold_rat", "color": Color("e2b43a"),
+			"species": "gold_rat", "stage": "baby"},
 	{"name": "Egg", "sprite": "egg", "color": Color("aeba8d"),
 			"species": "egg", "stage": "baby"},
 	{"name": "Helmer", "sprite": "helmer", "color": Color("8c2219"),
