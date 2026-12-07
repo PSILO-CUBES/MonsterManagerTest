@@ -311,6 +311,16 @@ const SHEETS := {
 		"hurt": [Vector2i(2, 2)],
 		"happy": [Vector2i(1, 1)],
 	},
+	"gold_rat": {
+		"cell": 64, "scale": 0.75, "feet": Vector2(32, 60),
+		"idle": [Vector2i(0, 0)],
+		"walk": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1)],
+		"train": [Vector2i(0, 2)],
+		"cast": [Vector2i(1, 2)],
+		"tired": [Vector2i(2, 1)],
+		"hurt": [Vector2i(2, 2)],
+		"happy": [Vector2i(1, 1)],
+	},
 	"fluff": {
 		"cell": 64, "scale": 0.75, "feet": Vector2(32, 62),
 		"idle": [Vector2i(0, 0)],
