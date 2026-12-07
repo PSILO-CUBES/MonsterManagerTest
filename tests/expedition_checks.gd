@@ -130,7 +130,8 @@ func _run() -> void:
 	await _key(KEY_ESCAPE)
 
 	# The other obstacle drawings, for a look.
-	for pair in [["ruined_library", 1], ["logging_camp", 1], ["moonlit_spring", 0]]:
+	for pair in [["ruined_library", 0], ["ruined_library", 1], ["logging_camp", 0], ["logging_camp", 1], ["moonlit_spring", 0], ["moonlit_spring", 1],
+			["mountain_trek", 0], ["mountain_trek", 1], ["rockfall_pass", 0], ["rockfall_pass", 1], ["old_shrine", 0], ["old_shrine", 1], ["thunder_plains", 2]]:
 		var viewer = _make("challenger")
 		screen.monster = viewer
 		ranch.open_menu(screen)
@@ -139,7 +140,7 @@ func _run() -> void:
 		for i in 3:
 			await _until(screen, 2)
 			if i == pair[1]:
-				await _shot(pair[0])
+				await _shot("%s_%d" % [pair[0], pair[1]])
 			screen.forced_roll = 0.0
 			screen.choose(0)
 			await _frames(100)

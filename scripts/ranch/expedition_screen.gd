@@ -33,6 +33,10 @@ var choice_buttons: Array[Button] = []
 var done_button := Button.new()
 
 var _stage := Control.new()
+## A trip with a scene (TripScenes) draws it in _view, behind the monster, and what goes in
+## front of it and the text over the picture in _front. Both are cut off at the picture.
+var _view := Control.new()
+var _front := Control.new()
 var _figure := Sprite2D.new()
 var _clock := 0.0
 var _from_x := START_X
@@ -49,7 +53,16 @@ func _ready() -> void:
 	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage.draw.connect(_draw_stage)
 	_screen.add_child(_stage)
+	for pane: Control in [_view, _front]:
+		pane.position = TripArt.FRAME.position
+		pane.size = TripArt.FRAME.size
+		pane.clip_contents = true
+		pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_view.draw.connect(_draw_view)
+	_front.draw.connect(_draw_front)
+	_stage.add_child(_view)
 	_stage.add_child(_figure)
+	_stage.add_child(_front)
 	for i in 2:
 		var button := Button.new()
 		button.size = Vector2(380.0, 64.0)
@@ -193,6 +206,8 @@ func _process(delta: float) -> void:
 			pass
 	_place_figure()
 	_stage.queue_redraw()
+	_view.queue_redraw()
+	_front.queue_redraw()
 
 
 func _walk_to_goal() -> void:
@@ -249,7 +264,8 @@ func _place_figure() -> void:
 		return
 	_figure.visible = phase != Phase.PICK
 	var shrink := MonsterShade.fit_shrink(monster.sprite, Vector2(150.0, 150.0))
-	MonsterShade.show_portrait(_figure, monster.sprite, Vector2(_x, FLOOR_Y + 36.0 - _lift + _sunk), shrink,
+	var ground_y := TripArt.PATH_Y if TripScenes.of(expedition_id) != null else FLOOR_Y + 36.0
+	MonsterShade.show_portrait(_figure, monster.sprite, Vector2(_x, ground_y - _lift + _sunk), shrink,
 			Color(1.0, 1.0, 1.0, 1.0 - _sunk / 90.0), Color.TRANSPARENT)
 
 
@@ -263,6 +279,10 @@ func _draw_stage() -> void:
 		RanchArt.text(_stage, "Plain trips", Vector2(350.0, 150.0), RanchArt.SMALL, Color("fbf236"), RanchArt.INK)
 		RanchArt.text(_stage, "Harsh trips: more, but they cost", Vector2(950.0, 150.0), RanchArt.SMALL, Color("ff7a7a"), RanchArt.INK)
 		return
+	var obstacles: Array = current()["obstacles"]
+	RanchArt.text(_stage, _heading(), Vector2(640.0, 60.0), RanchArt.BIG, Color("fff1d6"), RanchArt.INK)
+	if TripScenes.of(expedition_id) != null:
+		return
 	var frame := Rect2(60.0, 110.0, 1160.0, 380.0)
 	_stage.draw_rect(frame, SKY)
 	# Canyon walls.
@@ -270,23 +290,62 @@ func _draw_stage() -> void:
 	_stage.draw_rect(Rect2(1150.0, 110.0, 70.0, 380.0), Color("8a6a4a"))
 	_stage.draw_rect(Rect2(60.0, FLOOR_Y + 36.0, 1160.0, 54.0), Color("6a4a30"))
 	_stage.draw_rect(Rect2(60.0, FLOOR_Y + 30.0, 1160.0, 10.0), Color("5a8a3a"))
-	RanchArt.text(_stage, _heading(), Vector2(640.0, 60.0), RanchArt.BIG, Color("fff1d6"), RanchArt.INK)
-	var obstacles: Array = current()["obstacles"]
 	for i in obstacles.size():
 		_draw_obstacle(obstacles[i]["kind"], obstacle_x(i), i < beat or (i == beat and phase == Phase.RESOLVE and _success))
 	_draw_flag()
-	# Progress along the top.
+	_draw_hud(_stage, false)
+
+
+## The progress dots, what is in the way, and the result, over the picture. `boxed` puts
+## the first two on plates so they read over a scene.
+func _draw_hud(canvas: CanvasItem, boxed: bool) -> void:
+	var obstacles: Array = current()["obstacles"]
+	if boxed:
+		RanchArt.panel(canvas, Rect2(640.0 - 20.0 - obstacles.size() * 17.0 + 17.0, 128.0, 6.0 + obstacles.size() * 34.0, 34.0), Color("2d2438"), Color("8f7a56"), 0.8)
 	for i in obstacles.size():
 		var done := i < cleared
-		_stage.draw_circle(Vector2(640.0 + (i - (obstacles.size() - 1) / 2.0) * 34.0, 145.0), 10.0,
+		canvas.draw_circle(Vector2(640.0 + (i - (obstacles.size() - 1) / 2.0) * 34.0, 145.0), 10.0,
 				Color("2d6a2d") if done else Color("222034"))
 	if phase == Phase.CHOOSE or phase == Phase.RESOLVE:
-		RanchArt.text(_stage, obstacles[beat]["text"], Vector2(640.0, 195.0), RanchArt.SMALL, Color("222034"))
+		if boxed:
+			var width := RanchArt.text_width(obstacles[beat]["text"], RanchArt.SMALL) + 36.0
+			RanchArt.panel(canvas, Rect2(640.0 - width / 2.0, 164.0, width, 36.0), Color("2d2438"), Color("8f7a56"), 0.85)
+			RanchArt.text(canvas, obstacles[beat]["text"], Vector2(640.0, 189.0), RanchArt.SMALL, Color("fff1d6"), RanchArt.INK)
+		else:
+			RanchArt.text(canvas, obstacles[beat]["text"], Vector2(640.0, 195.0), RanchArt.SMALL, Color("222034"))
 	if phase == Phase.DONE:
-		RanchArt.panel(_stage, Rect2(400.0, 215.0, 480.0, 40.0 + 34.0 * result_lines.size()), Color("2d4a3e"), Color("8f7a56"))
+		RanchArt.panel(canvas, Rect2(400.0, 215.0, 480.0, 40.0 + 34.0 * result_lines.size()), Color("2d4a3e"), Color("8f7a56"))
 		for i in result_lines.size():
-			RanchArt.text(_stage, result_lines[i], Vector2(640.0, 248.0 + i * 34.0), RanchArt.SMALL,
+			RanchArt.text(canvas, result_lines[i], Vector2(640.0, 248.0 + i * 34.0), RanchArt.SMALL,
 					Color("fbf236") if i > 0 else Color("fff1d6"), RanchArt.INK)
+
+
+## What the canyon needs to know to draw itself.
+func _canyon_state() -> Dictionary:
+	var xs: Array = []
+	var kinds: Array = []
+	var passed: Array = []
+	for i in current()["obstacles"].size():
+		xs.append(obstacle_x(i))
+		kinds.append(current()["obstacles"][i]["kind"])
+		passed.append(i < beat or (i == beat and phase == Phase.RESOLVE and _success))
+	return {"t": Time.get_ticks_msec() / 1000.0, "x": _x, "lift": _lift, "sunk": _sunk, "xs": xs, "kinds": kinds,
+			"passed": passed, "goal": GOAL_X, "storm": expedition_id == "thunder_plains"}
+
+
+func _draw_view() -> void:
+	var scene := TripScenes.of(expedition_id)
+	if phase != Phase.PICK and scene != null:
+		_view.draw_set_transform(-TripArt.FRAME.position)
+		scene.draw(_view, _canyon_state())
+
+
+func _draw_front() -> void:
+	var scene := TripScenes.of(expedition_id)
+	if phase != Phase.PICK and scene != null:
+		_front.draw_set_transform(-TripArt.FRAME.position)
+		scene.draw_front(_front, _canyon_state())
+		_draw_hud(_front, true)
 
 
 func _heading() -> String:
