@@ -632,12 +632,12 @@ func _vine(data, middle: Vector2) -> void:
 	# Someone left standing, so the battle goes on.
 	_spawn("gablino", 1, middle + Vector2(0, 400), "gablino")
 	near.position = middle + Vector2(100, 0)
-	near.hp = 1.0
+	near.hp = 0.2
 	await _frames(60)
 	keewee.gain_mp(1000.0)
 	keewee.try_special(Vector2.RIGHT)
 	await _frames(60)
-	_check(near.is_down() and is_equal_approx(keewee.hp, 21.0) and arena.units.get_children().all(func(n) -> bool: return n is CharacterBody2D), "one it knocks out is let go, and heals what it took")
+	_check(near.is_down() and is_equal_approx(keewee.hp, 20.2) and arena.units.get_children().all(func(n) -> bool: return n is CharacterBody2D), "one it knocks out is let go, and heals what it took")
 
 
 func _bubbles() -> Array:

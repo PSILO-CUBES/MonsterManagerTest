@@ -124,8 +124,12 @@ static func entry_of(sprite: String, stage: String) -> Dictionary:
 
 
 ## Whether your rank is high enough to go there, or to buy this item.
+## Debug: everything is open whatever the trainer rank.
+static var ignore_rank := false
+
+
 static func open(item: Dictionary, rank: int) -> bool:
-	return item.get("rank", 0) <= rank
+	return ignore_rank or item.get("rank", 0) <= rank
 
 
 ## Who one more monster of a place turns out to be, with `challengers` already there.

@@ -65,6 +65,10 @@ var challengers: Array[RaisedMonster] = []
 var wild: Array = []
 ## How much of its training the wild team has had, 0 to 1 (challenge battles).
 var wild_training := 0.0
+## Stats for the wild team in place of trained ones, one entry for each (balance tests).
+var wild_override: Array = []
+## Names for the wild team in place of their own (balance tests).
+var wild_labels: Array = []
 ## Credits a win pays, and what you had before, for the summary to count up.
 var reward := 0
 var money_before := 0
@@ -155,8 +159,11 @@ func _start_free_battle() -> void:
 	for i in wild.size():
 		var looks: String = RanchData.FREE_BATTLE_ENEMIES[wild[i]]
 		var enemy := _spawn_monster(wild[i], Monster.ENEMY_TEAM, ENEMY_SPAWNS[i], 1.0,
-				RanchData.trained_stats(wild[i], EvolutionData.stage_of(looks), wild_training))
+				wild_override[i] if i < wild_override.size() else RanchData.trained_stats(wild[i], EvolutionData.stage_of(looks), wild_training))
 		enemy.facing = Vector2.LEFT
+		if i < wild_labels.size():
+			enemy.display_name = wild_labels[i]
+			enemy.name_label.text = wild_labels[i]
 		enemy.show_art(looks, SpriteData.roll_color(looks, Color.TRANSPARENT))
 		Game.spot(looks)
 		enemy.brain = EnemyBrain.new(self)

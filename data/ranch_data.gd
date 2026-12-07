@@ -305,6 +305,41 @@ const POTENTIAL := {
 }
 ## HP counts in threes: three HP for every point of another stat, in training and IVs.
 const POTENTIAL_SCALE := {"hp": 2.3}
+## Builds for balance playtests (debug menu): training points put into stats of a species'
+## base, as if it had been trained there and nowhere else. Two stats at 65 are the most
+## a challenger could do across its life with the total cap, one stat at 65 the least spread.
+const TEST_BUILDS := {
+	"untrained": {},
+	"spread": {"hp": 28, "atk": 28, "def": 28, "speed": 28, "int": 28, "wis": 28},
+	"glass": {"atk": 65},
+	"hp+def": {"hp": 65, "def": 65},
+	"hp+atk": {"hp": 65, "atk": 65},
+	"atk+spd": {"atk": 65, "speed": 65},
+	"def+spd": {"def": 65, "speed": 65},
+	"int+hp": {"int": 65, "hp": 65},
+	"int+wis": {"int": 65, "wis": 65},
+	"wis+hp": {"wis": 65, "hp": 65},
+	"mp+int": {"mp": 65, "int": 65},
+}
+## The balance test: you play each of these in turn, as the first build against the second.
+const TEST_FIGHTS: Array[Array] = [
+	["fire_dog", "hp+def", "atk+spd"],
+	["fire_dog", "hp+atk", "def+spd"],
+	["fire_dog", "glass", "hp+def"],
+	["fire_dog", "atk+spd", "hp+atk"],
+	["fire_cannonier", "int+hp", "spread"],
+	["fire_cannonier", "mp+int", "spread"],
+]
+
+
+static func test_stats(species: String, build: String) -> Dictionary:
+	var result: Dictionary = MonsterData.MONSTERS[species]["stats"].duplicate()
+	var points: Dictionary = TEST_BUILDS[build]
+	for stat: String in points:
+		result[stat] += roundi(points[stat] * POTENTIAL_SCALE.get(stat, 1.0))
+	return result
+
+
 ## All the training a stage allows, across every stat, as this many stats' worth of room:
 ## you can fill a stat or two and the rest has to wait for another stage.
 const TOTAL_SHARE := 3.0

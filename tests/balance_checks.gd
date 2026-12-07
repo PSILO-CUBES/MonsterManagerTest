@@ -46,5 +46,10 @@ func _run() -> void:
 	for stat: String in n.stats:
 		_check(n.stage_used(stat) <= RanchData.POTENTIAL["baby"]["up"] + 0.01, "%s stays inside its own room" % stat)
 
+	_check(not HuntData.open({"rank": 3}, 0), "a rank 3 item is shut at rank 0")
+	HuntData.ignore_rank = true
+	_check(HuntData.open({"rank": 3}, 0), "the debug switch opens it")
+	HuntData.ignore_rank = false
+
 	print("failures: ", failures)
 	quit(failures)

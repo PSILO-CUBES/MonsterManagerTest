@@ -386,7 +386,7 @@ func upgrade_of(station_id: String) -> String:
 ## Whether the shop has it for sale: not owned yet, and an upgrade only once you
 ## have the station it upgrades.
 func for_sale(station_id: String) -> bool:
-	if owned.has(station_id) or RanchData.STATION_RANKS.get(station_id, 0) > rank:
+	if owned.has(station_id) or (RanchData.STATION_RANKS.get(station_id, 0) > rank and not HuntData.ignore_rank):
 		return false
 	var base := upgrade_of(station_id)
 	return base == "" or owned.has(base)

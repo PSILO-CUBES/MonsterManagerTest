@@ -5,6 +5,7 @@ extends CanvasLayer
 ## gems, achievements and bought skins.
 
 signal spawn_chosen(entry: Dictionary)
+signal build_session_requested
 ## The skin the island should get.
 signal island_chosen(theme_id: String)
 
@@ -219,6 +220,14 @@ func _ready() -> void:
 	reveal.toggled.connect(func(on: bool) -> void:
 		Game.reveal_evolutions = on
 		reveal.text = "Reveal evolutions: " + ("on" if on else "off"))
+	# Balance test: six fights one after the other, set up for you.
+	var test := HBoxContainer.new()
+	test.alignment = BoxContainer.ALIGNMENT_CENTER
+	rows.add_child(test)
+	var session := _skin_button(test)
+	session.custom_minimum_size = Vector2(520.0, 48.0)
+	session.text = "Balance test: play 6 fights"
+	session.pressed.connect(func() -> void: build_session_requested.emit())
 	var cheats := HBoxContainer.new()
 	cheats.alignment = BoxContainer.ALIGNMENT_CENTER
 	cheats.add_theme_constant_override("separation", 8)
@@ -233,7 +242,14 @@ func _ready() -> void:
 	credits.toggled.connect(func(on: bool) -> void:
 		Game.infinite_credits = on
 		credits.text = "Infinite credits: " + ("on" if on else "off"))
+	var ranks := _skin_button(cheats)
+	ranks.toggle_mode = true
+	ranks.toggled.connect(func(on: bool) -> void:
+		HuntData.ignore_rank = on
+		ranks.text = "Ignore rank: " + ("on" if on else "off"))
 	visibility_changed.connect(func() -> void:
+		ranks.set_pressed_no_signal(HuntData.ignore_rank)
+		ranks.text = "Ignore rank: " + ("on" if HuntData.ignore_rank else "off")
 		trips.set_pressed_no_signal(RaisedMonster.unlimited_trips)
 		trips.text = "Infinite trips: " + ("on" if RaisedMonster.unlimited_trips else "off")
 		credits.set_pressed_no_signal(Game.infinite_credits)

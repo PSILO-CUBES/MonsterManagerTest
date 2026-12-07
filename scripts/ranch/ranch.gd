@@ -128,6 +128,7 @@ func _ready() -> void:
 	hud.skip_day_pressed.connect(skip_day)
 	debug_menu.spawn_chosen.connect(spawn_monster)
 	debug_menu.island_chosen.connect(change_island)
+	debug_menu.build_session_requested.connect(start_build_session)
 	add_child(debug_menu)
 	_weather = Weather.new(Game.island_theme)
 	add_child(_weather)
@@ -727,6 +728,57 @@ func start_battle(fighters: Array[RaisedMonster], wild: Array, challenge := {}) 
 		_prepare_rewards(challenge)
 	battle.return_requested.connect(func(won: bool) -> void:
 		Transition.change(_finish_battle.bind(won)))
+	get_tree().root.add_child(battle)
+
+
+## The balance test from the debug menu: the fights in RanchData.TEST_FIGHTS one after the
+## other, each set up for you. No fee and no reward; each result is added to
+## build_tests.txt in the user folder.
+var _test_index := -1
+
+
+func start_build_session() -> void:
+	if battle != null or hunt != null:
+		return
+	debug_menu.visible = false
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+	_show_ranch(false)
+	_test_index = 0
+	_next_test_fight()
+
+
+func _next_test_fight() -> void:
+	if _test_index < 0 or _test_index >= RanchData.TEST_FIGHTS.size():
+		_test_index = -1
+		_show_ranch(true)
+		return
+	var fight: Array = RanchData.TEST_FIGHTS[_test_index]
+	var species: String = fight[0]
+	var you: String = fight[1]
+	var foe: String = fight[2]
+	var fighter := RaisedMonster.create_grown({"name": "You: " + you,
+			"sprite": species, "species": species, "stage": "challenger", "color": Color.GRAY})
+	fighter.stats = RanchData.test_stats(species, you)
+	fighter.stage_stats = fighter.stats.duplicate()
+	fighter.hp = fighter.stats["hp"]
+	battle = ARENA_SCENE.instantiate()
+	battle.theme_id = Game.arena_theme
+	battle.challengers = [fighter]
+	battle.wild = [species]
+	battle.wild_override = [RanchData.test_stats(species, foe)]
+	battle.wild_labels = ["Foe: " + foe]
+	var started := Time.get_ticks_msec()
+	print("[Test] fight %d of %d: %s, you %s against %s" % [_test_index + 1, RanchData.TEST_FIGHTS.size(), species, you, foe])
+	battle.return_requested.connect(func(won: bool) -> void:
+		var record := FileAccess.open("user://build_tests.txt", FileAccess.READ_WRITE if FileAccess.file_exists("user://build_tests.txt") else FileAccess.WRITE)
+		if record != null:
+			record.seek_end()
+			record.store_line("%s | you: %s | foe: %s | %s | %d s" % [species, you, foe, "WON" if won else "LOST", (Time.get_ticks_msec() - started) / 1000])
+		Transition.change(func() -> void:
+			battle.queue_free()
+			battle = null
+			_test_index += 1
+			_next_test_fight()))
 	get_tree().root.add_child(battle)
 
 

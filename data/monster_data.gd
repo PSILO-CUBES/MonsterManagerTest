@@ -933,9 +933,16 @@ static func effective(stat: float) -> float:
 
 
 ## The same for HP, which counts in threes: its knee is three times as high.
+## HP is also damped, a little, so a stat with no other limit is not worth more than the
+## rest. The size of a fight's HP is kept around HP_REF.
+const HP_POWER := 0.6
+const HP_REF := 40.0
+
+
 static func effective_hp(hp: float) -> float:
 	var scale: float = RanchData.POTENTIAL_SCALE["hp"]
-	return effective(hp / scale) * scale
+	var points := effective(hp / scale) * scale
+	return pow(points, HP_POWER) * pow(HP_REF, 1.0 - HP_POWER)
 
 
 static func move_speed_for(speed_stat: float) -> float:
@@ -958,13 +965,15 @@ static func bond_delay_for(bond_stat: float) -> float:
 
 ## Defence works as in League: a hit is cut to K / (K + defence), so defence equal to K
 ## halves it, and a point of defence is worth a steady slice of HP.
-const DEFENCE_K := 8.0
+const DEFENCE_K := 40.0
 ## Attack counts a little less than point for point, so a stat of its own is not worth
 ## far more than the others. Damage is kept the same size around ATTACK_REF.
 const ATTACK_POWER := 0.8
 const ATTACK_REF := 10.0
-## Hits are harder than heals by this much, to keep a fight with equal stats of 10 as it was.
-const HIT_SCALE := DAMAGE_SCALE * (DEFENCE_K + ATTACK_REF) / DEFENCE_K
+## Hits are harder than heals by this much, to keep a fight with equal stats of 10 as it was,
+## and then HIT_SHARE of that: a squishy monster takes six to eight hits, not three.
+const HIT_SHARE := 0.416
+const HIT_SCALE := DAMAGE_SCALE * (DEFENCE_K + ATTACK_REF) / DEFENCE_K * HIT_SHARE
 
 
 ## What one hit takes off: the attacker's stat, the attack's multiplier and the
