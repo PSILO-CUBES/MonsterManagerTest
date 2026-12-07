@@ -136,6 +136,27 @@ const MONSTERS := {
 		"stats": {"hp": 21, "mp": 10, "atk": 5, "def": 4, "int": 5, "wis": 5, "speed": 7},
 		"stamina": 5, "bond": 5, "attack": "nip", "special": "",
 	},
+	# Goldie's line, in the order it grows. Names, specials and stats are placeholders.
+	"gold_rat_rookie": {
+		"name": "Goldie Rookie", "color": Color("e2b43a"),
+		"stats": {"hp": 34, "mp": 15, "atk": 8, "def": 4, "int": 5, "wis": 5, "speed": 10},
+		"stamina": 8, "bond": 8, "attack": "swipe", "special": "",
+	},
+	"gold_rat_challenger": {
+		"name": "Goldie Challenger", "color": Color("e2b43a"),
+		"stats": {"hp": 46, "mp": 20, "atk": 11, "def": 6, "int": 6, "wis": 6, "speed": 15},
+		"stamina": 10, "bond": 8, "attack": "swipe", "special": "",
+	},
+	"gold_rat_veteran": {
+		"name": "Goldie Veteran", "color": Color("e2b43a"),
+		"stats": {"hp": 56, "mp": 26, "atk": 15, "def": 8, "int": 8, "wis": 8, "speed": 21},
+		"stamina": 12, "bond": 8, "attack": "swipe", "special": "",
+	},
+	"gold_rat_legend": {
+		"name": "Goldie Legend", "color": Color("e2b43a"),
+		"stats": {"hp": 68, "mp": 32, "atk": 18, "def": 10, "int": 10, "wis": 10, "speed": 24},
+		"stamina": 12, "bond": 8, "attack": "swipe", "special": "",
+	},
 	# The fluff ball and the hatching egg. Names and stats are placeholders.
 	"fluff": {
 		"name": "Fluff", "color": Color("f3f0f2"),
