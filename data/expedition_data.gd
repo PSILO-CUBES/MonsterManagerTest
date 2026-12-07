@@ -34,7 +34,7 @@ const TRIPS := {
 			["branches", "Dodge the falling branches", "Slip by one at a time", "Dash straight through", 18],
 			["river", "Outrun the rising river", "Keep to the high path", "Race along the bank", 22]]},
 	"mountain_trek": {"name": "Mountain Trek", "stat": "hp", "about": "Climb the mountain with a heavy pack.",
-		"reward": 18, "stops": [
+		"reward": 14, "stops": [
 			["slope", "Climb the steep trail", "Slow and steady", "Charge up the slope", 12],
 			["river", "Wade the icy stream", "Hold on to the rocks", "Push through the current", 16],
 			["slope", "Haul the pack over the ridge", "Rest on the way", "Haul it in one go", 20]]},
@@ -71,13 +71,13 @@ const HARSH := {
 	"frozen_peak": {"base": "mountain_trek", "name": "Frozen Peak", "about": "Climb through the blizzard. Lowers SPEED and MP.",
 		"costs": {"speed": 3, "mp": 3}},
 	"cursed_well": {"base": "moonlit_spring", "name": "Cursed Well", "about": "Draw light from a cursed well. Lowers DEF and HP.",
-		"costs": {"def": 3, "hp": 9}},
+		"costs": {"def": 3, "hp": 7}},
 	"warlords_pit": {"base": "logging_camp", "name": "Warlord's Pit", "about": "Fight in the pit. Lowers WIS and DEF.",
 		"costs": {"wis": 3, "def": 3}},
 	"iron_forge": {"base": "rockfall_pass", "name": "Iron Forge", "about": "Be hammered like iron. Lowers SPEED and INT.",
 		"costs": {"speed": 3, "int": 3}},
 	"mad_scholars_tower": {"base": "ruined_library", "name": "Mad Scholar's Tower", "about": "Climb the tower of riddles. Lowers ATK and HP.",
-		"costs": {"atk": 3, "hp": 9}},
+		"costs": {"atk": 3, "hp": 7}},
 	"silent_monastery": {"base": "old_shrine", "name": "Silent Monastery", "about": "A vow of silence. Lowers SPEED and ATK.",
 		"costs": {"speed": 3, "atk": 3}},
 }

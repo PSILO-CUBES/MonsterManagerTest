@@ -721,6 +721,7 @@ func start_battle(fighters: Array[RaisedMonster], wild: Array, challenge := {}) 
 		_free_reward = RanchData.free_reward(wild)
 		battle.reward = _free_reward
 		battle.money_before = Game.money
+		battle.wild_training = RanchData.free_training(Game.rank)
 	if not challenge.is_empty():
 		battle.wild_training = ChallengeData.training_of(challenge, Game.rank)
 		battle.reward = challenge["money"]

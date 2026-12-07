@@ -63,17 +63,19 @@ const STATION_LIMIT := 5
 #   rest     HP recovered per second
 #   heal     seconds needed to cure an injury (leave out if it cannot)
 # The build tray lists them in this order, eight to a row.
+# HP counts in POTENTIAL_SCALE per point, so a cage's HP is its points times that: Wading Pool
+# gives 2 points (5 HP) where the others give 2 of their stat, and the II tier 4 points (9 HP).
 
 const STATIONS := {
 	"pool": {
 		"name": "Wading Pool",
 		"shape": [Vector2i(0, 0)],
-		"gains": {"hp": 6, "mp": -1}, "cost": 2, "risk": 0.02,
+		"gains": {"hp": 5, "mp": -1}, "cost": 2, "risk": 0.02,
 	},
 	"garden": {
 		"name": "Focus Garden",
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
-		"gains": {"mp": 2, "hp": -3}, "cost": 2, "risk": 0.02,
+		"gains": {"mp": 2, "hp": -2}, "cost": 2, "risk": 0.02,
 	},
 	"post": {
 		"name": "Punching Post",
@@ -108,12 +110,12 @@ const STATIONS := {
 	"pool2": {
 		"name": "Wading Pool II", "theme": "pool",
 		"shape": [Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)],
-		"gains": {"hp": 12, "mp": -2}, "cost": 4, "risk": 0.12,
+		"gains": {"hp": 9, "mp": -2}, "cost": 4, "risk": 0.12,
 	},
 	"garden2": {
 		"name": "Focus Garden II", "theme": "garden",
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)],
-		"gains": {"mp": 4, "hp": -6}, "cost": 4, "risk": 0.12,
+		"gains": {"mp": 4, "hp": -5}, "cost": 4, "risk": 0.12,
 	},
 	"post2": {
 		"name": "Punching Post II", "theme": "post",
@@ -482,17 +484,36 @@ static func iv_bonus(stat: String, value: int, stage: String) -> int:
 	return int(IV_PERFECT[stage] * POTENTIAL_SCALE.get(stat, 1.0) * value / IV_MAX + 0.001)
 
 
-## The stats of a species that has had this share, 0 to 1, of all the training it could
-## have had by this stage, and of perfect individual values.
+## How much of its training a wild team has in a Free Battle, by trainer rank: none at the
+## start, and more with each rank, as much as 60% at the top.
+const FREE_TRAINING_PER_RANK := 0.12
+const FREE_TRAINING_MOST := 0.6
+
+
+static func free_training(rank: int) -> float:
+	return minf(FREE_TRAINING_MOST, FREE_TRAINING_PER_RANK * rank)
+
+
+## The stats of a species that has had this share, 0 to 1, of the training a player could
+## give it by this stage, and of perfect individual values. A player can fill three stats
+## (TOTAL_SHARE), so the training goes to the three the species is best at, in HP's own
+## scale, and not to every stat: a monster is as lopsided as one a player trains.
 static func trained_stats(species: String, stage: String, share: float) -> Dictionary:
-	var points := float(IV_PERFECT[stage])
+	var perfect := float(IV_PERFECT[stage])
+	var room := 0.0
 	for each: String in STAGES:
-		points += POTENTIAL[each]["up"]
+		room += POTENTIAL[each]["up"]
 		if each == stage:
 			break
 	var result: Dictionary = MonsterData.MONSTERS[species]["stats"].duplicate()
+	var best: Array = ["hp", "atk", "def", "int", "wis", "speed"]
+	best.sort_custom(func(a: String, b: String) -> bool:
+		return result[a] / POTENTIAL_SCALE.get(a, 1.0) > result[b] / POTENTIAL_SCALE.get(b, 1.0))
 	for stat: String in result:
-		result[stat] += roundi(points * share * POTENTIAL_SCALE.get(stat, 1.0))
+		var points := perfect * share
+		if best.slice(0, int(TOTAL_SHARE)).has(stat):
+			points += room * share
+		result[stat] += roundi(points * POTENTIAL_SCALE.get(stat, 1.0))
 	return result
 
 

@@ -51,5 +51,11 @@ func _run() -> void:
 	_check(HuntData.open({"rank": 3}, 0), "the debug switch opens it")
 	HuntData.ignore_rank = false
 
+	_check(RanchData.free_training(0) == 0.0 and is_equal_approx(RanchData.free_training(3), 0.36) and is_equal_approx(RanchData.free_training(9), 0.6), "free battle training rises with rank, up to 60%")
+	var dog := RanchData.trained_stats("fire_dog", "challenger", 1.0)
+	_check(dog["atk"] == 14 + 8 + 24 and dog["speed"] == 14 + 8 + 24 and dog["hp"] == 48 + roundi(32 * 2.3), "a fully trained wild one has its top three stats trained: %s" % [dog])
+	_check(dog["def"] == 6 + 8 and dog["int"] == 8 + 8 and dog["wis"] == 6 + 8, "and only individual values in the rest")
+	_check(RanchData.trained_stats("fire_dog", "challenger", 0.0) == MonsterData.MONSTERS["fire_dog"]["stats"], "none at 0%")
+
 	print("failures: ", failures)
 	quit(failures)
