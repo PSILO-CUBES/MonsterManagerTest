@@ -133,14 +133,6 @@ const TREES := {
 		{"sprite": "gablino", "name": "Gablino", "hint": "Left to hatch alone",
 				"needs": "None of the others"},
 	]},
-	"gold_rat": {"name": "Goldie", "species": "gold_rat", "into": [
-		{"sprite": "loko", "name": "Loko", "hint": "Quick feet, quicker teeth",
-				"needs": "SPEED >= 10", "min": {"speed": 10}},
-		{"sprite": "teddy", "name": "Teddy", "hint": "Small, soft and quick to swing",
-				"needs": "SPEED >= 9, ATK >= 7, Battles >= 2", "min": {"speed": 9, "atk": 7}, "battles": 2},
-		{"sprite": "gablino", "name": "Gablino", "hint": "Lost its shine on the road",
-				"needs": "None of the others"},
-	]},
 }
 
 
