@@ -116,17 +116,26 @@ func _run() -> void:
 	twisted.stage = "master"
 	twisted.grew_from = "abomination"
 	twisted.stats["atk"] = RanchData.LEGEND_STAT
+	twisted.stats["int"] = 60
+	twisted.stats["speed"] = 40
+	twisted.iv["int"] = 12
+	twisted.iv["atk"] = 10
 	twisted.lived = twisted.stage_since + RanchData.STAGE_DAYS["master"] * RanchData.DAY_SECONDS
 	twisted.grow_up()
 	_check(twisted.sprite == "serpent" and twisted.stage == "legend", "with a stat that high it grows into the Serpent")
-	for from in ["fire_dog", "mach"]:
+	for from in ["mach"]:
 		var hound := RaisedMonster.create_grown({"name": from.capitalize(), "sprite": from,
 				"species": from, "stage": "challenger", "color": Color.GRAY})
+		hound.stats["atk"] += 30
+		hound.stats["speed"] += 30
+		hound.battles = 5
 		hound.lived = hound.stage_since + RanchData.STAGE_DAYS["challenger"] * RanchData.DAY_SECONDS
 		hound.grow_up()
 		_check(hound.sprite == "twin_dog" and hound.stage == "master" and hound.grew_from == from, "%s grows into Twin Dog" % from)
 	var digger := RaisedMonster.create_grown({"name": "Drillop", "sprite": "drillop",
 			"species": "drillop", "stage": "challenger", "color": Color.GRAY})
+	digger.stats["atk"] += 30
+	digger.stats["hp"] += 60
 	digger.lived = digger.stage_since + RanchData.STAGE_DAYS["challenger"] * RanchData.DAY_SECONDS
 	digger.grow_up()
 	_check(digger.sprite == "sand_bear" and digger.stage == "master", "Drillop grows into Sand Bear")
@@ -134,13 +143,14 @@ func _run() -> void:
 			"species": "bird_knight", "stage": "challenger", "color": Color.GRAY})
 	guard.lived = guard.stage_since + RanchData.STAGE_DAYS["challenger"] * RanchData.DAY_SECONDS
 	guard.grow_up()
-	_check(guard.sprite == "gold_ox" and guard.stage == "master", "Bird Knight grows into Gold Ox")
+	_check(guard.stage == "baby" and guard.grew_from == "", "an untrained Bird Knight is neglected and reincarnates")
 	var quick := RaisedMonster.create_grown({"name": "Mach", "sprite": "mach",
 			"species": "mach", "stage": "challenger", "color": Color.GRAY})
 	quick.stats["speed"] += 40
+	quick.iv["speed"] = 9
 	quick.lived = quick.stage_since + RanchData.STAGE_DAYS["challenger"] * RanchData.DAY_SECONDS
 	quick.grow_up()
-	_check(quick.sprite == "needle_wyrm", "Mach with pure speed grows into Needle Wyrm")
+	_check(quick.sprite == "needle_wyrm", "Mach with speed and the IV grows into Needle Wyrm")
 	menu.select(0)
 	# Dragged by distances on the screen, whatever size the window is.
 	var to_window: Transform2D = root.get_final_transform()

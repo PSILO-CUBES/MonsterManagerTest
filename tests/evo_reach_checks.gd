@@ -21,7 +21,7 @@ func _check(ok: bool, what: String) -> void:
 func _run() -> void:
 	await process_frame
 	root.get_node("Game").new_ranch()
-	for pair: Array in [[EvolutionData.TREES, "baby"], [EvolutionData.ROOKIE_TREES, "rookie"]]:
+	for pair: Array in [[EvolutionData.TREES, "baby"], [EvolutionData.ROOKIE_TREES, "rookie"], [EvolutionData.CHALLENGER_TREES, "challenger"], [EvolutionData.VETERAN_TREES, "master"]]:
 		var trees: Dictionary = pair[0]
 		var stage: String = pair[1]
 		for key: String in trees:
@@ -42,8 +42,9 @@ func _branch(tree: Dictionary, branch: Dictionary, stage: String) -> void:
 		iv[stat] = branch["min_iv"][stat]
 	var up_now: int = RanchData.POTENTIAL[stage]["up"]
 	var up_before := 0
-	if stage == "rookie":
-		up_before = RanchData.POTENTIAL["baby"]["up"]
+	var stages: Array = RanchData.STAGES.slice(0, RanchData.STAGES.find(stage) + 1)
+	for each: String in stages.slice(0, stages.size() - 1):
+		up_before += RanchData.POTENTIAL[each]["up"]
 	var need_total := 0.0
 	var worst := 0.0
 	var stats := {}
@@ -57,7 +58,7 @@ func _branch(tree: Dictionary, branch: Dictionary, stage: String) -> void:
 		worst = maxf(worst, reps)
 		stats[stat] = maxi(stats[stat], branch["min"][stat])
 	var total := 0.0
-	for each: String in ["baby", "rookie"].slice(0, 1 if stage == "baby" else 2):
+	for each: String in stages:
 		total += RanchData.total_room(each)
 	var raised: bool = worst <= up_now + up_before and need_total <= total
 	# Caught from the wild: no baby training, and an average wild IV (3) unless it asks for one.

@@ -242,7 +242,9 @@ func grow_up() -> String:
 		# fall short starts over instead, and tries again with the better IVs.
 		if stage == "master" and not _fit_for_legend():
 			return _reincarnate()
-		return _evolve()
+		# Neglected: it met no branch's conditions, so it starts over.
+		var grown := _evolve()
+		return grown if grown != "" else _reincarnate()
 	return _reincarnate()
 
 
