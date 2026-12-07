@@ -185,6 +185,7 @@ func enter_station(station_id: String, spot: Vector2) -> void:
 
 ## One stroke of your hand. It enjoys it; nothing else changes.
 func pet() -> void:
+	monster.petted += get_process_delta_time()
 	_happy = HAPPY_SECONDS
 
 

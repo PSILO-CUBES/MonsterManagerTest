@@ -33,6 +33,8 @@ var expeditions: Array[String] = []
 var hatched := false
 ## Clicks an egg has had so far, out of RanchData.EGG_TAPS.
 var taps := 0
+## Seconds it has been petted this life.
+var petted := 0.0
 ## The species it last evolved from, "" if it has not: its kit may come from it.
 var grew_from := ""
 ## What that grew from in turn, oldest first, for the kit it carries.
@@ -61,7 +63,7 @@ var heal_timer := 0.0
 
 ## What is kept of a monster when the game is saved: every variable of it above.
 const SAVED: Array[String] = ["species_id", "nickname", "sprite", "tint", "stats", "stage", "stage_stats",
-		"stage_since", "root", "baby_tint", "iv", "life_trained", "battles", "hatched", "taps", "grew_from",
+		"stage_since", "root", "baby_tint", "iv", "life_trained", "battles", "hatched", "taps", "petted", "grew_from",
 		"older_forms", "brooded", "lived", "hp", "fullness", "injured", "dropping_in", "position",
 		"station_id", "station_anchor", "station_timer", "heal_timer", "expeditions"]
 
@@ -367,6 +369,7 @@ func _reincarnate() -> String:
 	life_trained.clear()
 	expeditions.clear()
 	battles = 0
+	petted = 0.0
 	hp = stats["hp"]
 	leave_station()
 	print("[Reincarnate] %s is a baby again | iv %s | %s" % [nickname, iv, stats])
