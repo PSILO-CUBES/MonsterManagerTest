@@ -403,7 +403,7 @@ const IV_MAX := 15
 ## high. A veteran at best has base 32, all its training (41) and its IV: a wild one has
 ## at most 7, which tops out near 79, so it takes the IV a reincarnation adds (8 or more,
 ## about 80) as well as all the training to get there. The number is a placeholder.
-const LEGEND_STAT := 80
+const LEGEND_STAT := 60
 ## The reincarnation bonus by the stage it is done from: the most trained stat gets the
 ## first, the second most trained the second, and so on; the rest get IV_REST (nothing
 ## if it has no entry), and a ranked stat that was not trained gets IV_REST too. Each tier up adds one more.
