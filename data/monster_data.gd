@@ -130,6 +130,12 @@ const MONSTERS := {
 		"stats": {"hp": 23, "mp": 10, "atk": 5, "def": 6, "int": 5, "wis": 5, "speed": 4},
 		"stamina": 5, "bond": 5, "attack": "swipe", "special": "",
 	},
+	# The golden rat baby. Its name and stats are placeholders.
+	"gold_rat": {
+		"name": "Goldie", "color": Color("e2b43a"),
+		"stats": {"hp": 21, "mp": 10, "atk": 5, "def": 4, "int": 5, "wis": 5, "speed": 7},
+		"stamina": 5, "bond": 5, "attack": "nip", "special": "",
+	},
 	# The fluff ball and the hatching egg. Names and stats are placeholders.
 	"fluff": {
 		"name": "Fluff", "color": Color("f3f0f2"),
