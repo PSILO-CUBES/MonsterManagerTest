@@ -19,10 +19,128 @@ const LIFT := 4
 ## How far the island sticks out past the outer tiles, and its cliff below.
 const SHORE := 11
 const CLIFF := 74
-const WATER_FRAMES := 4
+
+const CACHE_DIR := "user://paint_cache"
+const CACHE_VERSION := 2
 
 static var _cache := {}
+static var _cache_mutex := Mutex.new()
 static var _noise: FastNoiseLite
+static var _noise_mutex := Mutex.new()
+static var _save_tasks: Array[int] = []
+static var _save_mutex := Mutex.new()
+
+
+## Packs a Color into little-endian RGBA8 uint32 for PackedByteArray.encode_u32().
+static func abgr(color: Color) -> int:
+	return (color.a8 << 24) | (color.b8 << 16) | (color.g8 << 8) | color.r8
+
+
+## Paints `height` rows in parallel across worker threads. `paint_band(y0, y1)`
+## returns a PackedByteArray of `(y1 - y0) * row_stride` bytes.
+static func paint_rows(height: int, row_stride: int, paint_band: Callable) -> PackedByteArray:
+	if height <= 0:
+		return PackedByteArray()
+	var workers := maxi(1, OS.get_processor_count())
+	var bands := mini(workers * 2, maxi(1, height / 16))
+	if bands <= 1:
+		return paint_band.call(0, height)
+	var band_rows := ceili(float(height) / bands)
+	var actual_bands := ceili(float(height) / band_rows)
+	var chunks: Array[PackedByteArray] = []
+	chunks.resize(actual_bands)
+	var group := WorkerThreadPool.add_group_task(func(band: int) -> void:
+		var y0 := band * band_rows
+		var y1 := mini(height, y0 + band_rows)
+		chunks[band] = paint_band.call(y0, y1)
+	, actual_bands, -1, true)
+	WorkerThreadPool.wait_for_group_task_completion(group)
+	var out := PackedByteArray()
+	for chunk in chunks:
+		if not chunk.is_empty():
+			out.append_array(chunk)
+	if out.size() != height * row_stride:
+		out.resize(height * row_stride)
+	return out
+
+
+## Whether a cached procedural image exists on disk for `key`.
+static func cache_has(key: String) -> bool:
+	return FileAccess.file_exists(_cache_path(key))
+
+
+## Loads a cached procedural image from user://paint_cache if present.
+static func cache_load(key: String) -> Image:
+	var path := _cache_path(key)
+	if not FileAccess.file_exists(path):
+		return null
+	var image := Image.load_from_file(path)
+	if image == null or image.is_empty():
+		return null
+	if image.get_format() != Image.FORMAT_RGBA8:
+		image.convert(Image.FORMAT_RGBA8)
+	return image
+
+
+## Saves a procedural image to user://paint_cache atomically.
+static func cache_save(key: String, image: Image) -> void:
+	if image == null or image.is_empty():
+		return
+	var dir := ProjectSettings.globalize_path(CACHE_DIR)
+	DirAccess.make_dir_recursive_absolute(dir)
+	var target := ProjectSettings.globalize_path(_cache_path(key))
+	var tmp := "%s.%d.tmp.png" % [target, Time.get_ticks_usec()]
+	if image.save_png(tmp) == OK:
+		if DirAccess.rename_absolute(tmp, target) != OK:
+			DirAccess.remove_absolute(tmp)
+
+
+## Queues a disk cache save in the background so it adds 0 ms to loading.
+static func cache_save_async(key: String, image: Image) -> void:
+	var copy := image.duplicate()
+	var task := WorkerThreadPool.add_task(func() -> void:
+		cache_save(key, copy)
+	)
+	_save_mutex.lock()
+	var remaining: Array[int] = []
+	for id in _save_tasks:
+		if WorkerThreadPool.is_task_completed(id):
+			WorkerThreadPool.wait_for_task_completion(id)
+		else:
+			remaining.append(id)
+	remaining.append(task)
+	_save_tasks = remaining
+	_save_mutex.unlock()
+
+
+## Waits for any background PNG cache writes to finish before shutdown.
+static func flush_cache_saves() -> void:
+	_save_mutex.lock()
+	var tasks := _save_tasks.duplicate()
+	_save_tasks.clear()
+	_save_mutex.unlock()
+	for id in tasks:
+		WorkerThreadPool.wait_for_task_completion(id)
+
+
+static func _cache_path(key: String) -> String:
+	return "%s/v%d_%s.png" % [CACHE_DIR, CACHE_VERSION, key.md5_text()]
+
+
+static func _cache_get(key: String) -> Variant:
+	_cache_mutex.lock()
+	var value = _cache.get(key)
+	_cache_mutex.unlock()
+	return value
+
+
+static func _cache_put(key: String, value: Variant) -> Variant:
+	_cache_mutex.lock()
+	if not _cache.has(key):
+		_cache[key] = value
+	var stored = _cache[key]
+	_cache_mutex.unlock()
+	return stored
 
 
 ## A painted picture and where its top-left corner goes, in art pixels from the
@@ -35,20 +153,47 @@ class Picture:
 # --- Pictures ---------------------------------------------------------------
 
 ## A station's room or the platform, for tiles listed relative to anything.
-static func room(style: String, cells: Array, frame := 0) -> Picture:
+static func room(style: String, cells: Array) -> Picture:
 	var spots := _spots(cells)
-	var key := "room %s %s %d" % [style, spots, frame]
-	if not _cache.has(key):
-		_cache[key] = _paint_room(style, cells, spots, frame)
-	return _cache[key]
+	var key := "room %s %s" % [style, spots]
+	var hit = _cache_get(key)
+	if hit != null:
+		return hit
+	var painted: Picture = null
+	if _override(style) == null:
+		var disk_key := "%s_%s" % [key, str(RanchArt.floor_of(style))]
+		var cached := cache_load(disk_key)
+		if cached != null:
+			painted = _picture(cached, _spots_corner(spots, HALF, LIFT + 5))
+		else:
+			painted = _paint_room(style, cells, spots)
+			cache_save_async(disk_key, painted.texture.get_image())
+	else:
+		painted = _paint_room(style, cells, spots)
+	return _cache_put(key, painted)
 
 
 ## The whole island, in the look of a theme.
 static func island(cells: Array, theme_id := "sky_garden") -> Picture:
-	var key := "island %d %s" % [cells.size(), ThemeData.THEMES[theme_id]["look"]]
-	if not _cache.has(key):
-		_cache[key] = _paint_island(_spots(cells), ThemeLooks.of(theme_id))
-	return _cache[key]
+	var look_id: String = ThemeData.THEMES[theme_id]["look"]
+	var key := "island %d %s" % [cells.size(), look_id]
+	var hit = _cache_get(key)
+	if hit != null:
+		return hit
+	var spots := _spots(cells)
+	var look := ThemeLooks.of(theme_id)
+	var painted: Picture = null
+	if cells.size() > 1:
+		var disk_key := "%s_%s" % [key, str(look["ground"][0])]
+		var cached := cache_load(disk_key)
+		if cached != null:
+			painted = _picture(cached, _spots_corner(spots, HALF, SHORE + CLIFF))
+		else:
+			painted = _paint_island(spots, look)
+			cache_save_async(disk_key, painted.texture.get_image())
+	else:
+		painted = _paint_island(spots, look)
+	return _cache_put(key, painted)
 
 
 ## A line just inside the edge of some tiles, optionally dashed, with a tint
@@ -56,55 +201,57 @@ static func island(cells: Array, theme_id := "sky_garden") -> Picture:
 static func frame_of(cells: Array, color: Color, tint: Color, inset: int, width: int, dashed := false) -> Picture:
 	var spots := _spots(cells)
 	var key := "frame %s %s %s %d %d %s" % [spots, color, tint, inset, width, dashed]
-	if not _cache.has(key):
-		var mask := Mask.new(spots, HALF, 2)
-		var depth := mask.depth()
-		var image := mask.blank()
-		for y in mask.height:
-			for x in mask.width:
-				var d := depth[y * mask.width + x]
-				if d <= inset:
-					continue
-				if d > inset + width:
-					image.set_pixel(x, y, tint)
-				elif not dashed or posmod((x + y * 2) / 7, 2) == 0:
-					image.set_pixel(x, y, color)
-		_cache[key] = _picture(image, mask.corner)
-	return _cache[key]
+	var hit = _cache_get(key)
+	if hit != null:
+		return hit
+	var mask := Mask.new(spots, HALF, 2)
+	var depth := mask.depth()
+	var image := mask.blank()
+	for y in mask.height:
+		for x in mask.width:
+			var d := depth[y * mask.width + x]
+			if d <= inset:
+				continue
+			if d > inset + width:
+				image.set_pixel(x, y, tint)
+			elif not dashed or posmod((x + y * 2) / 7, 2) == 0:
+				image.set_pixel(x, y, color)
+	return _cache_put(key, _picture(image, mask.corner))
 
 
 ## A miniature of a station's shape, `half` art pixels from centre to side.
 static func icon(station_id: String, half: int) -> Picture:
 	var key := "icon %s %d" % [station_id, half]
-	if not _cache.has(key):
-		var spots: Array[Vector2i] = []
-		var row := roundi(half * 1.5)
-		for offset: Vector2i in RanchData.STATIONS[station_id]["shape"]:
-			spots.append(Vector2i(offset.x * half * 2 + offset.y * half, offset.y * row))
-		var mask := Mask.new(spots, half, 3)
-		var image := mask.blank()
-		var theme := RanchData.theme_of(station_id)
-		var rim: Array = RanchArt.RIMS[theme]
-		var floor_color := Color(RanchArt.FLOORS[theme][1])
-		for spot in spots:
-			var one := Mask.new([spot], half, 1)
-			var depth := one.depth()
-			for y in one.height:
-				for x in one.width:
-					if depth[y * one.width + x] > 0:
-						var at := Vector2i(x, y) + one.corner - mask.corner
-						var edge: bool = depth[y * one.width + x] <= 2
-						image.set_pixel(at.x, at.y, Color(rim[0]) if edge else floor_color)
-		# A darker edge underneath, like the rooms themselves.
-		var flat := image.duplicate()
-		for y in range(2, mask.height):
-			for x in mask.width:
-				if flat.get_pixel(x, y).a == 0.0 and flat.get_pixel(x, y - 2).a > 0.0:
-					image.set_pixel(x, y, Color(rim[2]))
-		# Centre the picture on the whole shape.
-		var picture := _picture(image, Vector2i(-mask.width / 2, -mask.height / 2))
-		_cache[key] = picture
-	return _cache[key]
+	var hit = _cache_get(key)
+	if hit != null:
+		return hit
+	var spots: Array[Vector2i] = []
+	var row := roundi(half * 1.5)
+	for offset: Vector2i in RanchData.STATIONS[station_id]["shape"]:
+		spots.append(Vector2i(offset.x * half * 2 + offset.y * half, offset.y * row))
+	var mask := Mask.new(spots, half, 3)
+	var image := mask.blank()
+	var theme := RanchData.theme_of(station_id)
+	var rim: Array = RanchArt.border_of(theme)
+	var floor_color := Color(RanchArt.floor_of(theme)[1])
+	for spot in spots:
+		var one := Mask.new([spot], half, 1)
+		var depth := one.depth()
+		for y in one.height:
+			for x in one.width:
+				if depth[y * one.width + x] > 0:
+					var at := Vector2i(x, y) + one.corner - mask.corner
+					var edge: bool = depth[y * one.width + x] <= 2
+					image.set_pixel(at.x, at.y, Color(rim[0]) if edge else floor_color)
+	# A darker edge underneath, like the rooms themselves.
+	var flat := image.duplicate()
+	for y in range(2, mask.height):
+		for x in mask.width:
+			if flat.get_pixel(x, y).a == 0.0 and flat.get_pixel(x, y - 2).a > 0.0:
+				image.set_pixel(x, y, Color(rim[2]))
+	# Centre the picture on the whole shape.
+	var picture := _picture(image, Vector2i(-mask.width / 2, -mask.height / 2))
+	return _cache_put(key, picture)
 
 
 # --- Things that stand up ---------------------------------------------------
@@ -112,9 +259,10 @@ static func icon(station_id: String, half: int) -> Picture:
 ## A soft oval for the ground, `width` art pixels across.
 static func shadow(width: int) -> ImageTexture:
 	var key := "shadow %d" % width
-	if not _cache.has(key):
-		_cache[key] = ImageTexture.create_from_image(shadow_image(width))
-	return _cache[key]
+	var hit = _cache_get(key)
+	if hit != null:
+		return hit
+	return _cache_put(key, ImageTexture.create_from_image(shadow_image(width)))
 
 
 ## The same as a picture to paint with.
@@ -135,21 +283,10 @@ static func fittings(style: String, cells: Array, at: Vector2) -> Array[Dictiona
 	var spots := _spots(cells)
 	var result: Array[Dictionary] = []
 	var post := post_picture(style)
-	for spot in _corner_posts(cells, spots):
+	for spot in _corner_posts(cells, spots, RanchArt.WALLS.has(style)):
 		var thing := RanchArt.measured(post, 10)
 		thing["ground"] = at + Vector2(spot + Vector2i(0, 2)) * RanchArt.PX
-		result.append(thing)
-	if style == "spar":
-		var left := spots[0] + Vector2i(-32, -22)
-		var right := spots[-1] + Vector2i(32, -22)
-		var ropes := _ropes(right.x - left.x + 1)
-		var thing := {"texture": ropes, "shadow": 0, "foot": 0, "behind": 0.0}
-		# Level with the feet of the posts that hold them. RanchArt.corner_of()
-		# puts the picture back 13 rows above this.
-		thing["ground"] = at + Vector2(left.x + ropes.get_width() / 2, left.y) * RanchArt.PX
-		# The ropes throw a thin line along the floor, not an oval.
-		thing["strip"] = Rect2(at + Vector2(left.x, left.y - 2) * RanchArt.PX,
-				Vector2(ropes.get_width(), 2) * RanchArt.PX)
+		thing["post"] = true
 		result.append(thing)
 	return result
 
@@ -157,31 +294,19 @@ static func fittings(style: String, cells: Array, at: Vector2) -> Array[Dictiona
 ## One corner post in the colours of a room's border.
 static func post_picture(style: String) -> ImageTexture:
 	var key := "post " + style
-	if not _cache.has(key):
-		_cache[key] = ImageTexture.create_from_image(post_image(style))
-	return _cache[key]
+	var hit = _cache_get(key)
+	if hit != null:
+		return hit
+	return _cache_put(key, ImageTexture.create_from_image(post_image(style)))
 
 
 ## The same as a picture to paint with.
 static func post_image(style: String) -> Image:
 	# Two empty rows under the post: room for it to stand in.
 	var image := Image.create_empty(7, 10, false, Image.FORMAT_RGBA8)
-	_draw_post(image, Vector2i(3, 5), Color(RanchArt.RIMS[style][0]),
-			Color(RanchArt.RIMS[style][1]), Color(RanchArt.RIMS[style][2]))
+	_draw_post(image, Vector2i(3, 5), Color(RanchArt.border_of(style)[0]),
+			Color(RanchArt.border_of(style)[1]), Color(RanchArt.border_of(style)[2]))
 	return image
-
-
-static func _ropes(width: int) -> ImageTexture:
-	var key := "ropes %d" % width
-	if not _cache.has(key):
-		var image := Image.create_empty(width, 16, false, Image.FORMAT_RGBA8)
-		for height: int in [8, 13]:
-			var color := Color("d95763") if height > 10 else Color("ffffff")
-			for x in width:
-				image.set_pixel(x, 13 - height, color)
-				image.set_pixel(x, 14 - height, color.darkened(0.35))
-		_cache[key] = ImageTexture.create_from_image(image)
-	return _cache[key]
 
 
 # --- Painting ---------------------------------------------------------------
@@ -201,13 +326,13 @@ static func _picture(image: Image, corner: Vector2i) -> Picture:
 	return picture
 
 
-static func _paint_room(style: String, cells: Array, spots: Array[Vector2i], frame: int) -> Picture:
+static func _paint_room(style: String, cells: Array, spots: Array[Vector2i]) -> Picture:
 	var mask := Mask.new(spots, HALF, LIFT + 5)
 	var depth := mask.depth()
 	var image := mask.blank()
-	var rim_top := Color(RanchArt.RIMS[style][0])
-	var rim_light := Color(RanchArt.RIMS[style][1])
-	var rim_side := Color(RanchArt.RIMS[style][2])
+	var rim_top := Color(RanchArt.border_of(style)[0])
+	var rim_light := Color(RanchArt.border_of(style)[1])
+	var rim_side := Color(RanchArt.border_of(style)[2])
 	var override := _override(style)
 	var middle := Vector2.ZERO
 	for spot in spots:
@@ -233,7 +358,7 @@ static func _paint_room(style: String, cells: Array, spots: Array[Vector2i], fra
 						color = override.get_pixel(posmod(at.x, override.get_width()),
 								posmod(at.y, override.get_height()))
 					else:
-						color = _floor(style, at, at - Vector2i(middle.round()), frame)
+						color = _floor(style, at, at - Vector2i(middle.round()))
 					# The border shades the floor along the far side.
 					if inward <= BORDER + 3 and not _is_floor(depth, mask, x, y - 4):
 						color = color.darkened(0.22)
@@ -266,8 +391,10 @@ static func _override(style: String) -> Image:
 	return image
 
 
-## Where the border turns a corner, far to near so near posts overlap.
-static func _corner_posts(cells: Array, spots: Array[Vector2i]) -> Array[Vector2i]:
+## Where the border turns a corner, far to near so near posts overlap. With
+## `walled`, none at the back corners (upper left, top, upper right): the wall
+## along the back edges ends there and a post would stick out through it.
+static func _corner_posts(cells: Array, spots: Array[Vector2i], walled := false) -> Array[Vector2i]:
 	var reach := GAP + 3
 	var corners := [
 		Vector2i(HALF - reach, -HALF / 2 + 1), Vector2i(HALF - reach, HALF / 2 - 1),
@@ -280,6 +407,8 @@ static func _corner_posts(cells: Array, spots: Array[Vector2i]) -> Array[Vector2
 			# Corner i touches the neighbours across edges i - 1 and i.
 			var hex: Vector2i = cells[n]
 			if cells.has(hex + HexGrid.NEIGHBORS[i]) or cells.has(hex + HexGrid.NEIGHBORS[(i + 5) % 6]):
+				continue
+			if walled and i in [0, 4, 5]:
 				continue
 			# HexGrid's corner 0 is the upper right one, as here.
 			posts.append(spots[n] + corners[i])
@@ -303,31 +432,81 @@ static func _draw_post(image: Image, at: Vector2i, top: Color, light: Color, sid
 			_put(image, at.x + x, at.y + y, color)
 
 
+static func _spots_corner(spots: Array[Vector2i], half: int, margin: int) -> Vector2i:
+	var low := Vector2i(spots[0])
+	for spot: Vector2i in spots:
+		low = low.min(spot)
+	return low - Vector2i(half + margin, half + margin)
+
+
 static func _paint_island(spots: Array[Vector2i], look: Dictionary) -> Picture:
 	var mask := Mask.new(spots, HALF, SHORE + CLIFF)
 	mask.grow(SHORE)
 	var depth := mask.depth()
-	var image := mask.blank()
 	var w := mask.width
+	var h := mask.height
+	var corner := mask.corner
 	var lowest := PackedInt32Array()
 	lowest.resize(w)
 	lowest.fill(-1)
-
-	var base: Color = look["ground"][0][0]
-	var lit: Color = look["island"][0].lerp(base, 0.35)
 	for column in w:
-		for y in mask.height:
-			var d := depth[y * w + column]
-			if d <= 0:
-				continue
-			lowest[column] = y
-			var color := _ground(Vector2i(column, y) + mask.corner, look)
-			if d <= 2:
-				var above := y >= 3 and depth[(y - 3) * w + column] > 0
-				color = base.darkened(0.25) if above else lit
-			image.set_pixel(column, y, color)
+		for y in range(h - 1, -1, -1):
+			if depth[y * w + column] > 0:
+				lowest[column] = y
+				break
+
+	var tones: Array = look["ground"][0]
+	var base: Color = tones[0]
+	var base_abgr := abgr(base)
+	var alt_abgr := abgr(tones[1])
+	var detail_abgr := abgr(tones[2])
+	var light_abgr := abgr(tones[3])
+	var edge_dark_abgr := abgr(base.darkened(0.25))
+	var lit_abgr := abgr(look["island"][0].lerp(base, 0.35))
+	var marks: Dictionary = ThemeLooks.MARKS[look["marks"]]
+	var dark_marks: Array = marks["dark"]
+	var light_marks: Array = marks["light"]
+
+	var data := paint_rows(h, w * 4, func(y0: int, y1: int) -> PackedByteArray:
+		var band := PackedByteArray()
+		band.resize((y1 - y0) * w * 4)
+		var noise := _make_patch_noise()
+		for y in range(y0, y1):
+			var row_off := y * w
+			var dst_row := (y - y0) * w * 4
+			var ay := y + corner.y
+			var cy := floori(ay / 11.0)
+			var dy := ay - cy * 11 - 2
+			for column in w:
+				var d := depth[row_off + column]
+				if d <= 0:
+					continue
+				var out_off := dst_row + column * 4
+				if d <= 2:
+					var above := y >= 3 and depth[(y - 3) * w + column] > 0
+					band.encode_u32(out_off, edge_dark_abgr if above else lit_abgr)
+					continue
+				var ax := column + corner.x
+				var cx := floori(ax / 13.0)
+				var roll := _hash(cx, cy)
+				var dot := Vector2i(ax - cx * 13 - 2 - int(_hash(cy, cx) * 6.0),
+						dy - int(_hash(cx + 7, cy) * 4.0))
+				if roll < 0.34:
+					if dot in dark_marks:
+						band.encode_u32(out_off, detail_abgr)
+						continue
+					if dot in light_marks:
+						band.encode_u32(out_off, light_abgr)
+						continue
+				elif roll > 0.96 and dot.x >= 0 and dot.x < 2 and dot.y == 0:
+					band.encode_u32(out_off, light_abgr)
+					continue
+				band.encode_u32(out_off, alt_abgr if noise.get_noise_2d(ax, ay * 1.3) > 0.22 else base_abgr)
+		return band
+	)
+	var image := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, data)
 	hang_cliff(image, lowest, look)
-	return _picture(image, mask.corner)
+	return _picture(image, corner)
 
 
 ## Hangs the cliff under an island's grass: overhang, soil, deeper soil, then
@@ -382,12 +561,20 @@ static func _hash(x: int, y: int) -> float:
 	return float(posmod(hash(Vector2i(x, y)), 1000)) / 1000.0
 
 
+static func _make_patch_noise() -> FastNoiseLite:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.035
+	return noise
+
+
 static func _patch(at: Vector2i) -> float:
+	_noise_mutex.lock()
 	if _noise == null:
-		_noise = FastNoiseLite.new()
-		_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-		_noise.frequency = 0.035
-	return _noise.get_noise_2d(at.x, at.y * 1.3)
+		_noise = _make_patch_noise()
+	var value := _noise.get_noise_2d(at.x, at.y * 1.3)
+	_noise_mutex.unlock()
+	return value
 
 
 ## The colour of one pixel of an island's ground.
@@ -412,18 +599,25 @@ static func _ground(at: Vector2i, look: Dictionary) -> Color:
 ## A whole picture of ground like the island's. Much quicker than painting a
 ## large area pixel by pixel.
 static func ground_image(width: int, height: int, look: Dictionary) -> Image:
-	var alt: Color = look["ground"][0][1]
-	var detail: Color = look["ground"][0][2]
-	var light: Color = look["ground"][0][3]
+	var base_abgr := abgr(look["ground"][0][0])
+	var alt_abgr := abgr(look["ground"][0][1])
+	var detail_abgr := abgr(look["ground"][0][2])
+	var light_abgr := abgr(look["ground"][0][3])
 	var marks: Dictionary = ThemeLooks.MARKS[look["marks"]]
-	var image := Image.create_empty(width, height, false, Image.FORMAT_RGBA8)
-	image.fill(look["ground"][0][0])
-	# The darker patches. _patch() sets the noise up; 155 is its 0.22.
-	_patch(Vector2i.ZERO)
-	var patches := _noise.get_image(width, height, false, false, false).get_data()
-	for i in patches.size():
-		if patches[i] > 155:
-			image.set_pixel(i % width, i / width, alt)
+	var dark_marks: Array = marks["dark"]
+	var light_marks: Array = marks["light"]
+	# The darker patches; 155 corresponds to 0.22 in _patch().
+	var patches := _make_patch_noise().get_image(width, height, false, false, false).get_data()
+	var data := paint_rows(height, width * 4, func(y0: int, y1: int) -> PackedByteArray:
+		var band := PackedByteArray()
+		band.resize((y1 - y0) * width * 4)
+		for y in range(y0, y1):
+			var src_row := y * width
+			var dst_row := (y - y0) * width * 4
+			for x in width:
+				band.encode_u32(dst_row + x * 4, alt_abgr if patches[src_row + x] > 155 else base_abgr)
+		return band
+	)
 	# The marks and specks, on the same grid as the floor pattern.
 	for cy in height / 11 + 1:
 		for cx in width / 13 + 1:
@@ -431,19 +625,27 @@ static func ground_image(width: int, height: int, look: Dictionary) -> Image:
 			var at := Vector2i(cx * 13 + 2 + int(_hash(cy, cx) * 6.0),
 					cy * 11 + 2 + int(_hash(cx + 7, cy) * 4.0))
 			if roll < 0.34:
-				for dot: Vector2i in marks["dark"]:
-					_put(image, at.x + dot.x, at.y + dot.y, detail)
-				for dot: Vector2i in marks["light"]:
-					_put(image, at.x + dot.x, at.y + dot.y, light)
+				for dot: Vector2i in dark_marks:
+					var px := at.x + dot.x
+					var py := at.y + dot.y
+					if px >= 0 and py >= 0 and px < width and py < height:
+						data.encode_u32((py * width + px) * 4, detail_abgr)
+				for dot: Vector2i in light_marks:
+					var px := at.x + dot.x
+					var py := at.y + dot.y
+					if px >= 0 and py >= 0 and px < width and py < height:
+						data.encode_u32((py * width + px) * 4, light_abgr)
 			elif roll > 0.96:
-				_put(image, at.x, at.y, light)
-				_put(image, at.x + 1, at.y, light)
-	return image
+				if at.x >= 0 and at.y >= 0 and at.x < width and at.y < height:
+					data.encode_u32((at.y * width + at.x) * 4, light_abgr)
+				if at.x + 1 >= 0 and at.y >= 0 and at.x + 1 < width and at.y < height:
+					data.encode_u32((at.y * width + at.x + 1) * 4, light_abgr)
+	return Image.create_from_data(width, height, false, Image.FORMAT_RGBA8, data)
 
 
 ## The colour of one floor pixel. `local` is measured from the room's middle.
-static func _floor(style: String, at: Vector2i, local: Vector2i, frame: int) -> Color:
-	var entry: Array = RanchArt.FLOORS[style]
+static func _floor(style: String, at: Vector2i, local: Vector2i) -> Color:
+	var entry: Array = RanchArt.floor_of(style)
 	var base := Color(entry[1])
 	var alt := Color(entry[2])
 	var detail := Color(entry[3])
@@ -509,20 +711,8 @@ static func _floor(style: String, at: Vector2i, local: Vector2i, frame: int) -> 
 				return light
 			return base if posmod(floori(x / 16.0) + floori(y / 12.0), 2) == 0 else alt
 		"water":
-			var deep := alt if _patch(at + Vector2i(frame * 2, 0)) > 0.1 else base
-			var row := floori(y / 8.0)
-			var along := x + row * 11 + (frame * 5 if row % 2 == 0 else -frame * 5)
-			var cell := floori(along / 20.0)
-			var px := along - cell * 20
-			var py := y - row * 8
-			if _hash(cell, row) < 0.5:
-				if (py == 3 and px >= 4 and px < 11) or (py == 2 and (px == 11 or px == 12)):
-					return detail
-				if py == 4 and px >= 5 and px < 9:
-					return base.darkened(0.12)
-			if _hash(x / 2 + frame * 31, y / 2) < 0.004:
-				return light
-			return deep
+			# Plain water: water_ripples.gdshader draws the patches, ripples and glints.
+			return base
 		"track":
 			var lane := posmod(y, 20)
 			if lane < 2:

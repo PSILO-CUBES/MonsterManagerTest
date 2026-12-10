@@ -11,6 +11,12 @@ const FLOOR_Y := 440.0
 const START_X := 160.0
 const GOAL_X := 1120.0
 const SKY := Color("8fd3f4")
+const RESOLVE_SPLIT := 0.48
+const TWO_STAGE_ACTIONS := [
+	"strike", "fell_tree", "levers", "gather", "resonate", "hold_light",
+	"brace", "brace_ledge", "brace_slide", "inspect", "converse", "watch_orbs", "meditate",
+]
+const WATER_ACTIONS := ["hop", "sprint", "wade"]
 const MonsterShade := preload("res://scripts/visuals/monster_shade.gd")
 
 ## Who is going, set before open().
@@ -38,13 +44,17 @@ var _stage := Control.new()
 var _view := Control.new()
 var _front := Control.new()
 var _figure := Sprite2D.new()
+var _depth: Array = []
 var _clock := 0.0
 var _from_x := START_X
 var _to_x := START_X
 var _x := START_X
+var _y_off := 0.0
 var _lift := 0.0
 var _sunk := 0.0
 var _success := false
+var _option := 0
+var _pose := "idle"
 
 
 func _ready() -> void:
@@ -87,6 +97,7 @@ func open() -> void:
 	phase = Phase.PICK
 	expedition_id = ""
 	_x = START_X
+	_y_off = 0.0
 	_lift = 0.0
 	_sunk = 0.0
 	_clear_start_buttons()
@@ -126,6 +137,7 @@ func begin(id: String) -> void:
 	cleared = 0
 	result_lines.clear()
 	_x = START_X
+	_y_off = 0.0
 	_lift = 0.0
 	_sunk = 0.0
 	_walk_to_obstacle()
@@ -157,6 +169,7 @@ func choose(option: int) -> void:
 		cleared += 1
 	_from_x = _x
 	_to_x = obstacle_x(beat) + 110.0 if _success else obstacle_x(beat) - 20.0
+	_option = option
 	_clock = 0.0
 	phase = Phase.RESOLVE
 	_update_buttons()
@@ -166,6 +179,8 @@ func _walk_to_obstacle() -> void:
 	_from_x = _x
 	_to_x = obstacle_x(beat) - 110.0
 	_clock = 0.0
+	_y_off = 0.0
+	_pose = "walk"
 	phase = Phase.WALK
 	_update_buttons()
 
@@ -179,22 +194,20 @@ func _process(delta: float) -> void:
 			var t := clampf(_clock / 1.0, 0.0, 1.0)
 			_x = lerpf(_from_x, _to_x, t)
 			_lift = absf(sin(_clock * 9.0)) * 6.0
+			_pose = "walk"
 			if t >= 1.0:
 				_lift = 0.0
+				_y_off = 0.0
+				_pose = "idle"
 				phase = Phase.CHOOSE
 				_update_buttons()
 		Phase.RESOLVE:
-			var t := clampf(_clock / 1.1, 0.0, 1.0)
-			if _success:
-				_x = lerpf(_from_x, _to_x, t)
-				_lift = sin(t * PI) * 90.0
-			else:
-				# Gets partway, then slips and falls.
-				_x = lerpf(_from_x, _to_x, minf(t * 2.0, 1.0))
-				_lift = sin(minf(t * 2.0, 1.0) * PI) * 60.0 if t < 0.5 else 0.0
-				_sunk = maxf(0.0, t - 0.5) * 2.0 * 70.0
+			var t := _resolve_progress()
+			_step_resolve(t)
 			if t >= 1.0:
 				_lift = 0.0
+				if _success:
+					_y_off = 0.0
 				if not _success:
 					_finish()
 				elif beat + 1 >= current()["obstacles"].size():
@@ -203,11 +216,317 @@ func _process(delta: float) -> void:
 					beat += 1
 					_walk_to_obstacle()
 		Phase.DONE:
-			pass
+			_pose = "happy" if cleared == current()["obstacles"].size() else "hurt"
 	_place_figure()
 	_stage.queue_redraw()
 	_view.queue_redraw()
 	_front.queue_redraw()
+
+
+func _action_kind() -> String:
+	if expedition_id == "" or beat >= current()["obstacles"].size():
+		return "hop"
+	var base := ExpeditionData.base_id(expedition_id)
+	var kind: String = current()["obstacles"][beat]["kind"]
+	match [base, kind]:
+		["windy_canyon", "stones"]: return "hop"
+		["windy_canyon", "branches"]: return "dodge"
+		["windy_canyon", "river"]: return "sprint"
+		["mountain_trek", "slope"]: return "haul" if beat == 2 else "climb"
+		["mountain_trek", "river"]: return "wade"
+		["moonlit_spring", "orbs"]: return "hold_light" if beat == 2 else "gather"
+		["moonlit_spring", "runes"]: return "resonate"
+		["logging_camp", "logs"]: return "fell_tree" if beat == 2 else "strike"
+		["logging_camp", "boulders"]: return "strike"
+		["rockfall_pass", "boulders"]: return "brace_slide" if beat == 2 else "brace"
+		["rockfall_pass", "branches"]: return "brace_ledge"
+		["ruined_library", "runes"]: return "inspect"
+		["ruined_library", "gate"]: return "levers"
+		["old_shrine", "gate"]: return "meditate" if beat == 2 else "converse"
+		["old_shrine", "orbs"]: return "watch_orbs"
+	return "hop"
+
+
+func _resolve_duration() -> float:
+	return 1.25 if _action_kind() in TWO_STAGE_ACTIONS else 1.1
+
+
+func _resolve_progress() -> float:
+	return clampf(_clock / _resolve_duration(), 0.0, 1.0)
+
+
+func _step_resolve(t: float) -> void:
+	var act := _action_kind()
+	if act in TWO_STAGE_ACTIONS:
+		_step_interact(act, t)
+	else:
+		_step_crossing(act, t)
+
+
+func _step_interact(act: String, t: float) -> void:
+	var engage_x := obstacle_x(beat) - 64.0
+	_y_off = 0.0
+	if t < RESOLVE_SPLIT:
+		var walk_t := clampf(t / 0.16, 0.0, 1.0)
+		_x = lerpf(_from_x, engage_x, walk_t)
+		if walk_t < 1.0:
+			_pose = "walk"
+			_lift = absf(sin(t * 14.0)) * 5.0
+			if act == "brace_ledge" and _option == 0:
+				_y_off = lerpf(0.0, -22.0, walk_t)
+			return
+		var p := (t - 0.16) / (RESOLVE_SPLIT - 0.16)
+		match act:
+			"strike", "fell_tree":
+				_pose = "train"
+				if _option == 0:
+					_x = engage_x + absf(sin(p * 2.0 * PI)) * 14.0
+					_lift = absf(sin(p * 2.0 * PI)) * 5.0
+				else:
+					_x = engage_x + (-10.0 if p < 0.45 else sin((p - 0.45) / 0.55 * PI) * 20.0)
+					_lift = sin(p * PI) * 14.0
+			"levers":
+				_lift = 0.0
+				if _option == 0:
+					# Step across the three levers along B without punching.
+					_y_off = lerpf(-22.0, 22.0, p)
+					_x = engage_x + 8.0
+					_pose = "idle" if fmod(p * 3.0, 1.0) > 0.45 else "walk"
+				else:
+					_pose = "train"
+					_x = engage_x + maxf(0.0, sin(p * PI)) * 12.0
+			"gather":
+				_lift = 0.0
+				if _option == 0:
+					_x = engage_x
+					_pose = "happy" if p > 0.72 and _success else "idle"
+				else:
+					_x = lerpf(engage_x, obstacle_x(beat) - 20.0, minf(p * 1.4, 1.0))
+					_pose = "walk" if p < 0.45 else ("cast" if p < 0.85 else "happy")
+			"resonate":
+				_lift = 0.0
+				_x = engage_x
+				if _option == 0:
+					_pose = "happy" if p > 0.78 and _success else "idle"
+				else:
+					_pose = "idle" if p < 0.25 else ("cast" if p < 0.75 else "happy")
+			"hold_light":
+				_lift = 0.0
+				if _option == 0:
+					_x = engage_x
+					_pose = "happy" if p > 0.65 and _success else "idle"
+				else:
+					_x = lerpf(engage_x, obstacle_x(beat) - 26.0, minf(p * 1.3, 1.0))
+					_pose = "cast" if p < 0.75 else "happy"
+			"inspect":
+				_lift = 0.0
+				if _option == 0:
+					_x = lerpf(engage_x, obstacle_x(beat) + 18.0, p)
+					_pose = "idle" if fmod(p * 3.0, 1.0) > 0.35 else "walk"
+				else:
+					_x = lerpf(engage_x, obstacle_x(beat) - 10.0, minf(p * 1.6, 1.0))
+					_pose = "walk" if p < 0.45 else ("happy" if p > 0.75 and _success else "idle")
+			"converse":
+				_lift = 0.0
+				_x = engage_x
+				if _option == 0:
+					_pose = "happy" if p > 0.72 else "idle"
+				else:
+					_x = engage_x + minf(p * 2.0, 1.0) * 14.0
+					_pose = "happy" if p > 0.2 else "idle"
+			"watch_orbs":
+				_lift = 0.0
+				if _option == 0:
+					_x = engage_x
+					_pose = "idle"
+				else:
+					_x = lerpf(engage_x, obstacle_x(beat) + 10.0, p)
+					_y_off = sin(p * TAU) * 14.0
+					_pose = "walk"
+			"meditate":
+				_lift = 0.0
+				_x = engage_x
+				if _option == 0:
+					_pose = "happy" if p > 0.78 and _success else "idle"
+				else:
+					_x = lerpf(engage_x, obstacle_x(beat) - 24.0, minf(p * 1.4, 1.0))
+					_pose = "walk" if p < 0.35 else ("cast" if p < 0.8 else "happy")
+			"brace":
+				_lift = 0.0
+				if _option == 0:
+					_pose = "tired"
+					_x = engage_x - 12.0 + sin(t * 40.0) * 1.5
+				else:
+					_pose = "train" if p > 0.45 and p < 0.75 else "idle"
+					_x = engage_x + (sin(t * 60.0) * 3.0 if p > 0.45 and p < 0.75 else 0.0)
+			"brace_ledge":
+				_lift = 0.0
+				if _option == 0:
+					_y_off = -22.0
+					_x = engage_x - 8.0
+					_pose = "tired"
+				else:
+					_x = engage_x + 12.0 + (sin(t * 55.0) * 3.0 if p > 0.4 else 0.0)
+					_pose = "tired" if p > 0.4 and p < 0.8 else "idle"
+			"brace_slide":
+				_lift = 0.0
+				if _option == 0:
+					_pose = "tired"
+					_x = engage_x - 14.0 + sin(t * 35.0) * 2.0
+				else:
+					_pose = "train"
+					_x = engage_x + (14.0 if p < 0.6 else 14.0 + sin((p - 0.6) * 20.0) * 3.0)
+		return
+	var u := (t - RESOLVE_SPLIT) / (1.0 - RESOLVE_SPLIT)
+	if _success:
+		if act == "fell_tree" and u < 0.30:
+			_x = engage_x
+			_lift = 0.0
+			_pose = "happy"
+			return
+		var walk_u := (u - 0.30) / 0.70 if act == "fell_tree" else u
+		if act == "levers" and _option == 0:
+			_y_off = lerpf(22.0, 0.0, minf(u * 2.5, 1.0))
+		elif act == "brace_ledge" and _option == 0:
+			_y_off = lerpf(-22.0, 0.0, minf(u * 2.8, 1.0))
+		elif act == "watch_orbs" and _option == 1:
+			_x = lerpf(obstacle_x(beat) + 10.0, _to_x, u)
+			_lift = absf(sin(u * 2.5 * PI)) * 5.0
+			_pose = "walk"
+			return
+		elif act == "inspect":
+			var start_walk := obstacle_x(beat) + (18.0 if _option == 0 else -10.0)
+			_x = lerpf(start_walk, _to_x, u)
+			_lift = absf(sin(u * 2.5 * PI)) * 5.0
+			_pose = "walk"
+			return
+		_x = lerpf(engage_x, _to_x, walk_u)
+		_lift = absf(sin(walk_u * 3.0 * PI)) * 5.0
+		_pose = "walk"
+	else:
+		_x = lerpf(engage_x, obstacle_x(beat) - 94.0, minf(u * 2.0, 1.0))
+		_lift = sin(minf(u * 1.5, 1.0) * PI) * 10.0 if act in ["strike", "fell_tree", "brace_slide"] else 0.0
+		_pose = "hurt"
+
+
+func _step_crossing(act: String, t: float) -> void:
+	_y_off = 0.0
+	if _success:
+		_x = lerpf(_from_x, _to_x, t)
+		match act:
+			"hop":
+				if _option == 0:
+					_lift = absf(sin(t * 3.0 * PI)) * 42.0
+					_pose = "walk"
+				else:
+					_lift = sin(t * PI) * 84.0
+					_pose = "happy" if t > 0.25 and t < 0.75 else "walk"
+			"dodge":
+				if _option == 0:
+					# Wait, step, wait, step past each falling branch.
+					if t < 0.22:
+						_x = _from_x
+						_pose = "idle"
+						_lift = 0.0
+					elif t < 0.50:
+						var s1 := (t - 0.22) / 0.28
+						_x = lerpf(_from_x, obstacle_x(beat), s1)
+						_pose = "walk"
+						_lift = absf(sin(s1 * 2.0 * PI)) * 5.0
+					elif t < 0.68:
+						_x = obstacle_x(beat)
+						_pose = "idle"
+						_lift = 0.0
+					else:
+						var s2 := (t - 0.68) / 0.32
+						_x = lerpf(obstacle_x(beat), _to_x, s2)
+						_pose = "walk"
+						_lift = absf(sin(s2 * 2.0 * PI)) * 5.0
+				else:
+					var ease_t := 1.0 - (1.0 - t) * (1.0 - t)
+					_x = lerpf(_from_x, _to_x, ease_t)
+					_pose = "walk"
+					_lift = absf(sin(t * 14.0)) * 5.0
+			"sprint":
+				if _option == 0:
+					# High path along the cliffside edge.
+					_y_off = -sin(t * PI) * 28.0
+					_pose = "walk"
+					_lift = absf(sin(t * 11.0)) * 5.0
+				else:
+					var dash_t := 1.0 - (1.0 - t) * (1.0 - t)
+					_x = lerpf(_from_x, _to_x, dash_t)
+					_pose = "walk"
+					_lift = absf(sin(t * 18.0)) * 6.0
+			"climb":
+				if _option == 0:
+					# Slow and steady steps up the ridge (no bouncing).
+					var steady := t if t < 0.44 else (0.44 if t < 0.54 else lerpf(0.44, 1.0, (t - 0.54) / 0.46))
+					_x = lerpf(_from_x, _to_x, steady)
+					_pose = "idle" if t >= 0.44 and t < 0.54 else "walk"
+					_lift = 0.0 if _pose == "idle" else absf(sin(t * 12.0)) * 3.0
+				else:
+					var charge := 1.0 - (1.0 - t) * (1.0 - t)
+					_x = lerpf(_from_x, _to_x, charge)
+					_pose = "train" if t < 0.6 else "walk"
+					_lift = absf(sin(t * 16.0)) * 4.0
+			"wade":
+				var frozen := expedition_id == "frozen_peak"
+				if frozen:
+					if _option == 0:
+						_pose = "idle" if fmod(t * 3.0, 1.0) > 0.7 else "walk"
+						_lift = 0.0
+					else:
+						var glide := 1.0 - (1.0 - t) * (1.0 - t)
+						_x = lerpf(_from_x, _to_x, glide)
+						_pose = "happy" if t > 0.2 and t < 0.8 else "walk"
+						_lift = 0.0
+				elif _option == 0:
+					# Step cautiously from stone to stone.
+					_pose = "idle" if fmod(t * 3.0, 1.0) > 0.65 else "walk"
+					_lift = absf(sin(t * 3.0 * PI)) * 8.0
+					_sunk = 2.0
+				else:
+					_pose = "walk"
+					_lift = absf(sin(t * 8.0)) * 3.0
+					_sunk = sin(t * PI) * 16.0
+			"haul":
+				if _option == 0:
+					# Climb halfway, rest in tired pose, then finish.
+					if t < 0.40:
+						_x = lerpf(_from_x, obstacle_x(beat), t / 0.40)
+						_pose = "walk"
+						_lift = absf(sin(t * 12.0)) * 3.0
+					elif t < 0.68:
+						_x = obstacle_x(beat)
+						_pose = "tired"
+						_lift = 0.0
+					else:
+						_x = lerpf(obstacle_x(beat), _to_x, (t - 0.68) / 0.32)
+						_pose = "walk"
+						_lift = absf(sin(t * 12.0)) * 3.0
+				else:
+					_pose = "train" if t < 0.75 else "walk"
+					_lift = absf(sin(t * 10.0)) * 3.0
+		return
+	var u := minf(t * 2.0, 1.0)
+	if act in WATER_ACTIONS:
+		_x = lerpf(_from_x, _to_x, u)
+		_lift = sin(u * PI) * 44.0 if (t < 0.5 and act == "hop") else 0.0
+		_sunk = maxf(0.0, t - 0.5) * 2.0 * 50.0
+		_pose = "walk" if t < 0.5 else "hurt"
+	elif act in ["climb", "haul"]:
+		if t < 0.45:
+			_x = lerpf(_from_x, obstacle_x(beat), t / 0.45)
+			_pose = "tired" if act == "haul" else "walk"
+		else:
+			_x = lerpf(obstacle_x(beat), _from_x + 20.0, (t - 0.45) / 0.55)
+			_pose = "hurt"
+		_lift = 0.0
+	else:
+		_x = lerpf(_from_x, _to_x, u)
+		_lift = sin(u * PI) * 10.0 if t < 0.5 else 0.0
+		_pose = "walk" if t < 0.35 else "hurt"
 
 
 func _walk_to_goal() -> void:
@@ -264,9 +583,10 @@ func _place_figure() -> void:
 		return
 	_figure.visible = phase != Phase.PICK
 	var shrink := MonsterShade.fit_shrink(monster.sprite, Vector2(150.0, 150.0))
-	var ground_y := TripArt.PATH_Y if TripScenes.of(expedition_id) != null else FLOOR_Y + 36.0
-	MonsterShade.show_portrait(_figure, monster.sprite, Vector2(_x, ground_y - _lift + _sunk), shrink,
-			Color(1.0, 1.0, 1.0, 1.0 - _sunk / 90.0), Color.TRANSPARENT)
+	var ground_y := TripScenes.ground(expedition_id, _x) if TripScenes.of(expedition_id) != null else FLOOR_Y + 36.0
+	var pose := _pose if phase != Phase.CHOOSE else "idle"
+	MonsterShade.show_pose(_figure, monster.sprite, Vector2(_x, ground_y + _y_off - _lift + _sunk), pose, _clock, shrink,
+			Color(1.0, 1.0, 1.0, 1.0 - _sunk / 90.0), monster.color())
 
 
 func _draw_stage() -> void:
@@ -320,6 +640,15 @@ func _draw_hud(canvas: CanvasItem, boxed: bool) -> void:
 					Color("fbf236") if i > 0 else Color("fff1d6"), RanchArt.INK)
 
 
+func _obstacle_passed(i: int) -> bool:
+	if i < beat:
+		return true
+	if i > beat or phase != Phase.RESOLVE or not _success:
+		return false
+	var t := _resolve_progress()
+	return t >= (RESOLVE_SPLIT if _action_kind() in TWO_STAGE_ACTIONS else 0.65)
+
+
 ## What the canyon needs to know to draw itself.
 func _canyon_state() -> Dictionary:
 	var xs: Array = []
@@ -328,14 +657,18 @@ func _canyon_state() -> Dictionary:
 	for i in current()["obstacles"].size():
 		xs.append(obstacle_x(i))
 		kinds.append(current()["obstacles"][i]["kind"])
-		passed.append(i < beat or (i == beat and phase == Phase.RESOLVE and _success))
-	return {"t": Time.get_ticks_msec() / 1000.0, "x": _x, "lift": _lift, "sunk": _sunk, "xs": xs, "kinds": kinds,
-			"passed": passed, "goal": GOAL_X, "storm": expedition_id == "thunder_plains"}
+		passed.append(_obstacle_passed(i))
+	return {"t": Time.get_ticks_msec() / 1000.0, "x": _x, "y_off": _y_off, "lift": _lift, "sunk": _sunk, "xs": xs, "kinds": kinds,
+			"passed": passed, "goal": GOAL_X, "storm": expedition_id == "thunder_plains", "mood": expedition_id,
+			"depth": _depth, "beat": beat if phase == Phase.RESOLVE else -1,
+			"act_t": _resolve_progress() if phase == Phase.RESOLVE else 0.0, "act_opt": _option,
+			"act_kind": _action_kind(), "act_ok": _success}
 
 
 func _draw_view() -> void:
 	var scene := TripScenes.of(expedition_id)
 	if phase != Phase.PICK and scene != null:
+		_depth.clear()
 		_view.draw_set_transform(-TripArt.FRAME.position)
 		scene.draw(_view, _canyon_state())
 
@@ -344,7 +677,9 @@ func _draw_front() -> void:
 	var scene := TripScenes.of(expedition_id)
 	if phase != Phase.PICK and scene != null:
 		_front.draw_set_transform(-TripArt.FRAME.position)
-		scene.draw_front(_front, _canyon_state())
+		var state := _canyon_state()
+		TripArt.flush(_front, state, true)
+		scene.draw_front(_front, state)
 		_draw_hud(_front, true)
 
 

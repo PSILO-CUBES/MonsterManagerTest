@@ -52,12 +52,15 @@ func _run() -> void:
 	sorted.sort()
 	_check(order == sorted, "a season lists its fights by day")
 
-	# Paying out.
+	# Entry fees and paying out.
 	var meadow: Dictionary = ChallengeData.CHALLENGES[0]
+	var baby_challenge := {"team": ["pip"]}
+	_check(ChallengeData.fee(baby_challenge) == 15 and ChallengeData.reward(baby_challenge) == 30, "a 1-baby challenge costs 15 and pays 30 (net 15 vs free battle's 5)")
+	_check(ChallengeData.fee(meadow) == 30 and ChallengeData.reward(meadow) == 60, "Meadow Match costs 30 and pays 60 (2x entry fee)")
 	var said: String = game.win_challenge(meadow)
-	_check(game.money == 130 and game.medals.has("meadow") and "Meadow Medal" in said, "a win pays and gives the medal: " + said)
+	_check(game.money == 90 and game.medals.has("meadow") and "Meadow Medal" in said, "a win pays and gives the medal: " + said)
 	said = game.win_challenge(meadow)
-	_check(game.money == 230 and game.medals.size() == 1 and not "Medal" in said, "a second win pays again but the medal counts once")
+	_check(game.money == 150 and game.medals.size() == 1 and not "Medal" in said, "a second win pays again but the medal counts once")
 
 	# The title match: medals from any fight count.
 	var title := _fight("title_spring")
@@ -188,15 +191,28 @@ func _run() -> void:
 	var picked: Array[RaisedMonster] = []
 	picked.assign(menu.picked)
 	menu.close()
+	var money_before_meadow: int = game.money
 	ranch.start_battle(picked, meadow["team"], meadow)
 	for i in 40:
 		await process_frame
 	_check(ranch.battle != null and is_equal_approx(ranch.battle.wild_training, 0.0), "the battle starts with the challenge training")
+	_check(game.money == money_before_meadow - ChallengeData.fee(meadow), "starting a challenge deducts the entry fee")
 	ranch._finish_battle(true)
-	_check(game.money == 130 and game.medals.has("meadow"), "winning pays: bits %d" % game.money)
+	_check(game.money == money_before_meadow - ChallengeData.fee(meadow) + ChallengeData.reward(meadow) and game.medals.has("meadow"), "winning pays 2x the fee: bits %d" % game.money)
 	_check(ranch.battle == null and ranch._challenge.is_empty(), "the ranch is back to normal")
+	# Losing keeps the fee, and being broke blocks entry.
+	var before_loss: int = game.money
+	ranch.start_battle(picked, meadow["team"], meadow)
+	for i in 30:
+		await process_frame
+	ranch._finish_battle(false)
+	_check(game.money == before_loss - ChallengeData.fee(meadow), "losing a challenge keeps the entry fee: %d" % game.money)
+	game.money = ChallengeData.fee(meadow) - 1
+	ranch.start_battle(picked, meadow["team"], meadow)
+	_check(ranch.battle == null, "cannot enter a challenge without the entry fee")
 
 	# Every kind of team can be fought: veterans and legends too.
+	game.money = 5000
 	for id in ["gears", "wind", "ascent", "master"]:
 		var fight := _fight(id)
 		picked[0].injured = false
@@ -206,6 +222,25 @@ func _run() -> void:
 		_check(ranch.battle != null and ranch.battle.enemies.size() == fight["team"].size(), "%s starts with its team" % fight["name"])
 		ranch._finish_battle(false)
 		await _frames(5)
+
+	# Debug "Ignore rank" acts as top rank across challenges, calendar and free battles.
+	game.rank = 0
+	game.ranch_seconds = 13.0 * RanchData.DAY_SECONDS + 1.0
+	_check(game.effective_rank() == 0 and game.challenges_today().is_empty(), "at rank 0, Summer day 6 fights are hidden")
+	HuntData.ignore_rank = true
+	_check(game.effective_rank() == ChallengeData.TITLE_MEDALS.size(), "ignore_rank raises effective_rank to max")
+	_check(game.challenges_today().size() == 2, "ignore_rank shows both rank 3 and rank 4 fights today")
+	_check(game.challenge_refusal(gears) == "", "ignore_rank lets you enter rank-gated challenges")
+	_check(game.challenge_refusal(master).begins_with("Needs 35 medals"), "master still asks for medals at effective max rank")
+	cal.season = 1
+	_check(cal.fights_on(6).size() == 2, "calendar shows rank-gated fights when ignore_rank is on")
+	menu.open()
+	menu._choose_mode(0)
+	await _frames(3)
+	var free_cards: Array = menu.opponents.get_children().filter(func(n) -> bool: return n is TeamButton)
+	_check(free_cards.size() == RanchData.FREE_BATTLE_TEAMS.size(), "ignore_rank shows all free battle teams (%d)" % free_cards.size())
+	menu.close()
+	HuntData.ignore_rank = false
 
 	print("failures: ", failures)
 	quit(failures)

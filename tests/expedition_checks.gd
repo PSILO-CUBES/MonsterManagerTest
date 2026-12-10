@@ -129,23 +129,111 @@ func _run() -> void:
 	_check(hard_one.stats["speed"] >= before_stats["speed"] + 11 and hard_one.stats["def"] == before_stats["def"] - 3 and hard_one.stats["wis"] == before_stats["wis"] - 3, "a harsh trip gives +11 SPEED and takes 3 DEF and 3 WIS: %s" % [screen.result_lines])
 	await _key(KEY_ESCAPE)
 
-	# The other obstacle drawings, for a look.
-	for pair in [["ruined_library", 0], ["ruined_library", 1], ["logging_camp", 0], ["logging_camp", 1], ["moonlit_spring", 0], ["moonlit_spring", 1],
-			["mountain_trek", 0], ["mountain_trek", 1], ["rockfall_pass", 0], ["rockfall_pass", 1], ["old_shrine", 0], ["old_shrine", 1], ["thunder_plains", 2]]:
+	# Y-sorting splits behind/front items around the monster's ground Y in back-to-front order.
+	var depth: Array = []
+	var order: Array = []
+	var state := {"x": 640.0, "depth": depth}
+	var my: float = load("res://scripts/ranch/trip_art.gd").ground(640.0)
+	var TA = load("res://scripts/ranch/trip_art.gd")
+	TA.put(null, state, my + 20.0, func(_c): order.append("front_far"))
+	TA.put(null, state, my - 10.0, func(_c): order.append("back"))
+	TA.put(null, state, my + 5.0, func(_c): order.append("front_near"))
+	TA.put(null, state, my, func(_c): order.append("same"))
+	TA.flush(null, state, false)
+	TA.flush(null, state, true)
+	_check(order == ["back", "same", "front_near", "front_far"], "depth sort draws back-to-front split at monster ground Y: %s" % [order])
+
+	# Every trip scene draws both passes without error and queues depth items.
+	for id in data.ids():
 		var viewer = _make("challenger")
 		screen.monster = viewer
 		ranch.open_menu(screen)
-		await _frames(3)
-		screen.begin(pair[0])
-		for i in 3:
+		await _frames(1)
+		screen.begin(id)
+		await _frames(2)
+		_check(screen.visible and load("res://scripts/ranch/trip_scenes.gd").of(id) != null, "scene %s renders" % id)
+		screen.phase = 0
+		await _key(KEY_ESCAPE)
+
+	# Task-matched animations: striking logs/rocks waits to break until impact, then walks past instead of jumping.
+	var logger = _make("challenger")
+	screen.monster = logger
+	ranch.open_menu(screen)
+	await _frames(2)
+	screen.begin("logging_camp")
+	await _until(screen, 2)
+	await _shot("logging_camp")
+	screen.forced_roll = 0.0
+	screen.choose(0)
+	await _frames(25)
+	var mid_state: Dictionary = screen._canyon_state()
+	_check(not mid_state["passed"][0] and screen._pose == "train", "strikes the logs before they break (%s)" % screen._pose)
+	await _frames(35)
+	var walk_state: Dictionary = screen._canyon_state()
+	_check(walk_state["passed"][0] and screen._pose == "walk" and screen._lift < 10.0, "logs break on impact and monster walks past")
+	# Finish boulder and giant tree on logging_camp.
+	await _until(screen, 2)
+	screen.choose(1)
+	await _until(screen, 2)
+	_check(screen._action_kind() == "fell_tree", "stop 3 of logging camp uses fell_tree (%s)" % screen._action_kind())
+	screen.choose(0)
+	await _until(screen, 4)
+	_check(screen.cleared == 3, "logging camp clears logs, boulder, and giant tree")
+	await _key(KEY_ESCAPE)
+
+	# Calm tasks wait/inspect instead of jumping or punching, and haul rests halfway.
+	var reader = _make("challenger")
+	screen.monster = reader
+	ranch.open_menu(screen)
+	await _frames(2)
+	screen.begin("ruined_library")
+	await _until(screen, 2)
+	screen.forced_roll = 0.0
+	screen.choose(0)
+	await _frames(22)
+	_check(screen._pose in ["idle", "walk"], "reading runes does not attack (%s)" % screen._pose)
+	await _until(screen, 2)
+	screen.choose(0)
+	await _frames(16)
+	_check(screen._pose in ["idle", "walk"] and not is_zero_approx(screen._y_off), "trying levers steps across them (%s, y_off=%.1f)" % [screen._pose, screen._y_off])
+	await _until(screen, 2)
+	screen.choose(0)
+	await _until(screen, 4)
+	_check(screen.cleared == 3, "ruined library completes cleanly")
+	await _key(KEY_ESCAPE)
+
+	var hiker = _make("challenger")
+	screen.monster = hiker
+	ranch.open_menu(screen)
+	await _frames(2)
+	screen.begin("mountain_trek")
+	await _until(screen, 2)
+	screen.forced_roll = 0.0
+	screen.choose(0)
+	await _until(screen, 2)
+	screen.choose(0)
+	await _until(screen, 2)
+	screen.choose(0)
+	await _frames(35)
+	_check(screen._pose == "tired", "hauling pack with rest pauses in tired pose (%s)" % screen._pose)
+	await _until(screen, 4)
+	_check(screen.cleared == 3, "mountain trek completes cleanly")
+	await _key(KEY_ESCAPE)
+
+	for extra_trip in ["moonlit_spring", "rockfall_pass", "old_shrine"]:
+		var tester = _make("challenger")
+		screen.monster = tester
+		ranch.open_menu(screen)
+		await _frames(2)
+		screen.begin(extra_trip)
+		for _s in 3:
 			await _until(screen, 2)
-			if i == pair[1]:
-				await _shot("%s_%d" % [pair[0], pair[1]])
 			screen.forced_roll = 0.0
 			screen.choose(0)
-			await _frames(100)
 		await _until(screen, 4)
+		_check(screen.cleared == 3, "%s completes all task animations" % extra_trip)
 		await _key(KEY_ESCAPE)
+
 	# The debug switches.
 	var RM = load("res://scripts/ranch/raised_monster.gd")
 	RM.unlimited_trips = true

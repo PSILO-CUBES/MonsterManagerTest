@@ -41,6 +41,21 @@ func _run() -> void:
 			and back.tint == grown.tint and back.older_forms == grown.older_forms and back.iv == grown.iv
 			and back.hatched and back.sprite == "slimie" and game.stations.size() > 0, "and every monster as it was")
 
+	_check(RanchData.first_column() == 1 and RanchData.last_column() == 8, "the ranch is the size of the saved rank")
+	# A save from before the ranch was resized has its stations moved one column over.
+	var before: Vector2i = game.stations["pool"]
+	game.save_ranch()
+	var old_file := FileAccess.open(game.RANCH_PATH, FileAccess.READ)
+	var old_data: Dictionary = old_file.get_var()
+	old_file.close()
+	old_data["version"] = 1
+	var old_out := FileAccess.open(game.RANCH_PATH, FileAccess.WRITE)
+	old_out.store_var(old_data)
+	old_out.close()
+	game.load_ranch()
+	_check(game.stations["pool"] == before + Vector2i(1, 0), "an old save's stations move to the new layout")
+	game.save_ranch()
+
 	# A file that cannot be read starts a new ranch and is kept.
 	var bad := FileAccess.open(game.RANCH_PATH, FileAccess.WRITE)
 	bad.store_string("not a save")

@@ -2,6 +2,7 @@ extends RefCounted
 ## Puts the shader every monster shares (monster_shade.gdshader) on its sprite.
 
 const SHADER := preload("res://scripts/visuals/monster_shade.gdshader")
+const POSE_FPS := {"idle": 2.0, "walk": 6.0, "train": 5.0, "tired": 1.0, "hurt": 1.0, "happy": 5.0, "cast": 4.0}
 
 ## One material per sheet, and per colour of a "dyed" one, made the first time it is needed.
 static var _materials := {}
@@ -34,16 +35,32 @@ static func material_for(sprite: String, dye := Color.TRANSPARENT) -> ShaderMate
 ## sheet, feet on a point. `shrink` scales it from the size it has on the ranch.
 static func show_portrait(node: Sprite2D, sprite: String, feet: Vector2,
 		shrink := 1.0, tint := Color.WHITE, dye := Color.TRANSPARENT) -> void:
+	show_pose(node, sprite, feet, "idle", -1.0, shrink, tint, dye)
+
+
+## Shows `sprite` in `pose` at `clock` seconds, feet on a point. `clock < 0` freezes frame 0.
+static func show_pose(node: Sprite2D, sprite: String, feet: Vector2, pose := "idle",
+		clock := 0.0, shrink := 1.0, tint := Color.WHITE, dye := Color.TRANSPARENT) -> void:
 	var sheet: Dictionary = SpriteData.SHEETS[sprite]
-	var frame: Vector2i = sheet["idle"][0]
+	var actual := "train" if pose == "cast" and not sheet.has("cast") else pose
+	if not sheet.has(actual):
+		actual = "idle"
+	var frames: Array = sheet[actual]
+	var t := maxf(clock, 0.0)
+	var frame: Vector2i = frames[int(t * POSE_FPS.get(actual, 2.0)) % frames.size()] if clock >= 0.0 else frames[0]
+	if clock >= 0.0 and sheet.has("flame"):
+		frame.x += int(t * sheet["flame"]["fps"]) % int(sheet["flame"]["frames"])
 	var cell: Vector2 = Vector2.ONE * sheet["cell"]
 	var scale_by: float = sheet["scale"] * shrink
+	var lower: float = sheet.get("lower", {}).get(actual, 0.0)
+	var bob := (sin(t * 3.0) * 0.5 + 0.5) * (8.0 if actual == "walk" else 5.0) if clock >= 0.0 and sheet.get("float", false) and actual != "hurt" else 0.0
 	node.centered = false
+	node.flip_h = false
 	node.texture = RanchArt.texture("sprites/" + sprite)
 	node.region_enabled = true
 	node.region_rect = Rect2(Vector2(frame) * cell, cell)
 	node.scale = Vector2.ONE * scale_by
-	node.position = (feet - sheet["feet"] * scale_by).round()
+	node.position = (feet - Vector2(sheet["feet"].x, sheet["feet"].y + lower) * scale_by - Vector2(0.0, bob)).round()
 	node.self_modulate = tint
 	node.material = material_for(sprite, dye)
 
@@ -66,6 +83,14 @@ static func fit_shrink(sprite: String, room: Vector2, shrink := 1.0) -> float:
 	while thirds > 1 and (span.x * thirds / 3.0 > room.x or span.y * thirds / 3.0 > room.y):
 		thirds -= 1
 	return shrink * thirds / 3.0
+
+
+## Portrait shrink for cards: steps large (96/128 px) sheets down by a third so
+## peers on either side of the slot size do not render at wildly different sizes.
+static func card_shrink(sprite: String, room: Vector2) -> float:
+	var sheet: Dictionary = SpriteData.SHEETS[sprite]
+	var start := 2.0 / 3.0 if sheet["cell"] >= 96 and sheet["scale"] > 1.0 else 1.0
+	return fit_shrink(sprite, room, start)
 
 
 static func _size_of(sprite: String) -> Vector2:

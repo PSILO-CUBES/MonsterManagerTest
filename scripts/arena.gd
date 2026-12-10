@@ -104,6 +104,11 @@ static func prepare(which := "sky_garden") -> void:
 	await Backdrop.prepare(which)
 
 
+## Pre-paints a battle backdrop silently in the background.
+static func warm(which := "sky_garden") -> void:
+	Backdrop.warm(which)
+
+
 func _ready() -> void:
 	backdrop.add_child(Backdrop.new(theme_id))
 	var weather := Weather.new(theme_id)
@@ -154,6 +159,8 @@ func _start_free_battle() -> void:
 		# It goes by its own name and looks.
 		fighter.display_name = challenger.display_name()
 		fighter.name_label.text = fighter.display_name
+		# It starts as hurt as it is on the ranch.
+		fighter.hp = maxf(1.0, fighter.max_hp * challenger.hp_ratio())
 		fighter.show_art(challenger.sprite, challenger.color())
 		team.append(fighter)
 	for i in wild.size():
@@ -894,6 +901,9 @@ func _end_battle(player_won: bool) -> void:
 		for challenger in challengers:
 			challenger.battles += 1
 		for i in challengers.size():
+			# What it lost in the fight it is still missing on the ranch.
+			challengers[i].hp = clampf(challengers[i].stats["hp"] * team[i].hp / team[i].max_hp,
+					1.0, challengers[i].stats["hp"])
 			if team[i].is_down():
 				challengers[i].lose_battle()
 				hurt.append(challengers[i].display_name())

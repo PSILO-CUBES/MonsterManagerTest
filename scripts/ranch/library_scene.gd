@@ -8,56 +8,31 @@ const TOP := 262.0
 
 static func draw(canvas: CanvasItem, s: Dictionary) -> void:
 	var t: float = s["t"]
-	var f := TripArt.FRAME
-	canvas.draw_rect(f, Color("2a2438"))
-	TripArt.gradient(canvas, Rect2(f.position.x, f.position.y, f.size.x, TOP - f.position.y), Color("2c2640"), Color("4a4260"), 12)
-	# Shelves along the back wall, between pillars.
-	for i in 6:
-		var x := f.position.x + 40.0 + i * 190.0
-		_shelf(canvas, x, i)
-		canvas.draw_rect(Rect2(x + 150.0, 128.0, 34.0, TOP - 128.0), Color("857a98"))
-		canvas.draw_rect(Rect2(x + 150.0, 128.0, 8.0, TOP - 128.0), Color("a094b4"))
-		canvas.draw_rect(Rect2(x + 144.0, 120.0, 46.0, 12.0), Color("9a8eb0"))
-	canvas.draw_rect(Rect2(f.position.x, TOP - 3.0, f.size.x, 8.0), Color("3a3048"))
-	# The floor: stone tiles that get bigger towards the front.
-	canvas.draw_rect(Rect2(f.position.x, TOP + 3.0, f.size.x, f.end.y - TOP - 3.0), Color("6e647c"))
-	var rows: Array[float] = [TOP + 3.0, 292.0, 326.0, 366.0, 412.0, 466.0, 520.0]
-	for r in rows.size() - 1:
-		var y0 := rows[r]
-		var y1 := rows[r + 1]
-		var w := 56.0 + r * 14.0
-		var x := f.position.x - fposmod(r * 23.0, w)
-		var k := 0
-		while x < f.end.x:
-			var left := maxf(x, f.position.x)
-			var right := minf(x + w, f.end.x)
-			if right > left:
-				canvas.draw_rect(Rect2(left, y0, right - left, minf(y1, f.end.y) - y0), Color("7a7088") if (k + r) % 2 == 0 else Color("6a6078"))
-			x += w
-			k += 1
-		canvas.draw_rect(Rect2(f.position.x, y0, f.size.x, 3.0), Color("4a4258"))
-	TripArt.specks(canvas, Rect2(f.position.x, TOP + 6.0, f.size.x, f.end.y - TOP - 6.0), [Color("4a4258"), Color("8a8098"), Color("5a6a4a")], 120, 33)
-	TripArt.trail(canvas, Color(0.55, 0.3, 0.3, 0.45), Color(0.4, 0.2, 0.25, 0.5))
-	for item: Array in [["props/lantern", 130.0, 330.0], ["props/bones", 290.0, 472.0], ["props/lantern", 1150.0, 330.0], ["props/rocks", 1010.0, 478.0], ["props/rocks", 200.0, 478.0]]:
-		TripArt.prop(canvas, item[0], Vector2(item[1], item[2]))
-	for lamp: Vector2 in [Vector2(130.0, 290.0), Vector2(1150.0, 290.0)]:
-		TripArt.glow(canvas, lamp, 70.0, Color(1.0, 0.7, 0.3, 0.55 + 0.1 * sin(t * 6.0 + lamp.x)))
+	TripArt.iso_floor(canvas, Color("6e647c"), [Color("7a7088"), Color("6a6078")], Color("4a4258"), [Color("3a2038"), Color("5a3a4e"), Color("2a1830")], Color("8a8098"))
+	TripArt.iso_wall(canvas, "shelves", [Color("3a3048"), Color("6a5a48"), Color("9a8eb0"), Color("2a2038")], Color("2c2640"), Color("4a4260"))
+	TripArt.scatter(canvas, [["props/bones", 290.0, 90.0], ["props/rocks", 1010.0, 92.0], ["props/rocks", 200.0, 92.0]], s)
+	for lamp_x in [130.0, 1150.0]:
+		var foot := Vector2(lamp_x, TripArt.ground(lamp_x) - 66.0)
+		TripArt.put(canvas, s, foot.y, func(c: CanvasItem) -> void:
+			TripArt.prop(c, "props/lantern", foot)
+			TripArt.glow(c, foot + Vector2(0.0, -40.0), 70.0, Color(1.0, 0.7, 0.3, 0.55 + 0.1 * sin(t * 6.0 + lamp_x))))
 	var xs: Array = s["xs"]
 	var kinds: Array = s["kinds"]
 	for i in xs.size():
 		var x: float = xs[i]
 		match kinds[i]:
 			"runes":
-				for k in 3:
-					TripArt.rune_stone(canvas, Vector2(x - 66.0 + k * 66.0, 388.0), t, Color("d08cff"), k + i)
+				TripArt.rune_stones(canvas, x, t, Color("d08cff"), i, s)
 			"gate":
-				_gate(canvas, x, s["passed"][i], t)
-	TripArt.flag(canvas, s["goal"], t, Color("c8a43a"))
+				_gate(canvas, Vector2(x, TripArt.ground(x)), s["passed"][i], t, s, i)
+	TripArt.flag(canvas, s["goal"], t, Color("c8a43a"), s)
+	TripArt.harsh_props(canvas, s)
+	TripArt.flush(canvas, s, false)
 	TripArt.monster_shadow(canvas, s)
-	TripArt.vignette(canvas, Color(0.05, 0.02, 0.1))
-
+	TripArt.mood(canvas, s, false)
 
 static func draw_front(canvas: CanvasItem, s: Dictionary) -> void:
+	TripArt.mood(canvas, s, true)
 	var t: float = s["t"]
 	# Light from the roof, and the dust in it.
 	for i in 3:
@@ -67,6 +42,7 @@ static func draw_front(canvas: CanvasItem, s: Dictionary) -> void:
 			var y := 120.0 + fposmod(t * 14.0 + k * 53.0, 340.0)
 			var px := x + 30.0 + (y - 112.0) * 0.33 + sin(t + k * 2.0) * 10.0
 			canvas.draw_rect(Rect2(snappedf(px, 3.0), snappedf(y, 3.0), 3.0, 3.0), Color(1.0, 0.95, 0.8, 0.7))
+	TripArt.vignette(canvas, Color(0.05, 0.02, 0.1))
 
 
 static func _shelf(canvas: CanvasItem, x: float, seed_of: int) -> void:
@@ -86,27 +62,57 @@ static func _shelf(canvas: CanvasItem, x: float, seed_of: int) -> void:
 		canvas.draw_rect(Rect2(x + 2.0, y + 26.0, 140.0, 4.0), Color("6a4228"))
 
 
-## A sealed stone door under an arch, with levers at its foot. Open, it shows light.
-static func _gate(canvas: CanvasItem, x: float, passed: bool, t: float) -> void:
-	var foot := 388.0
-	TripArt.ellipse(canvas, Vector2(x, foot + 2.0), 100.0, 12.0, Color(0.0, 0.0, 0.1, 0.35))
-	canvas.draw_rect(Rect2(x - 78.0, foot - 150.0, 30.0, 150.0), Color("857a98"))
-	canvas.draw_rect(Rect2(x + 48.0, foot - 150.0, 30.0, 150.0), Color("857a98"))
-	canvas.draw_rect(Rect2(x - 78.0, foot - 150.0, 8.0, 150.0), Color("a094b4"))
-	canvas.draw_rect(Rect2(x + 48.0, foot - 150.0, 8.0, 150.0), Color("a094b4"))
-	canvas.draw_rect(Rect2(x - 90.0, foot - 168.0, 180.0, 24.0), Color("9a8eb0"))
-	canvas.draw_rect(Rect2(x - 90.0, foot - 168.0, 180.0, 6.0), Color("b8acce"))
-	if passed:
-		canvas.draw_rect(Rect2(x - 48.0, foot - 144.0, 96.0, 144.0), Color("ffeaa0"))
-		TripArt.glow(canvas, Vector2(x, foot - 70.0), 90.0, Color(1.0, 0.9, 0.5, 0.5))
-	else:
-		canvas.draw_rect(Rect2(x - 48.0, foot - 144.0, 96.0, 144.0), Color("4a3220"))
-		canvas.draw_rect(Rect2(x - 2.0, foot - 144.0, 4.0, 144.0), Color("2a1c10"))
-		for k in 4:
-			canvas.draw_circle(Vector2(x - 30.0, foot - 110.0 + k * 30.0), 4.0, Color("e8b64a"))
-			canvas.draw_circle(Vector2(x + 30.0, foot - 110.0 + k * 30.0), 4.0, Color("e8b64a"))
-		canvas.draw_rect(Rect2(x - 12.0, foot - 80.0, 24.0, 24.0), Color("6a5a40"))
-		canvas.draw_circle(Vector2(x, foot - 68.0), 6.0, Color("e8b64a"))
+## A sealed stone door under an arch spanning across the path along B.
+static func _gate(canvas: CanvasItem, center: Vector2, passed: bool, _t: float, s := {}, index := -1) -> void:
+	TripArt.iso_ellipse(canvas, center + Vector2(0.0, 4.0), 26.0, 66.0, Color(0.0, 0.0, 0.1, 0.35))
+	var span := TripArt.B_DIR * 46.0
+	var depth := TripArt.A_DIR * 12.0
+	var p_w := TripArt.B_DIR * 14.0
+	var up := Vector2(0.0, -138.0)
+	var lintel_h := Vector2(0.0, -22.0)
+	var inner_l := center - span + p_w
+	var inner_r := center + span - p_w
+	var back_y := (center - span).y
+	TripArt.put(canvas, s, back_y, func(c: CanvasItem) -> void:
+		_gate_pillar(c, center - span, p_w, depth, up))
+	var active: bool = s.get("beat", -1) == index
+	var act_t: float = float(s.get("act_t", 0.0))
+	var act_opt: int = int(s.get("act_opt", 0))
+	var open_p := 1.0 if passed and not active else (clampf((act_t - 0.48) / 0.24, 0.0, 1.0) if passed else 0.0)
+	TripArt.put(canvas, s, center.y - 0.1, func(c: CanvasItem) -> void:
+		if open_p > 0.0:
+			c.draw_colored_polygon(PackedVector2Array([inner_l, inner_r, inner_r + up, inner_l + up]), Color("ffeaa0"))
+			TripArt.glow(c, center + up * 0.5, 76.0 * open_p, Color(1.0, 0.9, 0.5, 0.5 * open_p))
+		if open_p < 1.0:
+			var leaf_w := 0.5 * (1.0 - open_p)
+			var l_in := inner_l.lerp(inner_r, leaf_w)
+			var r_in := inner_r.lerp(inner_l, leaf_w)
+			c.draw_colored_polygon(PackedVector2Array([inner_l, l_in, l_in + up, inner_l + up]), Color("4a3220"))
+			c.draw_colored_polygon(PackedVector2Array([r_in, inner_r, inner_r + up, r_in + up]), Color("4a3220"))
+			if open_p <= 0.01:
+				c.draw_line(center, center + up, Color("2a1c10"), 4.0)
+				for k in 4:
+					var h := Vector2(0.0, -28.0 - k * 26.0)
+					c.draw_circle(inner_l.lerp(inner_r, 0.22) + h, 4.0, Color("e8b64a"))
+					c.draw_circle(inner_l.lerp(inner_r, 0.78) + h, 4.0, Color("e8b64a"))
+				c.draw_circle(center + up * 0.45, 7.0, Color("e8b64a")))
 	for k in 3:
-		canvas.draw_rect(Rect2(x - 40.0 + k * 34.0, foot - 12.0, 10.0, 12.0), Color("5a5a6e"))
-		canvas.draw_rect(Rect2(x - 38.0 + k * 34.0, foot - 24.0 + sin(t * 2.0 + k) * 0.0, 6.0, 14.0), Color("c8c8d8") if passed else Color("a8a8bc"))
+		var lever := center - TripArt.A_DIR * 24.0 + TripArt.B_DIR * ((k - 1) * 26.0)
+		var pulled := passed or (active and act_t >= (0.18 + k * 0.10 if act_opt == 0 else 0.32))
+		TripArt.put(canvas, s, lever.y, func(c: CanvasItem) -> void:
+			c.draw_rect(Rect2(lever.x - 5.0, lever.y - 10.0, 10.0, 10.0), Color("5a5a6e"))
+			c.draw_rect(Rect2(lever.x - 3.0, lever.y - (16.0 if pulled else 22.0), 6.0, 8.0 if pulled else 14.0), Color("ffeaa0") if pulled else Color("a8a8bc")))
+	TripArt.put(canvas, s, (center + span).y, func(c: CanvasItem) -> void:
+		_gate_pillar(c, center + span, p_w, depth, up)
+		var l0 := center - span - p_w * 1.4 - depth + up
+		var l1 := center + span + p_w * 1.4 - depth + up
+		c.draw_colored_polygon(PackedVector2Array([l0, l1, l1 + lintel_h, l0 + lintel_h]), Color("9a8eb0"))
+		c.draw_colored_polygon(PackedVector2Array([l1, l1 + depth * 2.0, l1 + depth * 2.0 + lintel_h, l1 + lintel_h]), Color("665c78"))
+		c.draw_colored_polygon(PackedVector2Array([l0 + lintel_h, l1 + lintel_h, l1 + depth * 2.0 + lintel_h, l0 + depth * 2.0 + lintel_h]), Color("b8acce")))
+
+
+static func _gate_pillar(canvas: CanvasItem, at: Vector2, p_w: Vector2, depth: Vector2, up: Vector2) -> void:
+	var p0 := at - p_w
+	var p1 := at + p_w
+	canvas.draw_colored_polygon(PackedVector2Array([p0 - depth, p1 - depth, p1 - depth + up, p0 - depth + up]), Color("857a98"))
+	canvas.draw_colored_polygon(PackedVector2Array([p1 - depth, p1 + depth, p1 + depth + up, p1 - depth + up]), Color("665c78"))

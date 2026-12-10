@@ -126,6 +126,8 @@ static func entry_of(sprite: String, stage: String) -> Dictionary:
 ## Whether your rank is high enough to go there, or to buy this item.
 ## Debug: everything is open whatever the trainer rank.
 static var ignore_rank := false
+## Debug: pretend to be this trainer rank (0 and up), or -1 for your real one.
+static var emulated_rank := -1
 
 
 static func open(item: Dictionary, rank: int) -> bool:
@@ -220,7 +222,7 @@ const GEAR := {
 	"tough_rope": {"kind": "rope", "name": "Tough Rope", "rank": 1, "rope": "tough", "price": 300,
 			"effect": ["Hard to", "break"], "about": "Drains a little faster, and is much harder to break."},
 	"steel_rope": {"kind": "rope", "name": "Steel Rope", "rank": 3, "rope": "steel", "price": 900,
-			"effect": ["Longer and", "stronger"], "about": "A longer line that is hard to break, and drains well."},
+			"effect": ["Long and", "strong"], "about": "A longer line that is hard to break, and drains well."},
 	"gold_rope": {"kind": "rope", "name": "Gold Rope", "rank": 5, "rope": "gold", "price": 2500,
 			"effect": ["The best", "of all"], "about": "The longest and strongest line, and it drains fastest."},
 	"draining_rope": {"kind": "rope", "name": "Draining Rope", "rank": 1, "rope": "draining", "price": 300,
@@ -232,32 +234,40 @@ const GEAR := {
 	"strong_cage": {"kind": "cage", "name": "Strong Cage", "rank": 1, "icon": "items/cage", "price": 300,
 			"keeps": true, "effect": ["Keeps", "its bait"], "about": "Stays set and baited after a catch."},
 	"roomy_cage": {"kind": "cage", "name": "Roomy Cage", "rank": 2, "icon": "items/cage", "price": 600,
-			"keeps": true, "sight": 1.3, "effect": ["Draws from", "+30% further"],
+			"keeps": true, "sight": 1.3, "effect": ["Reach", "+30%"],
 			"about": "Stays baited, and monsters come to it from a little further."},
 	"wide_cage": {"kind": "cage", "name": "Wide Cage", "rank": 3, "icon": "items/cage", "price": 900,
-			"keeps": true, "sight": 1.6, "effect": ["Draws from", "+60% further"],
+			"keeps": true, "sight": 1.6, "effect": ["Reach", "+60%"],
 			"about": "Stays baited, and monsters come to it from much further."},
 	"swift_cage": {"kind": "cage", "name": "Swift Cage", "rank": 4, "icon": "items/cage", "price": 1600,
-			"keeps": true, "sight": 1.8, "quick": 1.5, "effect": ["Far reach,", "shuts quicker"],
+			"keeps": true, "sight": 1.8, "quick": 1.5, "effect": ["+80% reach", "Quick door"],
 			"about": "Stays baited, draws from much further and the door drops faster."},
 	"steel_cage": {"kind": "cage", "name": "Steel Cage", "rank": 5, "icon": "items/cage", "price": 2500,
-			"keeps": true, "sight": 2.0, "quick": 2.0, "effect": ["Far reach,", "shuts fast"],
+			"keeps": true, "sight": 2.0, "quick": 2.0, "effect": ["2x reach", "Fast door"],
 			"about": "Stays baited, draws from twice as far and the door drops twice as fast."},
 	"food": {"kind": "bait", "name": "Food", "icon": "items/food", "sight": 360.0,
 			"about": "Calms monsters, and baits the cage."},
-	"tasty_bait": {"kind": "bait", "name": "Tasty Bait", "rank": 1, "icon": "items/food", "sight": 640.0, "price": 200,
+	"tasty_bait": {"kind": "bait", "name": "Tasty Bait", "rank": 1, "icon": "items/tasty_bait", "sight": 640.0, "price": 200,
 			"effect": ["Longer", "reach"], "about": "Like food, but draws monsters from much further."},
-	"rare_lure": {"kind": "bait", "name": "Rare Lure", "rank": 3, "icon": "items/food", "sight": 360.0,
-			"price": 400, "luck": 3.0, "effect": ["Rare finds", "x3"],
+	"rare_lure": {"kind": "bait", "name": "Rare Lure", "rank": 3, "icon": "items/rare_lure", "sight": 360.0,
+			"price": 400, "luck": 3.0, "effect": ["Rares", "x3"],
 			"about": "Like food, and rare monsters turn up three times as often. Put it on the belt before you set out."},
-	"prime_lure": {"kind": "bait", "name": "Prime Lure", "rank": 4, "icon": "items/food", "sight": 360.0,
-			"price": 1500, "luck": 6.0, "effect": ["Rare finds", "x6"],
+	"prime_lure": {"kind": "bait", "name": "Prime Lure", "rank": 4, "icon": "items/prime_lure", "sight": 360.0,
+			"price": 1500, "luck": 6.0, "effect": ["Rares", "x6"],
 			"about": "Like food, and rare monsters turn up six times as often. Put it on the belt before you set out."},
 	"sleep_bait": {"kind": "bait", "name": "Sleep Bait", "rank": 2, "icon": "items/sleep_bait", "sight": 180.0,
 			"price": 500, "pack": 100, "effect": ["Pack", "of 100"],
 			"about": "Short reach. Puts monsters to sleep. Does not go in cages."},
 }
 ## What hangs on the belt at first.
+## What it costs to go hunting somewhere, by the trainer rank the place opens at.
+const FEES: Array[int] = [10, 25, 50, 100]
+
+
+static func fee(node_id: String) -> int:
+	return FEES[mini(NODES[node_id].get("rank", 0), FEES.size() - 1)]
+
+
 const START_BELT := {"rope": "basic_rope", "cage": "basic_cage", "bait": "food"}
 ## How long sleep bait works. On the rope it wakes once it has lost this share of
 ## the HP it had.

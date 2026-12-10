@@ -87,6 +87,8 @@ var bag_button := Button.new()
 var bag_menu := BagMenu.new()
 ## Picks up your one cage, to set it down somewhere.
 var cage_button := Button.new()
+## Lit while the rope is in your hand, which it is when no cage or bait is.
+var rope_button := Button.new()
 ## The cage on the ground, null while you carry it.
 var cage: Cage
 ## Puts bait down, to go in a cage that is near.
@@ -132,17 +134,48 @@ var _message_left := 0.0
 ## Paints a place's ground ahead of going there, while the loading bar runs.
 static func prepare(id: String) -> void:
 	if not _grounds.has(id):
-		var image: Image = await Transition.work(paint_ground.bind(id))
-		_grounds[id] = ImageTexture.create_from_image(image)
+		var image: Image = await Transition.await_warm("hunt:" + id, paint_ground.bind(id))
+		if not _grounds.has(id):
+			_grounds[id] = ImageTexture.create_from_image(image)
+
+
+## Pre-paints unlocked hunting grounds one after another in the background.
+static func warm_unlocked(preferred := "") -> void:
+	var queue: Array[String] = []
+	if preferred != "" and HuntData.open(HuntData.NODES[preferred], Game.effective_rank()) and not _grounds.has(preferred):
+		queue.append(preferred)
+	for id: String in HuntData.NODES:
+		if id != preferred and HuntData.open(HuntData.NODES[id], Game.effective_rank()) and not _grounds.has(id):
+			queue.append(id)
+	_warm_next(queue)
+
+
+static func _warm_next(queue: Array[String]) -> void:
+	while not queue.is_empty() and _grounds.has(queue[0]):
+		queue.remove_at(0)
+	if queue.is_empty():
+		return
+	var id: String = queue[0]
+	var rest := queue.slice(1)
+	Transition.warm("hunt:" + id, paint_ground.bind(id), func(image: Image) -> void:
+		if image != null and not _grounds.has(id):
+			_grounds[id] = ImageTexture.create_from_image(image)
+		_warm_next(rest))
 
 
 ## The ground of a place.
 static func paint_ground(id: String) -> Image:
 	var place: Dictionary = HuntData.NODES[id]
+	var disk_key := "hunt_%s_%s_%s" % [id, place["biome"], str(place["ground"])]
+	var cached := RoomPainter.cache_load(disk_key)
+	if cached != null:
+		return cached
 	var shape := Terrain.new(place["ground"])
 	var art := shape.size * TerrainPainter.SIDE
 	var look := ThemeLooks.of(place["biome"])
-	return TerrainPainter.paint(shape, RoomPainter.ground_image(art.x, art.y, look), look)
+	var image := TerrainPainter.paint(shape, RoomPainter.ground_image(art.x, art.y, look), look)
+	RoomPainter.cache_save_async(disk_key, image)
+	return image
 
 
 func _ready() -> void:
@@ -181,6 +214,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	rope_button.set_pressed_no_signal(_placing_kind == "")
 	if bag_menu.visible or belt_menu.visible:
 		return
 	_pan(delta)
@@ -604,6 +638,7 @@ func toggle_bait() -> void:
 	else:
 		var ghost := RanchItem.new()
 		ghost.kind = bait_kind()
+		ghost.look = bait_look()
 		_start_placing("bait", ghost, "Click the ground to put bait down."
 				+ (" Next to a cage, it goes in." if bait_kind() == "food" else ""))
 
@@ -624,13 +659,16 @@ func _start_placing(kind: String, ghost: Node2D, hint: String) -> void:
 func place_cage(point: Vector2) -> void:
 	_stop_placing()
 	var baited := false
+	var look := "food"
 	if cage != null:
 		if cage.is_full():
 			return
 		baited = cage.baited
+		look = cage.bait_look
 		_remove_cage()
 	cage = Cage.new()
 	cage.position = keep_clear(point)
+	cage.bait_look = look
 	cage.baited = baited
 	world.add_child(cage)
 	if not _bait_cage():
@@ -656,6 +694,7 @@ func _bait_cage() -> bool:
 		if item.kind == "food" and item.position.distance_to(trap.position) < BAIT_RADIUS:
 			food.remove_child(item)
 			item.queue_free()
+			trap.bait_look = item.look if item.look != "" else "food"
 			trap.baited = true
 			say("The cage is baited. A monster that finds it will walk in.")
 			return true
@@ -746,9 +785,10 @@ func _on_belt_closed() -> void:
 func _use_belt() -> void:
 	rope = HuntData.ROPES[HuntData.GEAR[Game.belt["rope"]]["rope"]]
 	lasso.twist = rope["twist"]
-	bait_button.icon = RanchArt.icon("items/" + bait_kind(), RanchTheme.PIXEL)
+	bait_button.icon = RanchArt.icon("items/" + bait_look(), RanchTheme.PIXEL)
 	bait_button.queue_redraw()
 	belt_button.queue_redraw()
+	rope_button.queue_redraw()
 
 
 ## Lets a monster out of the bag, knocked out, where you are looking. One from your
@@ -825,6 +865,11 @@ func bait_kind() -> String:
 	return "sleep_bait" if Game.belt["bait"] == "sleep_bait" else "food"
 
 
+## The name of its picture, which is its own for each bait.
+func bait_look() -> String:
+	return HuntData.GEAR[Game.belt["bait"]]["icon"].trim_prefix("items/")
+
+
 ## Puts down the bait on your belt.
 func drop_food(point: Vector2) -> void:
 	if bait_kind() == "sleep_bait":
@@ -839,6 +884,7 @@ func drop_food(point: Vector2) -> void:
 		oldest.queue_free()
 	var item := RanchItem.new()
 	item.kind = bait_kind()
+	item.look = bait_look()
 	item.position = keep_clear(point)
 	food.add_child(item)
 	_bait_cage()
@@ -949,6 +995,14 @@ func hurt_wild(monster: WildMonster, amount: float) -> void:
 		if target == monster:
 			target = null
 			lasso.clear()
+
+
+## Where the things to fetch lie, for the map.
+func loot_spots() -> Array[Vector2]:
+	var spots: Array[Vector2] = []
+	for pickup in _pickups:
+		spots.append(pickup["node"].position)
+	return spots
 
 
 ## Something to fetch, a little way off. A pickup is an apple, or rarely a gem.
@@ -1180,15 +1234,28 @@ func _add_hud() -> void:
 	bag_button.pressed.connect(toggle_bag)
 	screen.add_child(bag_button)
 
+	rope_button.toggle_mode = true
+	rope_button.button_pressed = true
+	rope_button.position = Vector2(116.0, 630.0)
+	rope_button.size = Vector2(90.0, 78.0)
+	rope_button.focus_mode = Control.FOCUS_NONE
+	# Pressing it puts away whatever else you hold.
+	rope_button.pressed.connect(func() -> void:
+		_stop_placing()
+		rope_button.set_pressed_no_signal(true))
+	rope_button.draw.connect(func() -> void:
+		GearIcon.paint(rope_button, Game.belt["rope"], Vector2(45.0, 37.0), 2))
+	screen.add_child(rope_button)
+
 	cage_button.icon = RanchArt.icon("items/cage", RanchTheme.PIXEL)
 	cage_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cage_button.position = Vector2(116.0, 630.0)
+	cage_button.position = Vector2(216.0, 630.0)
 	cage_button.size = Vector2(90.0, 78.0)
 	cage_button.focus_mode = Control.FOCUS_NONE
 	cage_button.pressed.connect(toggle_cage)
 	screen.add_child(cage_button)
 	bait_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bait_button.position = Vector2(216.0, 630.0)
+	bait_button.position = Vector2(316.0, 630.0)
 	bait_button.size = Vector2(90.0, 78.0)
 	bait_button.focus_mode = Control.FOCUS_NONE
 	bait_button.pressed.connect(toggle_bait)
@@ -1196,28 +1263,31 @@ func _add_hud() -> void:
 		if bait_kind() == "sleep_bait":
 			RanchArt.text(bait_button, str(Game.sleep_bait), Vector2(64.0, 66.0), RanchArt.SMALL, Color.WHITE, RanchArt.INK))
 	screen.add_child(bait_button)
-	belt_button.position = Vector2(316.0, 630.0)
+	belt_button.position = Vector2(416.0, 630.0)
 	belt_button.size = Vector2(90.0, 78.0)
 	belt_button.focus_mode = Control.FOCUS_NONE
 	belt_button.pressed.connect(open_belt)
-	# The rope on it, with the strap behind.
+	# The belt itself, with its buckle.
 	belt_button.draw.connect(func() -> void:
 		belt_button.draw_rect(Rect2(6.0, 27.0, 78.0, 21.0), RanchArt.WOOD_DARK)
 		for x in range(9, 81, 12):
 			belt_button.draw_rect(Rect2(x, 30.0, 6.0, 3.0), RanchArt.CREAM)
 			belt_button.draw_rect(Rect2(x, 42.0, 6.0, 3.0), RanchArt.CREAM)
-		GearIcon.paint(belt_button, Game.belt["rope"], Vector2(45.0, 37.0), 2))
+		belt_button.draw_rect(Rect2(33.0, 21.0, 24.0, 33.0), RanchArt.GOLD)
+		belt_button.draw_rect(Rect2(39.0, 27.0, 12.0, 21.0), RanchArt.WOOD_DARK)
+		belt_button.draw_rect(Rect2(39.0, 36.0, 15.0, 3.0), RanchArt.GOLD))
 	screen.add_child(belt_button)
 	belt_menu.closed.connect(_on_belt_closed)
 	add_child(belt_menu)
 	_use_belt()
 	# Under the open bag, which covers them.
+	screen.move_child(rope_button, bag_menu.get_index())
 	screen.move_child(cage_button, bag_menu.get_index())
 	screen.move_child(bait_button, bag_menu.get_index())
 	screen.move_child(belt_button, bag_menu.get_index())
 
 	_add_label(screen, _count, 668.0, RanchArt.BIG, Color.WHITE)
-	_count.position.x = 420.0
+	_count.position.x = 520.0
 	_count.size.x = 300.0
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_show_count()

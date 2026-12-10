@@ -12,6 +12,36 @@ func _run() -> void:
 	game = root.get_node("Game")
 	game.new_ranch()
 	game.rank = 5
+	# The ranch grows with the rank: 8 free cells at first, 18 at the top, the rest locked.
+	var free_cells := func(rank: int) -> int:
+		game.rank = rank
+		return HexGrid.all_hexes().filter(func(h: Vector2i) -> bool: return not HexGrid.is_platform(h)).size()
+	_check(free_cells.call(0) == 8 and free_cells.call(3) == 14 and free_cells.call(5) == 22, "the ranch has 8 free cells, 22 at the top rank")
+	game.rank = 0
+	_check(HexGrid.locked_hexes().size() == 14 and HexGrid.is_on_ranch(Vector2i(3, 0)) and HexGrid.is_on_ranch(Vector2i(8, 1))
+			and not HexGrid.is_on_ranch(Vector2i(2, 0)) and not HexGrid.is_on_ranch(Vector2i(9, 1)), "at the start six columns are open and the rest locked")
+	_check(game.placement_problem("post", Vector2i(0, 0)) != "" and game.placement_problem("post", Vector2i(5, 0)) != "" and game.placement_problem("post", Vector2i(3, 1)) == "",
+			"nothing goes on a locked tile or the platform")
+	game.rank = 5
+	# The stations: level 2 lowers another stat than level 1, sizes are 5 at most and rare when big.
+	var lowered := func(id: String) -> String:
+		for stat: String in RanchData.STATIONS[id]["gains"]:
+			if RanchData.STATIONS[id]["gains"][stat] < 0:
+				return stat
+		return ""
+	var different := true
+	for id: String in ["pool", "garden", "post", "log", "spar", "track", "shrine"]:
+		different = different and lowered.call(id) != lowered.call(id + "2") and lowered.call(id + "2") != ""
+	_check(different, "each level 2 station lowers a different stat from its level 1")
+	var fives := 0
+	var biggest := 0
+	for id: String in RanchData.STATIONS:
+		var size: int = RanchData.STATIONS[id]["shape"].size()
+		biggest = maxi(biggest, size)
+		fives += 1 if size == 5 else 0
+	_check(biggest == 5 and fives == 1, "the biggest station is 5 cells and there is one of them")
+	_check(RanchData.STATIONS.has("nest2") and RanchData.STATIONS.has("clinic2") and RanchData.STATIONS["nest2"]["rest"] > RanchData.STATIONS["nest"]["rest"]
+			and RanchData.STATIONS["clinic2"]["heal"] < RanchData.STATIONS["clinic"]["heal"], "Nest and Clinic have a level 2 that is better")
 	game.money = 0
 	_check(game.owned == ["post", "pool", "shrine", "clinic"] and game.stored_stations().is_empty(), "starts with four stations, all placed: %s" % [game.stations])
 	_check(game.stock["food"] == 5 and game.stock["medicine"] == 2, "starts with supplies")
@@ -20,7 +50,7 @@ func _run() -> void:
 	game.money = 1000
 	_check(game.buy_station("garden") and game.stored_stations().has("garden") and game.money == 850, "buys a station")
 	game.place_station("post", Vector2i(1, 0))
-	_check(game.buy_station("post2") and not game.owned.has("post") and game.owned.has("post2") and not game.is_placed("post"), "upgrade replaces the old one")
+	_check(game.buy_station("post2") and game.owned.has("post") and game.owned.has("post2") and game.is_placed("post"), "level 2 is bought alongside level 1, which stays placed")
 	_check(game.buy_supply("food") and game.stock["food"] == 6, "buys food")
 	_check(game.use_supply("medicine") and game.use_supply("medicine") and not game.use_supply("medicine"), "stock runs out")
 	change_scene_to_file("res://scenes/ranch.tscn")

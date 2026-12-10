@@ -72,7 +72,7 @@ func _draw() -> void:
 	for i in team.size():
 		var sprite: String = RanchData.FREE_BATTLE_ENEMIES[team[i]]
 		var feet := Vector2(left + SLOT * (i + 0.5), FEET)
-		var shrink := MonsterShade.fit_shrink(sprite, ROOM)
+		var shrink := MonsterShade.card_shrink(sprite, ROOM)
 		var shadow := MonsterShade.shadow_for(sprite)
 		var span := shadow.get_size() * RanchArt.PX * shrink
 		draw_texture_rect(shadow, Rect2(feet - span / 2.0, span), false)

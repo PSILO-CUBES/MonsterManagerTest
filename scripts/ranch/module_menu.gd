@@ -13,9 +13,12 @@ const FIRST_SOCKET := Vector2(150.0, 250.0)
 const SOCKET_STEP := 106.0
 ## The drawer once it is out.
 const DRAWER := Rect2(820.0, 190.0, 420.0, 440.0)
-const ROW_STEP := 78.0
+const ROW_STEP := 68.0
 ## Let go this near a socket and the key goes in.
 const SNAP := 110.0
+## This near, the key in your hand already sits plugged in; from SNAP on it is drawn
+## in the more the nearer you bring it.
+const SEATED := 42.0
 const SLIDE_SECONDS := 0.25
 const PLUG_SECONDS := 0.14
 const SPARK_SECONDS := 0.3
@@ -33,10 +36,16 @@ var _grab := Vector2.ZERO
 var _mouse := Vector2.ZERO
 ## How far out the drawer is, 0 to 1.
 var _out := 0.0
-## The socket a key is going into, seconds since it was let go, and how far out it
-## was then.
+## The socket a key is going into, seconds since it was let go, and how far from
+## in place it was then.
 var _plugging := -1
 var _plug_time := 0.0
+var _plug_from := Vector2.ZERO
+## The socket the key in your hand is seated in, -1 if none.
+var _seated := -1
+## The socket sparks are flying from, and for how long they have.
+var _sparking := -1
+var _spark_time := 0.0
 
 
 func _ready() -> void:
@@ -64,6 +73,8 @@ func open() -> void:
 	held = ""
 	_out = 0.0
 	_plugging = -1
+	_seated = -1
+	_sparking = -1
 	tabs[type].set_pressed_no_signal(true)
 	visible = true
 
@@ -81,9 +92,21 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_out = minf(1.0, _out + delta / SLIDE_SECONDS)
+	# They click, and spark, as the plug goes home: in your hand, or sliding in after
+	# you let go short of it.
+	_spark_time += delta
+	if _spark_time > SPARK_SECONDS:
+		_sparking = -1
+	var near := _socket_near()
+	var seated := near if _pull(near) >= 1.0 else -1
+	if seated != _seated:
+		_seated = seated
+		if seated >= 0:
+			_spark(seated)
 	if _plugging >= 0:
 		_plug_time += delta
-		if _plug_time > PLUG_SECONDS + SPARK_SECONDS:
+		if _plug_time >= PLUG_SECONDS:
+			_spark(_plugging)
 			_plugging = -1
 	var x := _drawer().position.x + 24.0
 	for id: String in tabs:
@@ -91,6 +114,10 @@ func _process(delta: float) -> void:
 		x += 192.0
 	_board.queue_redraw()
 
+
+func _spark(socket: int) -> void:
+	_sparking = socket
+	_spark_time = 0.0
 
 ## The modules in the open tab of the drawer.
 func in_drawer() -> Array[String]:
@@ -135,16 +162,35 @@ func _key_at(point: Vector2) -> String:
 func _socket_near() -> int:
 	if held == "":
 		return -1
-	var plug := _mouse - _grab + Vector2(0.0, KEY.y / 2.0)
 	var nearest := -1
 	var best := SNAP
 	for socket in ModuleData.SOCKETS:
-		var distance := plug.distance_to(socket_at(socket))
+		var distance := _gap(socket)
 		if distance < best:
 			best = distance
 			nearest = socket
 	return nearest
 
+
+## How far the plug of the key in your hand is from a socket. Pushed in past the
+## mouth is no further.
+func _gap(socket: int) -> float:
+	var from := _mouse - _grab + Vector2(0.0, KEY.y / 2.0) - socket_at(socket)
+	return Vector2(maxf(from.x, 0.0), from.y).length()
+
+
+## How much a socket has drawn in the key in your hand, 0 to 1.
+func _pull(socket: int) -> float:
+	return 0.0 if socket < 0 else 1.0 - smoothstep(SEATED, SNAP, _gap(socket))
+
+
+## Where the key in your hand shows, its top left corner.
+func _held_at() -> Vector2:
+	var loose := _mouse - _grab
+	var near := _socket_near()
+	if near < 0:
+		return RanchArt.snap(loose)
+	return RanchArt.snap(loose.lerp(_plugged_at(near), _pull(near)))
 
 func _on_board_input(event: InputEvent) -> void:
 	if event is InputEventMouse:
@@ -164,9 +210,12 @@ func _let_go() -> void:
 		return
 	var socket := _socket_near()
 	if socket >= 0:
-		Game.plug(held, socket)
-		_plugging = socket
+		_plug_from = _held_at() - _plugged_at(socket)
+		# Already clicked in while you held it: nothing left to slide or spark.
+		_plugging = -1 if socket == _seated and _pull(socket) >= 1.0 else socket
 		_plug_time = 0.0
+		_seated = -1
+		Game.plug(held, socket)
 	else:
 		type = ModuleData.MODULES[held]["type"]
 		tabs[type].set_pressed(true)
@@ -191,16 +240,22 @@ func _draw_board() -> void:
 	for socket in ModuleData.SOCKETS:
 		var id := Game.sockets[socket]
 		if id != "" and id != held:
-			var push := 0.0
+			var push := Vector2.ZERO
 			if socket == _plugging:
-				push = roundf((1.0 - minf(1.0, _plug_time / PLUG_SECONDS)) * 14.0) * PX
-			ModuleKey.paint(_board, id, _plugged_at(socket) + Vector2(push, 0.0), PX)
+				push = RanchArt.snap(_plug_from * (1.0 - minf(1.0, _plug_time / PLUG_SECONDS)))
+			# One that the key in your hand is about to replace is hidden by it.
+			if socket != _socket_near() or _pull(socket) < 1.0:
+				ModuleKey.paint(_board, id, _plugged_at(socket) + push, PX)
+	# Nearly in, it goes under the block as a plugged one does.
+	var going_in := held != "" and _pull(_socket_near()) > 0.85
+	if going_in:
+		ModuleKey.paint(_board, held, _held_at(), PX)
 	# Over the keys, so that their plugs are inside it.
 	_draw_block()
-	if _plugging >= 0 and _plug_time > PLUG_SECONDS:
-		_draw_sparks(socket_at(_plugging), (_plug_time - PLUG_SECONDS) / SPARK_SECONDS)
-	if held != "":
-		ModuleKey.paint(_board, held, RanchArt.snap(_mouse - _grab), PX)
+	if _sparking >= 0:
+		_draw_sparks(socket_at(_sparking), _spark_time / SPARK_SECONDS)
+	if held != "" and not going_in:
+		ModuleKey.paint(_board, held, _held_at(), PX)
 
 
 func _draw_about(id: String) -> void:
@@ -223,7 +278,8 @@ func _draw_block() -> void:
 	for socket in ModuleData.SOCKETS:
 		var mouth := socket_at(socket)
 		var id := Game.sockets[socket]
-		var full := id != "" and id != held
+		var seated := near == socket and _pull(socket) >= 1.0
+		var full := seated or (id != "" and id != held)
 		# The metal collar round the mouth.
 		_board.draw_rect(Rect2(mouth + Vector2(-60.0, -33.0), Vector2(66.0, 66.0)), RanchArt.INK)
 		_board.draw_rect(Rect2(mouth + Vector2(-57.0, -30.0), Vector2(60.0, 60.0)), ModuleKey.METAL_DARK)
@@ -232,7 +288,7 @@ func _draw_block() -> void:
 		if not full:
 			_board.draw_rect(Rect2(mouth + Vector2(-33.0, -15.0), Vector2(36.0, 30.0)), RanchArt.INK)
 		var lamp := Color("45283c")
-		if near == socket:
+		if near == socket and not seated:
 			lamp = RanchArt.GOLD
 		elif full:
 			lamp = Color("99e550")

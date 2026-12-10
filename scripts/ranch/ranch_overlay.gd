@@ -13,6 +13,9 @@ var highlight_ok := true
 var ghost_station := ""
 ## Where it would land. Empty while it is not over the ranch.
 var ghost_cells: Array = []
+## The ranch wraps: how far round the ring the tiles above are shown, to be where the
+## cursor is.
+var lap_shift := 0.0
 ## Cursor position, used when there is nowhere to land.
 var ghost_point := Vector2.ZERO
 
@@ -45,6 +48,9 @@ func refresh() -> void:
 			old.queue_free()
 		if key != "":
 			_ghost_holder.add_child(RoomView.new(ghost_station, ghost_cells.duplicate()))
+	_ghost_holder.position.x = lap_shift
+	_marks.position.x = lap_shift
+	_carried.position.x = lap_shift if not ghost_cells.is_empty() else 0.0
 	_marks.queue_redraw()
 	_carried.queue_redraw()
 

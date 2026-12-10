@@ -13,7 +13,7 @@ const TYPES := {
 ## One entry = one module.
 ##   type     a key of TYPES
 ##   reads    for an analyzer: the line about a wild monster it fills in
-##   finds    for a radar: what it puts on the hunt's map, a stage or "cave"
+##   finds    for a radar: what it puts on the hunt's map, a stage, "cave" or "loot"
 ##   picture  what is on its little screen, 9 x 7 art pixels
 const MODULES := {
 	"hp_analyzer": {
@@ -41,9 +41,24 @@ const MODULES := {
 		"about": "Shows Baby monsters on the hunt map.",
 		"picture": ["..#####..", ".#.....#.", "#...#...#", "#..###..#", "#...#...#", ".#.....#.", "..#####.."],
 	},
+	"rookie_radar": {
+		"name": "Rookie Radar", "rank": 1, "type": "radar", "finds": "rookie", "price": 500,
+		"about": "Shows Rookie monsters on the hunt map.",
+		"picture": ["..#####..", ".#.....#.", "#..#.#..#", "#..#.#..#", "#..#.#..#", ".#.....#.", "..#####.."],
+	},
+	"challenger_radar": {
+		"name": "Challenger Radar", "rank": 3, "type": "radar", "finds": "challenger", "price": 1000,
+		"about": "Shows Challenger monsters on the hunt map.",
+		"picture": ["..#####..", ".#.....#.", "#.#.#.#.#", "#.#.#.#.#", "#.#.#.#.#", ".#.....#.", "..#####.."],
+	},
 	"cave_radar": {
 		"name": "Cave Radar", "rank": 1, "type": "radar", "finds": "cave", "price": 200,
 		"about": "Shows caves on the hunt map.",
 		"picture": ["...###...", "..#####..", ".#######.", ".##...##.", "##.....##", "##.....##", "##.....##"],
+	},
+	"loot_radar": {
+		"name": "Loot Radar", "type": "radar", "finds": "loot", "price": 250,
+		"about": "Shows loot stars on the hunt map.",
+		"picture": ["....#....", "....#....", "...###...", "#########", "..#####..", "..##.##..", ".##...##."],
 	},
 }

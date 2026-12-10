@@ -9,6 +9,8 @@ const EAT_SECONDS := 1.0
 ## Who is in it, an entry of HuntData.NODES[...]["wild"]; empty while it is open.
 var entry := {}
 var creature: Node2D = CreatureScene.instantiate()
+## Which apple is in it, a picture in res://art/items.
+var bait_look := "food"
 ## Whether bait lies in it. Only a baited cage draws monsters in.
 var baited := false:
 	set(value):
@@ -82,7 +84,7 @@ func _draw() -> void:
 			span.y / 2.0)), span), false)
 	RanchArt.stamp(self, "props/cage_back", _foot())
 	if baited and not is_full():
-		RanchArt.stamp(self, "items/food", Vector2(0.0, RanchArt.FEET - 3.0))
+		RanchArt.stamp(self, "items/" + bait_look, Vector2(0.0, RanchArt.FEET - 3.0))
 
 
 func _draw_status() -> void:

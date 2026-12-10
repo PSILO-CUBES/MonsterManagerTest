@@ -5,25 +5,25 @@ const RANCH := "res://scenes/ranch.tscn"
 
 
 func _ready() -> void:
-	var steps: Array[Callable] = [_load_ranch, _paint_ranch, _paint_globe]
+	var steps: Array[Callable] = [_boot_all]
 	Transition.change(_open_ranch, steps, false)
 
 
-func _load_ranch() -> void:
+func _boot_all() -> void:
 	ResourceLoader.load_threaded_request(RANCH)
-	while ResourceLoader.load_threaded_get_status(RANCH) \
-			== ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	var done := {"ranch": false, "globe": false}
+	_run_prepare(load("res://scripts/ranch/ranch_map.gd"), done, "ranch")
+	_run_prepare(load("res://scripts/hunt/globe_menu.gd"), done, "globe")
+	while not done["ranch"] or not done["globe"] \
+			or ResourceLoader.load_threaded_get_status(RANCH) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		await get_tree().process_frame
 
 
 # Loaded by path, so that starting up does not wait for these scripts before the
 # loading bar is on screen.
-func _paint_ranch() -> void:
-	await load("res://scripts/ranch/ranch_map.gd").prepare()
-
-
-func _paint_globe() -> void:
-	await load("res://scripts/hunt/globe_menu.gd").prepare()
+func _run_prepare(target: Script, done: Dictionary, key: String) -> void:
+	await target.prepare()
+	done[key] = true
 
 
 func _open_ranch() -> void:

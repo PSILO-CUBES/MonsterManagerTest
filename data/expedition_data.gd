@@ -95,6 +95,10 @@ static func is_harsh(id: String) -> bool:
 	return HARSH.has(id)
 
 
+static func base_id(id: String) -> String:
+	return HARSH[id]["base"] if HARSH.has(id) else id
+
+
 ## A trip in full: name, about, stat, reward, costs and obstacles with their two options.
 static func trip(id: String) -> Dictionary:
 	var harsh: Dictionary = HARSH.get(id, {})

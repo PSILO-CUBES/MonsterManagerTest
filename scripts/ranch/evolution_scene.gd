@@ -50,9 +50,10 @@ var _new_white := Sprite2D.new()
 var _front := Control.new()
 
 
-## `focus` is where the monster is on the screen, `dye` its colour as a baby.
+## `focus` is where the monster is on the screen, `dye` its colour as a baby. An
+## empty `old_sprite` is an egg, spotted `egg_spots`, for hatching.
 func play(old_sprite: String, new_sprite: String, title: String, caption: String, focus: Vector2,
-		dye := Color.TRANSPARENT) -> void:
+		dye := Color.TRANSPARENT, egg_spots := Color.WHITE) -> void:
 	layer = 60
 	_size = get_viewport().get_visible_rect().size
 	_focus = focus
@@ -74,7 +75,12 @@ func play(old_sprite: String, new_sprite: String, title: String, caption: String
 	for entry in [[_old, _old_id, false], [_old_white, _old_id, true],
 			[_new, _new_id, false], [_new_white, _new_id, true]]:
 		var picture: Sprite2D = entry[0]
-		MonsterShade.show_portrait(picture, entry[1], _feet, ZOOM, Color.WHITE, dye)
+		if entry[1] == "":
+			picture.texture = _egg(egg_spots)
+			picture.centered = false
+			picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		else:
+			MonsterShade.show_portrait(picture, entry[1], _feet, ZOOM, Color.WHITE, dye)
 		if entry[2]:
 			picture.material = white
 		picture.visible = false
@@ -129,9 +135,30 @@ func _update_pictures() -> void:
 
 ## Stands a picture on the stage at a multiple of its size.
 func _place(picture: Sprite2D, id: String, mult: float) -> void:
-	var base: float = SpriteData.SHEETS[id]["scale"] * ZOOM
+	# The egg stands on the third row from the bottom of its picture, in the middle.
+	var egg := id == ""
+	var base: float = (PX if egg else SpriteData.SHEETS[id]["scale"]) * ZOOM
+	var feet := Vector2.ZERO
+	if egg:
+		feet = Vector2(picture.texture.get_width() / 2, picture.texture.get_height() - 3)
+	else:
+		feet = SpriteData.SHEETS[id]["feet"]
 	picture.scale = Vector2.ONE * base * maxf(mult, 0.001)
-	picture.position = (_feet - SpriteData.SHEETS[id]["feet"] * base * maxf(mult, 0.001)).round()
+	picture.position = (_feet - feet * base * maxf(mult, 0.001)).round()
+
+
+## The egg and its spots as one picture.
+func _egg(spots: Color) -> ImageTexture:
+	var image := RanchArt.texture("items/egg").get_image()
+	image.convert(Image.FORMAT_RGBA8)
+	var dots := RanchArt.texture("items/egg_spots").get_image()
+	dots.convert(Image.FORMAT_RGBA8)
+	for y in dots.get_height():
+		for x in dots.get_width():
+			var dot := dots.get_pixel(x, y) * spots
+			if dot.a > 0.0:
+				image.set_pixel(x, y, image.get_pixel(x, y).blend(dot))
+	return ImageTexture.create_from_image(image)
 
 
 func _ease_out_back(x: float) -> float:

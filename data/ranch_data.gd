@@ -28,13 +28,41 @@ const WEIGHTS := {"baby": 6, "rookie": 7, "challenger": 8, "master": 10, "legend
 ## The ranch is a strip of hexes, ROWS tall, that scrolls sideways.
 ## Tile (column, row) uses axial coordinates; each row sits half a tile to the
 ## right of the one above it.
-const COLUMNS := 8
+## COLUMNS is the whole strip, at the top rank. The ranch starts START_COLUMNS wide, around the
+## platform, and gains a column on each rank in GROWTH_RANKS (right, then left, and so on):
+## 6 x 2 - 4 = 8 free cells at first, 13 x 2 - 4 = 22 in the end.
+const COLUMNS := 13
 const ROWS := 2
+const START_COLUMNS := 6
+## A rank listed twice gains two columns.
+const GROWTH_RANKS: Array[int] = [1, 2, 3, 4, 4, 5, 5]
+## The column coordinate of the middle of the platform, which sits on the world origin.
+const CENTER_COLUMN := 5.75
 ## The neutral platform in the middle. Nothing can be built on it.
 ## Move these tiles if you change COLUMNS.
 const PLATFORM_HEXES: Array[Vector2i] = [
-	Vector2i(3, 0), Vector2i(4, 0), Vector2i(3, 1), Vector2i(4, 1),
+	Vector2i(5, 0), Vector2i(6, 0), Vector2i(5, 1), Vector2i(6, 1),
 ]
+## Two things to try, both easy to turn off: the cells you have not unlocked yet are shown
+## with a lock, and the ranch wraps around, so scrolling off one end brings you to the other.
+const SHOW_LOCKED := true
+const WRAP_AROUND := true
+## The trainer rank the ranch is sized for. The game sets it.
+static var open_rank := 0
+
+
+## The first and last column of the ranch at this rank.
+static func first_column(rank := open_rank) -> int:
+	return (COLUMNS - START_COLUMNS) / 2 - grown(rank) / 2
+
+
+static func last_column(rank := open_rank) -> int:
+	return (COLUMNS - START_COLUMNS) / 2 + START_COLUMNS - 1 + (grown(rank) + 1) / 2
+
+
+## How many columns the ranch has gained by this rank.
+static func grown(rank: int) -> int:
+	return GROWTH_RANKS.filter(func(r: int) -> bool: return r <= rank).size()
 ## Centre-to-corner size of one tile, in pixels. With TILT below, a tile is
 ## exactly 104 art pixels wide and tall, with clean 2:1 slanted edges.
 const HEX_RADIUS := 277.128
@@ -42,8 +70,6 @@ const HEX_RADIUS := 277.128
 const TILT := 0.866025
 ## Monsters in the same station keep at least this far apart if they can.
 const PERSONAL_SPACE := 120.0
-## Stations that can be on the ranch at the same time.
-const STATION_LIMIT := 5
 
 # --- Stations ---
 # One entry = one station.
@@ -74,7 +100,7 @@ const STATIONS := {
 	},
 	"garden": {
 		"name": "Focus Garden",
-		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
+		"shape": [Vector2i(0, 0), Vector2i(1, 0)],
 		"gains": {"mp": 2, "hp": -2}, "cost": 2, "risk": 0.02,
 	},
 	"post": {
@@ -84,17 +110,17 @@ const STATIONS := {
 	},
 	"log": {
 		"name": "Log Haul",
-		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)],
+		"shape": [Vector2i(0, 0), Vector2i(0, 1)],
 		"gains": {"def": 2, "speed": -1}, "cost": 2, "risk": 0.02,
 	},
 	"spar": {
-		"name": "Sparring Ring",
+		"name": "Old Library",
 		"shape": [Vector2i(0, 0), Vector2i(1, 0)],
 		"gains": {"int": 2, "atk": -1}, "cost": 2, "risk": 0.02,
 	},
 	"track": {
 		"name": "Running Track",
-		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
+		"shape": [Vector2i(0, 0), Vector2i(1, 0)],
 		"gains": {"speed": 2, "wis": -1}, "cost": 2, "risk": 0.02,
 	},
 	"shrine": {
@@ -105,47 +131,57 @@ const STATIONS := {
 	"nest": {
 		"name": "Nest",
 		"shape": [Vector2i(0, 0)],
-		"rest": 3.0,
+		"rest": 3.0, "feed": 3.0,
 	},
 	"pool2": {
 		"name": "Wading Pool II", "theme": "pool",
-		"shape": [Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)],
-		"gains": {"hp": 9, "mp": -2}, "cost": 4, "risk": 0.12,
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)],
+		"gains": {"hp": 9, "speed": -2}, "cost": 4, "risk": 0.12,
 	},
 	"garden2": {
 		"name": "Focus Garden II", "theme": "garden",
-		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)],
-		"gains": {"mp": 4, "hp": -5}, "cost": 4, "risk": 0.12,
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)],
+		"gains": {"mp": 4, "def": -2}, "cost": 4, "risk": 0.12,
 	},
 	"post2": {
 		"name": "Punching Post II", "theme": "post",
-		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)],
-		"gains": {"atk": 4, "int": -2}, "cost": 4, "risk": 0.12,
+		"shape": [Vector2i(0, 0), Vector2i(1, 0)],
+		"gains": {"atk": 4, "wis": -2}, "cost": 4, "risk": 0.12,
 	},
 	"log2": {
 		"name": "Log Haul II", "theme": "log",
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 1)],
-		"gains": {"def": 4, "speed": -2}, "cost": 4, "risk": 0.12,
+		"gains": {"def": 4, "int": -2}, "cost": 4, "risk": 0.12,
 	},
 	"spar2": {
-		"name": "Sparring Ring II", "theme": "spar",
+		"name": "Old Library II", "theme": "spar",
 		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
-		"gains": {"int": 4, "atk": -2}, "cost": 4, "risk": 0.12,
+		"gains": {"int": 4, "def": -2}, "cost": 4, "risk": 0.12,
 	},
 	"track2": {
 		"name": "Running Track II", "theme": "track",
-		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)],
-		"gains": {"speed": 4, "wis": -2}, "cost": 4, "risk": 0.12,
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
+		"gains": {"speed": 4, "hp": -2}, "cost": 4, "risk": 0.12,
 	},
 	"shrine2": {
 		"name": "Wind Shrine II", "theme": "shrine",
-		"shape": [Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1)],
-		"gains": {"wis": 4, "def": -2}, "cost": 4, "risk": 0.12,
+		"shape": [Vector2i(0, 0), Vector2i(1, 0)],
+		"gains": {"wis": 4, "atk": -2}, "cost": 4, "risk": 0.12,
+	},
+	"nest2": {
+		"name": "Nest II", "theme": "nest",
+		"shape": [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
+		"rest": 6.0, "feed": 6.0,
 	},
 	"clinic": {
 		"name": "Clinic",
 		"shape": [Vector2i(0, 0)],
 		"rest": 1.0, "heal": 8.0,
+	},
+	"clinic2": {
+		"name": "Clinic II", "theme": "clinic",
+		"shape": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)],
+		"rest": 2.0, "heal": 4.0,
 	},
 }
 
@@ -155,30 +191,31 @@ const STATIONS := {
 ## The stations you start with: one cage each for atk, hp and wis, and a clinic. They
 ## already stand on these tiles, around the platform.
 const START_STATIONS: Dictionary[String, Vector2i] = {
-	"post": Vector2i(2, 1), "pool": Vector2i(5, 0), "shrine": Vector2i(2, 0), "clinic": Vector2i(5, 1),
+	"post": Vector2i(4, 1), "pool": Vector2i(7, 0), "shrine": Vector2i(4, 0), "clinic": Vector2i(7, 1),
 }
 ## Food and medicine you start with, and what one costs.
 const START_STOCK := {"food": 5, "medicine": 2}
-const SUPPLY_PRICES := {"food": 10, "medicine": 30}
+const SUPPLY_PRICES := {"food": 5, "medicine": 15}
 const SUPPLY_NAMES := {"food": "Food", "medicine": "Medicine"}
 ## Upgrades to the ranch, bought once. "effect" is two short lines for its card.
 const UPGRADES := {
 	"iv_reader": {"name": "IV Reader", "rank": 2, "price": 400, "effect": ["Shows your", "monsters' IVs"]},
+	"beach_ball": {"name": "Beach Ball", "toy": true, "price": 150, "effect": ["Keep it up", "together"]},
 }
-## What a station costs. A level 2 station is bought as an upgrade of its level 1
-## and takes its place (the old one is given up), so it needs the level 1 first.
+## What a station costs. A level 2 station is sold once you own its level 1, and
+## both are kept.
 const STATION_PRICES := {
 	"pool": 150, "garden": 150, "post": 150, "log": 150, "spar": 150, "track": 150,
 	"shrine": 150, "nest": 200, "clinic": 200,
 	"pool2": 400, "garden2": 400, "post2": 400, "log2": 400, "spar2": 400,
-	"track2": 400, "shrine2": 400,
+	"track2": 400, "shrine2": 400, "nest2": 400, "clinic2": 400,
 }
 
 ## The rank that opens a station for sale, when it is not there from the start. You start
 ## with the ones for atk, hp and wis; rank 1 and 2 bring the other four, and then the
 ## level 2 ones come round again, the starting three first.
 const STATION_RANKS := {"log": 1, "spar": 1, "garden": 2, "track": 2,
-		"pool2": 3, "post2": 3, "shrine2": 3, "log2": 4, "spar2": 4, "garden2": 5, "track2": 5}
+		"pool2": 3, "post2": 3, "shrine2": 3, "log2": 4, "spar2": 4, "garden2": 5, "track2": 5, "clinic2": 3, "nest2": 4}
 
 # --- Training ---
 
@@ -235,29 +272,30 @@ const FREE_BATTLE_ENEMIES := {
 }
 ## The teams you can choose to fight in a Free Battle, each a list of ids from
 ## FREE_BATTLE_ENEMIES. You bring as many monsters as the team has (up to three). They run
-## from babies to challengers, with teams that mix the tiers, and one that mixes a challenger
-## with a veteran. No legends: those are for the challenge battles.
+## from babies to veterans, with teams that mix the tiers. No legends: those are for the
+## challenge battles.
 const FREE_BATTLE_TEAMS: Array[Array] = [
-	# One opponent: one of each tier up to challenger.
-	["pip"], ["slimie"], ["gablino"], ["embereen"], ["mach"], ["fire_dog"],
+	# One opponent: one of each tier up to veteran.
+	["pip"], ["slimie"], ["gablino"], ["embereen"], ["mach"], ["fire_dog"], ["sand_bear"],
 	# Two: each tier, and blends of two.
 	["pip", "tidlet"], ["fluff", "puff"],
 	["gablino", "shroomie"], ["croc", "loko"],
 	["slimie", "gablino"], ["pibble", "teddy"],
 	["keewee", "mach"], ["sob", "drillop"],
 	["drillop", "fire_dog"], ["seraph", "mermaid"],
+	["bird_knight", "birdman"],
 	# Three.
 	["pip", "tidlet", "slimie"], ["lizard", "redhorn", "fluff"],
 	["gablino", "gablino", "shroomie"], ["croc", "steeli", "luna"],
 	["slimie", "gablino", "teddy"], ["puff", "embereen", "keewee"],
 	["gablino", "croc", "mach"], ["chubby", "helmer", "fire_cannonier"],
 	["mach", "fire_dog", "mermaid"], ["seraph", "ice_mage", "holy_snake"],
-	["seraph", "fire_cannonier", "sand_bear"],
+	["brainoscope", "fire_cannonier", "orrery"],
 ]
 
 ## The trainer rank a Free Battle team opens at, by how hard it is: babies and rookies from
 ## the start, a lone challenger or a mix with weaker monsters at rank 1, a team of challengers
-## at rank 2 and the one with a veteran at rank 4.
+## at rank 2 and the ones with a veteran at rank 4.
 ## What a free battle costs to enter: so much for each monster on the team, by its tier.
 ## Losing keeps the fee; a win pays it back FREE_PAYOUT times over, to the nearest 5.
 const FREE_FEE_PER_MONSTER := {"baby": 5, "rookie": 10, "challenger": 20, "master": 45, "legend": 100}
@@ -279,7 +317,7 @@ static func free_reward(team: Array) -> int:
 
 ## The trainer rank a Free Battle team opens at, by how hard it is: babies and rookies from
 ## the start, a lone challenger or a mix with weaker monsters at rank 1, a team of challengers
-## at rank 2 and the one with a veteran at rank 4.
+## at rank 2 and the ones with a veteran at rank 4.
 static func team_rank(team: Array) -> int:
 	var top := 0
 	var weakest := RanchData.STAGES.size()
@@ -527,6 +565,8 @@ static func effect_text(station_id: String) -> String:
 	var station: Dictionary = STATIONS[station_id]
 	if station.has("heal"):
 		return "Heals injuries"
+	if station.has("feed"):
+		return "Heals Feeds"
 	if station.has("rest"):
 		return "Heals HP"
 	var parts: Array[String] = []
@@ -534,7 +574,7 @@ static func effect_text(station_id: String) -> String:
 		var base: int = station["gains"][stat]
 		if base > 0:
 			var span := gain_range(base)
-			parts.append("+%d~%d %s" % [span.x, span.y, MonsterData.STAT_LABELS[stat]])
+			parts.append("+%d ~ %d %s" % [span.x, span.y, MonsterData.STAT_LABELS[stat]])
 		else:
 			parts.append("%+d %s" % [base, MonsterData.STAT_LABELS[stat]])
 	return " ".join(parts)

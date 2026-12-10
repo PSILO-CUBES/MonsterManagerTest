@@ -7,6 +7,8 @@ extends Node2D
 const GROUND := 15.0
 
 var kind := "food"
+## For bait with a picture of its own, its name in res://art/items. It still is food.
+var look := ""
 ## Bites taken out of it, if it is food.
 var bites := 0
 ## Food that has gone bad. Nobody eats it; it has to be swept up.
@@ -80,7 +82,7 @@ func is_mess() -> bool:
 func picture() -> String:
 	if kind != "food" and kind != "sleep_bait":
 		return kind
-	var result := "food_bad" if spoiled else kind
+	var result := "food_bad" if spoiled else look if look != "" else kind
 	# There are two bitten pictures; with more bites they are shared out.
 	if bites > 0:
 		result += "_%d" % clampi(ceili(bites * 2.0 / (RanchData.FOOD_BITES - 1)), 1, 2)

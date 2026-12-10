@@ -28,7 +28,7 @@ const FLOORS := {
 	"pool": ["water", "3b6f9e", "326089", "5fcde4", "cbdbfc"],
 	"log": ["planks", "9a6040", "8f563b", "5d352c", "b57a50"],
 	"garden": ["grass", "99bf4a", "8fb443", "6f9636", "b9d965"],
-	"spar": ["mat", "e0c49a", "d6b78c", "a8704a", "f0d9b4"],
+	"spar": ["tiles", "6e647c", "665c74", "4a4258", "7a7088"],
 	"nest": ["straw", "bf9040", "b28437", "8a6f30", "e8c366"],
 	"shrine": ["stone", "6fa8a0", "659d96", "47776f", "9fd0c4"],
 	"clinic": ["tiles", "dbe6f2", "c4d3e6", "9badb7", "f4f8ff"],
@@ -41,24 +41,66 @@ const RIMS := {
 	"pool": ["9badb7", "cbdbfc", "595652"],
 	"log": ["8a6f30", "d9a066", "524b24"],
 	"garden": ["8b6cae", "d77bba", "45283c"],
-	"spar": ["ac3232", "d95763", "663931"],
+	"spar": ["4a2e1c", "6a4228", "2a1a10"],
 	"nest": ["8f563b", "d9a066", "45283c"],
 	"shrine": ["5b6ee1", "8fa6f5", "3f3f74"],
 	"clinic": ["f4f8ff", "ffffff", "9badb7"],
 }
+## The wall standing along the back edges of a room, by theme: pictures <name>_l
+## and <name>_r, each as long as one edge of a tile.
+const WALLS := {"post": "fence", "spar": "shelves", "pool": "pool_wall", "track": "rail", "clinic": "tile_wall",
+		"shrine": "bamboo", "garden": "hedge", "log": "log_wall", "nest": "twig_wall"}
+## Where those pictures go, from the middle of the tile.
+const WALL_LEFT := Vector2(-120, -87)
+const WALL_RIGHT := Vector2(120, -87)
 ## Furniture on each tile of a station: [picture, x, y] in world pixels from the
 ## tile's middle. It stays near the edges so the monsters can be seen. A station
-## with several tiles goes through the list tile by tile.
+## with several tiles goes through the list tile by tile. An optional fourth item,
+## an edge or a list of edges in HexGrid.NEIGHBORS order, keeps a piece to tiles
+## where the room is open across them (0 right, 2 lower left, 3 left, ...).
 const PROPS := {
-	"post": [[["post", -120, -18], ["weight", 111, 102]]],
-	"track": [[["cone", -129, -54], ["cone", -129, 102]], [["cone", 9, -102]], [["flag", 129, 27]]],
-	"pool": [[["float", -102, -45], ["lilypad", 96, 84]], [["lilypad", 111, 93], ["reeds", -138, 36]], [["reeds", 129, -9], ["lilypad", -75, 111]]],
-	"log": [[["logs", -93, -45]], [["stump", 111, 84]], [["logs", 84, -54]]],
-	"garden": [[["lantern", -120, -36]], [["bush", 102, -45]], [["flowers", -111, 84]], [["flowers", 111, 93]]],
-	"spar": [[["ringpost", -96, -66], ["bell", -129, 45], ["weight", 102, 102]], [["ringpost", 96, -66], ["weight", 93, 102]]],
-	"shrine": [[["shrine", -105, -45], ["flowers", 105, 90]], [["rocks", 108, -48], ["flowers", -105, 90]]],
-	"nest": [[["pillow", 111, -60], ["nest", 0, 75]]],
-	"clinic": [[["bed", -96, -36], ["kit", 126, -36]], [["bed", 93, 66]]],
+	"post": [[
+		["scuffs", 0, 84], ["glove_rack", -168, -15, 3], ["post", 198, 0, 0], ["dummy", 0, 45],
+	]],
+	"track": [
+		[["start_line", -144, 111, 3], ["cone", -186, -75, 3], ["cone", -180, 120, 3]],
+		[["hurdle", -90, -60], ["hurdle", 75, 75]],
+		[["finish_line", 159, 111, 0], ["flag", 180, 132, 0]],
+	],
+	"pool": [[
+		["pool_shallows", -153, 171, [2, 3]], ["reeds", -186, 90, [2, 3]], ["reeds", -165, 114, [2, 3]],
+		["reeds", -207, 120, [2, 3]], ["lilypad", -126, 96, [2, 3]], ["lilypad", -120, 156, [2, 3]],
+		["pool_ladder", 198, 6, 0], ["float", 30, -108],
+	], [["lilypad", 66, 30]], [["pool_ladder", 198, 6, 0], ["lilypad", -60, 60]]],
+	"log": [
+		[["sawdust", -120, -6], ["chopping_block", -120, -45]],
+		[["logs", 165, 0, 0]],
+		[["sawdust", 120, 60], ["stump", -150, 60, 3]],
+	],
+	"garden": [
+		[["garden_path", 0, 102], ["lantern", -90, -60], ["flowers", -120, 120]],
+		[["tree", 165, 15, 0], ["bush", -150, -60], ["flowers", 90, 135]],
+		[["bench", -120, 90], ["flowers", 120, -90]],
+	],
+	"spar": [
+		[["pages", 0, 105], ["lectern", 0, -36], ["candles", -168, -12, 3]],
+		[["book_stack", 165, 15, 0], ["pages", -30, 75]],
+		[["candles", 168, -12, 0], ["book_stack", -150, 90, 3]],
+	],
+	"shrine": [
+		[["stepping_stones", 0, 147], ["torii", 0, -36], ["stone_lantern", -168, -12, 3], ["rocks", 174, 90, 0]],
+		[["stone_lantern", 168, -12, 0], ["rocks", -60, 150]],
+	],
+	"nest": [
+		[["feathers", 0, 117], ["nest", 0, 75], ["pillow", 111, -60]],
+		[["pillow", -111, -60], ["feathers", 30, 60]],
+		[["feathers", -30, 30]],
+	],
+	"clinic": [
+		[["bed", -156, 0, 3], ["rug", -156, 6, 3], ["cabinet", 180, -12, 0], ["plant", 156, 126, [0, 1]]],
+		[["bed", 156, 0, 0], ["plant", -60, 120]],
+		[["cabinet", -180, -12, 3], ["plant", 150, 60]],
+	],
 	"platform": [
 		[["lantern", -45, -84]], [["lantern", 66, -84]],
 		[["lantern", -66, 93]], [["lantern", 45, 93]],
@@ -69,7 +111,9 @@ const PROPS := {
 ## ranch is depth sorted by a point this far above where it touches the ground.
 const FEET := 27.0
 ## Props that lie flat on the ground or the water: nothing can be behind them.
-const FLAT_PROPS: Array[String] = ["flowers", "lilypad", "float"]
+const FLAT_PROPS: Array[String] = ["flowers", "lilypad", "float", "scuffs", "pool_shallows", "start_line",
+		"finish_line", "rug", "stepping_stones", "garden_path", "ring_paint", "sawdust", "feathers",
+		"pages"]
 ## Props whose shadow is not as wide as their picture, in art pixels.
 const SHADOW_WIDTHS := {"flag": 11, "lantern": 11}
 ## Props a monster can sit on top of, and how far behind their lowest point the
@@ -82,6 +126,17 @@ static var _textures := {}
 static var _icons := {}
 static var _standing := {}
 static var _outlines := {}
+
+
+## Whether a prop lies on the ground: a flat prop, or a wall, which stands
+## behind everything in its room anyway.
+static func lies_flat(picture: String) -> bool:
+	if picture in FLAT_PROPS:
+		return true
+	for wall: String in WALLS.values():
+		if picture == wall + "_l" or picture == wall + "_r":
+			return true
+	return false
 
 
 static func font() -> Font:
@@ -269,3 +324,27 @@ static func _clipped(canvas: CanvasItem, area: Rect2, color: Color) -> void:
 	# The two sides, kept apart from the middle so fading looks even.
 	for x in [area.position.x, area.end.x - p]:
 		canvas.draw_rect(Rect2(x, area.position.y + p, p, area.size.y - p * 2.0), color)
+
+
+## The floor of a room, an entry like those of FLOORS. The platform's is named
+## "platform_<theme>" and paved in the colour of that skin.
+static func floor_of(style: String) -> Array:
+	if not style.begins_with("platform_"):
+		return FLOORS[style]
+	var paving: String = ThemeData.THEMES[style.trim_prefix("platform_")].get("paving", "")
+	if paving == "":
+		return FLOORS["platform"]
+	var base := Color(paving)
+	return ["plaza", paving, base.darkened(0.07).to_html(false), base.darkened(0.32).to_html(false),
+			base.lightened(0.22).to_html(false)]
+
+
+## The border of a room, like floor_of().
+static func border_of(style: String) -> Array:
+	if not style.begins_with("platform_"):
+		return RIMS[style]
+	if ThemeData.THEMES[style.trim_prefix("platform_")].get("paving", "") == "":
+		return RIMS["platform"]
+	var base := Color(floor_of(style)[1])
+	return [base.lightened(0.22).to_html(false), base.lightened(0.45).to_html(false),
+			base.darkened(0.38).to_html(false)]

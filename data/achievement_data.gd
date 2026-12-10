@@ -8,6 +8,7 @@ const GROUPS: Array[String] = ["Ranch", "Training", "Hunting", "Battles", "Colle
 
 const ACHIEVEMENTS := {
 	"hatch_egg": {"group": "Ranch", "name": "Hatch an egg", "gems": 100},
+	"ball_100": {"group": "Ranch", "name": "Keep the beach ball up 100 times", "gems": 300},
 	"evolve_first": {"group": "Ranch", "name": "Evolve a monster", "gems": 200},
 	"reborn_first": {"group": "Ranch", "name": "Reincarnate a monster", "gems": 150},
 	"starter_all": {"group": "Ranch", "name": "Evolve Zygot into all four rookies", "gems": 400},

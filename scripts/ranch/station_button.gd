@@ -1,7 +1,7 @@
 class_name StationButton
 extends Button
 ## A stored station in the build tray: its name, with its shape and effect
-## underneath. Eight fit across the screen: one row of each level.
+## underneath. They sit in one row in the tray, which scrolls sideways.
 
 var station_id := ""
 

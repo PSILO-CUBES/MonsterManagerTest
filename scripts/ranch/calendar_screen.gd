@@ -89,8 +89,9 @@ func cell_rect(day: int) -> Rect2:
 ## The fights of a day of the season showing that are in sight.
 func fights_on(day: int) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
+	var rank := Game.effective_rank()
 	for fight: Dictionary in ChallengeData.in_season(RanchData.SEASONS[season]):
-		if fight["day"] == day and not ChallengeData.hidden(fight, Game.rank):
+		if fight["day"] == day and not ChallengeData.hidden(fight, rank):
 			result.append(fight)
 	return result
 
@@ -212,7 +213,7 @@ func _draw_row(fight: Dictionary, row: Rect2, box: Rect2) -> void:
 	var rank: int = fight.get("rank", 0)
 	if rank > 0:
 		_text_from("Rank %d" % rank, row.position + Vector2(640.0, 19.0), Color("e8b64a"))
-	_text_to("%d" % fight["money"], Vector2(box.position.x - 12.0, row.position.y + 19.0), RanchArt.GOLD)
+	_text_to("%d" % ChallengeData.reward(fight), Vector2(box.position.x - 12.0, row.position.y + 19.0), RanchArt.GOLD)
 	var rules := ChallengeData.rule_line(fight)
 	_text_from(rules if rules != "" else "No rules", row.position + Vector2(14.0, 39.0), Color("fbf236") if rules != "" else Color("b7c9a8"))
 	if won:
@@ -233,7 +234,8 @@ func _text_to(what: String, at: Vector2, color: Color) -> void:
 ## Your rank and credits, and a slot for each medal the next rank asks for, lit for yours.
 func _draw_case() -> void:
 	RanchArt.panel(_page, TRAY, Color("4d3a2a"), Color("2b2018"))
-	var needed: int = ChallengeData.TITLE_MEDALS[Game.rank] if Game.rank < ChallengeData.TITLE_MEDALS.size() \
+	var rank := Game.effective_rank()
+	var needed: int = ChallengeData.TITLE_MEDALS[rank] if rank < ChallengeData.TITLE_MEDALS.size() \
 			else ChallengeData.MASTER_MEDALS
 	var owned: Array = Game.medals.keys()
 	var left := TRAY.position.x + 150.0
@@ -247,7 +249,7 @@ func _draw_case() -> void:
 			Summary.paint_medal(_page, spot, radius, Summary.medal_color(owned[i]))
 		else:
 			_page.draw_circle(spot, radius * 0.85, Color("2b2018"))
-	RanchArt.text(_page, "Rank %d" % Game.rank, Vector2(TRAY.position.x + 75.0, TRAY.get_center().y + 8.0),
+	RanchArt.text(_page, "Rank %d" % rank, Vector2(TRAY.position.x + 75.0, TRAY.get_center().y + 8.0),
 			RanchArt.BIG, Color("fff1d6"), INK)
 	RanchArt.text(_page, "%d" % Game.money, Vector2(TRAY.end.x - 95.0, TRAY.get_center().y + 8.0),
 			RanchArt.BIG, RanchArt.GOLD, INK)

@@ -14,6 +14,8 @@ const FILL := Color("4fa83a")
 ## The bar fills at most this many times its length a second, so a quick load does
 ## not just flash past.
 const BAR_SPEED := 2.5
+## Once loading is done, the bar finishes filling at this speed so it does not linger.
+const BAR_FINISH_SPEED := 6.0
 ## The Zygot is shown this many times its size on the ranch, and moves its feet
 ## this many times as fast.
 const RUNNER_SIZE := 2.0
@@ -32,8 +34,12 @@ var _runner: Node2D = CreatureScene.instantiate()
 var _shown := 0.0
 var _wanted := 0.0
 var _limit := 0.0
+var _steps_done := true
+var _finishing := false
 ## Jobs still running on other threads.
 var _tasks: Array[int] = []
+## Background pre-warming jobs keyed by name -> {"task": int, "box": Array, "on_ready": Callable}.
+var _warm_tasks := {}
 
 
 func _ready() -> void:
@@ -67,23 +73,29 @@ func change(swap: Callable, steps: Array[Callable] = [], from_clear := true) -> 
 	_shown = 0.0
 	_wanted = 0.0
 	_limit = 0.0
-	_loading.visible = not steps.is_empty()
+	_finishing = false
+	_steps_done = steps.is_empty()
+	_loading.visible = not from_clear and not _steps_done
 	_bar.queue_redraw()
 	_place_runner()
 	_screen.modulate.a = 0.0 if from_clear else 1.0
 	visible = true
+	if not _steps_done:
+		_run_steps(steps)
 	if from_clear:
 		await _fade(1.0)
-	for i in steps.size():
-		_wanted = float(i) / (steps.size() + 1)
-		_limit = float(i + 1) / (steps.size() + 1)
-		await steps[i].call()
-	_wanted = _limit
+	if not _steps_done:
+		_loading.visible = true
+		_place_runner()
+		_bar.queue_redraw()
+		while not _steps_done:
+			await get_tree().process_frame
 	swap.call()
 	# A new screen's first frames can be slow: let them pass out of sight.
 	for i in 3:
 		await get_tree().process_frame
 	if _loading.visible:
+		_finishing = true
 		_wanted = 1.0
 		_limit = 1.0
 		while _shown < 1.0:
@@ -93,6 +105,15 @@ func change(swap: Callable, steps: Array[Callable] = [], from_clear := true) -> 
 	get_tree().paused = false
 	busy = false
 	print("[Transition] done in %d ms" % (Time.get_ticks_msec() - started))
+
+
+func _run_steps(steps: Array[Callable]) -> void:
+	for i in steps.size():
+		_wanted = float(i) / (steps.size() + 1)
+		_limit = float(i + 1) / (steps.size() + 1)
+		await steps[i].call()
+	_wanted = _limit
+	_steps_done = true
 
 
 ## Runs `job` on another thread while the screen goes on moving, and returns what
@@ -108,15 +129,47 @@ func work(job: Callable) -> Variant:
 	return result[0]
 
 
+## Starts `job` silently on a worker thread if `key` is not already running, and
+## calls `on_ready(result)` on the main thread when it finishes.
+func warm(key: String, job: Callable, on_ready := Callable()) -> void:
+	if _warm_tasks.has(key):
+		return
+	var box := []
+	var task := WorkerThreadPool.add_task(func() -> void: box.append(job.call()))
+	_tasks.append(task)
+	_warm_tasks[key] = {"task": task, "box": box, "on_ready": on_ready}
+
+
+## Awaits an in-flight `warm(key, ...)` job if one exists, otherwise runs `job` via work().
+func await_warm(key: String, job: Callable) -> Variant:
+	if not _warm_tasks.has(key):
+		return await work(job)
+	var entry: Dictionary = _warm_tasks[key]
+	var task: int = entry["task"]
+	while not WorkerThreadPool.is_task_completed(task):
+		await get_tree().process_frame
+	if _warm_tasks.has(key):
+		WorkerThreadPool.wait_for_task_completion(task)
+		_tasks.erase(task)
+		_warm_tasks.erase(key)
+		var cb: Callable = entry["on_ready"]
+		if cb.is_valid():
+			cb.call(entry["box"][0])
+	return entry["box"][0]
+
+
 ## The game is closing. A job still running has to finish first, or closing
 ## crashes.
 func _exit_tree() -> void:
 	for task in _tasks:
 		WorkerThreadPool.wait_for_task_completion(task)
 	_tasks.clear()
+	_warm_tasks.clear()
+	RoomPainter.flush_cache_saves()
 
 
 func _process(delta: float) -> void:
+	_poll_warm_tasks()
 	if not visible or not _loading.visible:
 		return
 	# After a slow frame the Zygot carries on from where it was, without a leap.
@@ -125,9 +178,25 @@ func _process(delta: float) -> void:
 	_wanted += (_limit - _wanted) * minf(1.0, delta * 1.5)
 	if _limit - _wanted < 0.005:
 		_wanted = _limit
-	_shown = move_toward(_shown, _wanted, BAR_SPEED * delta)
+	var speed := BAR_FINISH_SPEED if _finishing else BAR_SPEED
+	_shown = move_toward(_shown, _wanted, speed * delta)
 	_place_runner()
 	_bar.queue_redraw()
+
+
+func _poll_warm_tasks() -> void:
+	if _warm_tasks.is_empty():
+		return
+	for key: String in _warm_tasks.keys():
+		var entry: Dictionary = _warm_tasks[key]
+		var task: int = entry["task"]
+		if WorkerThreadPool.is_task_completed(task):
+			WorkerThreadPool.wait_for_task_completion(task)
+			_tasks.erase(task)
+			_warm_tasks.erase(key)
+			var cb: Callable = entry["on_ready"]
+			if cb.is_valid():
+				cb.call(entry["box"][0])
 
 
 ## Its feet on top of the bar, at the end of the filled part.

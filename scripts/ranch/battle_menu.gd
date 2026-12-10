@@ -195,7 +195,7 @@ func _show_opponents() -> void:
 		return
 	for count in range(1, TEAM_LIMIT + 1):
 		var teams: Array = RanchData.FREE_BATTLE_TEAMS.filter(func(team: Array) -> bool:
-			return team.size() == count and RanchData.team_rank(team) <= Game.rank)
+			return team.size() == count and RanchData.team_rank(team) <= Game.effective_rank())
 		if teams.is_empty():
 			continue
 		_heading("%dv%d" % [count, count])
@@ -269,7 +269,7 @@ func _refresh_picks() -> void:
 	for button: FighterButton in fighters.get_children():
 		button.place = picked.find(button.monster) + 1
 		button.queue_redraw()
-	var fee: int = RanchData.free_fee(fight_team) if fight_challenge.is_empty() else 0
+	var fee: int = RanchData.free_fee(fight_team) if fight_challenge.is_empty() else ChallengeData.fee(fight_challenge)
 	var broke: bool = fee > Game.money
 	var broken := ChallengeData.team_refusal(fight_challenge, picked) if not fight_challenge.is_empty() else ""
 	next_button.disabled = picked.is_empty() or broke or broken != ""
@@ -320,12 +320,16 @@ func _show_challenges() -> void:
 	_title.text = "Today's challenges"
 	var held := Game.challenges_today()
 	for challenge in held:
+		var entry := ChallengeData.fee(challenge)
+		var payout := ChallengeData.reward(challenge)
 		var refusal := Game.challenge_refusal(challenge)
+		if refusal == "" and Game.money < entry:
+			refusal = "Needs %d credits" % entry
 		var button := Button.new()
 		button.custom_minimum_size = Vector2(330.0, 220.0)
 		button.focus_mode = Control.FOCUS_NONE
 		var enemies: Array = challenge["team"].map(func(id: String) -> String: return id.capitalize())
-		var lines := [challenge["name"], ", ".join(enemies), "%d credits" % challenge["money"]]
+		var lines := [challenge["name"], ", ".join(enemies), "Entry %d  |  Win %d credits" % [entry, payout]]
 		if ChallengeData.rule_line(challenge) != "":
 			lines.append(ChallengeData.rule_line(challenge))
 		if challenge.has("medal"):

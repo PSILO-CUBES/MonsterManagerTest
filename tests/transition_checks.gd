@@ -118,7 +118,10 @@ func _run() -> void:
 		# A second pick while loading does nothing.
 		seen = await _watch("to battle %d" % round_number, "3_to_battle" if round_number == 1 else "",
 				func() -> void: ranch.go_to_battle(team, wild))
-		_loaded(seen, "to battle %d" % round_number)
+		if round_number == 1 and seen["bar"]:
+			_loaded(seen, "to battle %d" % round_number)
+		else:
+			_check(not seen["bar"] and seen["paused"] and not paused and not transition.visible, "to battle %d: cached battle skips the loading bar" % round_number)
 		var battle = ranch.battle
 		var arenas := root.get_children().filter(func(n) -> bool: return n.scene_file_path == "res://scenes/arena.tscn")
 		_check(battle != null and not ranch.visible and arenas.size() == 1, "one battle starts")
@@ -142,7 +145,10 @@ func _run() -> void:
 	await _frames(3)
 	ranch.globe.places["plains"].pressed.emit()
 	seen = await _watch("to plains", "5_to_plains", _esc)
-	_loaded(seen, "to plains")
+	if seen["bar"]:
+		_loaded(seen, "to plains")
+	else:
+		_check(seen["paused"] and not paused and not transition.visible, "to plains: cached hunt skips the loading bar")
 	var hunt = ranch.hunt
 	_check(hunt != null and not ranch.globe.visible and hunt.camera.is_current(), "you arrive, an Esc pressed on the way ignored")
 	await _frames(3)

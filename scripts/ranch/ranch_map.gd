@@ -29,6 +29,8 @@ var show_grid := false:
 		if value != show_grid:
 			show_grid = value
 			_plots.queue_redraw()
+			for copy in _ghost_plots:
+				copy.queue_redraw()
 ## A station being dragged is drawn faded where it came from.
 var lifted_station := "":
 	set(value):
@@ -43,7 +45,16 @@ var plate_station := "":
 			plate_station = value
 			_show_plate()
 
+## How near a wall corner a post has to stand to be in its way, in pixels.
+const POST_REACH := 45.0
+## How near a walled edge a prop from next door has to stand to be in its way.
+const WALL_REACH := 55.0
+
+static var _laps := {}
 var _island := Node2D.new()
+var _platform: RoomView
+var _ghost_islands: Array[Node2D] = []
+var _ghost_plots: Array[Node2D] = []
 var _plots := Node2D.new()
 var _rooms := Node2D.new()
 ## Station id -> its name plate.
@@ -56,33 +67,167 @@ var _plate_size := 0
 @onready var _standing: Node2D = $"../World/Scenery"
 
 
-## Paints the ground that is always there, ahead of the ranch being shown, while
-## the loading bar runs.
+## Paints the ground that is always there and the rooms of the stations you own,
+## ahead of the ranch being shown, while the loading bar runs.
 static func prepare(theme_id := Game.island_theme) -> void:
 	await Transition.work(func() -> void:
-		RoomPainter.island(HexGrid.all_hexes(), theme_id)
-		RoomPainter.room("platform", RanchData.PLATFORM_HEXES))
+		RoomPainter.island(HexGrid.island_hexes(), theme_id)
+		RoomPainter.room("platform_" + theme_id, RanchData.PLATFORM_HEXES)
+		# Every station you own, so picking one up in build mode does not stall.
+		for station_id: String in Game.owned:
+			RoomPainter.room(RanchData.theme_of(station_id), RanchData.STATIONS[station_id]["shape"])
+			for props: Array in RanchArt.PROPS.get(RanchData.theme_of(station_id), []):
+				for entry: Array in props:
+					if not RanchArt.lies_flat(entry[0]):
+						RanchArt.standing(entry[0], Vector2.ZERO))
 
 
 func _ready() -> void:
-	_island.draw.connect(func() -> void:
-		var hexes := HexGrid.all_hexes()
-		RanchArt.paint(_island, RoomPainter.island(hexes, Game.island_theme), HexGrid.to_world(hexes[0])))
+	_island.draw.connect(_paint_island.bind(_island))
 	add_child(_island)
-	_plots.draw.connect(_draw_plots)
+	# The ranch wraps, so a copy of the ground stands on each side of it.
+	if RanchData.WRAP_AROUND:
+		for side in [-1.0, 1.0]:
+			var copy := Node2D.new()
+			copy.position.x = side * HexGrid.period()
+			copy.draw.connect(_paint_island.bind(copy))
+			add_child(copy)
+			_ghost_islands.append(copy)
+	_plots.draw.connect(_draw_plots.bind(_plots, true))
 	add_child(_plots)
-	add_child(RoomView.new("platform", RanchData.PLATFORM_HEXES, _standing))
+	if RanchData.WRAP_AROUND:
+		for side in [-1.0, 1.0]:
+			var copy := Node2D.new()
+			copy.position.x = side * HexGrid.period()
+			copy.draw.connect(_draw_plots.bind(copy, true))
+			add_child(copy)
+			_ghost_plots.append(copy)
+	_dress_platform()
 	add_child(_rooms)
 
 	Game.layout_changed.connect(_rebuild)
 	dress()
 
 
+## The ranch wraps, so each thing on it is shown in the lap of the ring nearest the camera at
+## x, and moves round as the camera does. Only the far side, which nobody sees, ever jumps.
+func wrap_objects(center: float) -> void:
+	var lap := HexGrid.period()
+	var views: Array[RoomView] = [_platform]
+	for room: RoomView in _rooms.get_children():
+		views.append(room)
+	for view in views:
+		var shift := lap * roundf((center - middle_x(view.cells)) / lap)
+		view.position.x = shift
+		for prop in view.props:
+			prop.position.x = _home_x(prop) + shift
+	for station_id: String in _plates:
+		var plate: Node2D = _plates[station_id]
+		plate.position.x = lap * roundf((center - float(plate.get_meta("hx"))) / lap)
+	for prop in _scenery:
+		prop.position.x = _home_x(prop) + lap * roundf((center - _home_x(prop)) / lap)
+
+
+## The x of the middle of some tiles.
+static func middle_x(cells: Array) -> float:
+	var sum := 0.0
+	for hex: Vector2i in cells:
+		sum += HexGrid.to_world(hex).x
+	return sum / cells.size()
+
+
+## Where a node stands on the ranch itself, before it is moved round the ring.
+func _home_x(node: Node2D) -> float:
+	if not node.has_meta("hx"):
+		node.set_meta("hx", node.position.x)
+	return node.get_meta("hx")
+
+
+## A corner post or a prop of the room next door would stick out over a wall, so
+## any post at a corner of a walled back edge is hidden, and so is any prop of
+## another room standing against that edge.
+func _hide_posts_on_walls() -> void:
+	var corners: Array[Vector2] = []
+	# Each walled back edge: the station, then its two ends.
+	var edges: Array = []
+	for station_id: String in Game.stations:
+		if not RanchArt.WALLS.has(RanchData.theme_of(station_id)):
+			continue
+		var cells := Game.station_cells(station_id)
+		for hex in cells:
+			var points := HexGrid.corners(HexGrid.to_world(hex), RanchData.HEX_RADIUS)
+			# Across the upper left edge and the upper right one, with their corners.
+			if not cells.has(hex + HexGrid.NEIGHBORS[4]):
+				corners.append_array([points[4], points[5]])
+				edges.append([station_id, points[4], points[5]])
+			if not cells.has(hex + HexGrid.NEIGHBORS[5]):
+				corners.append_array([points[5], points[0]])
+				edges.append([station_id, points[5], points[0]])
+	var views: Array = [_platform]
+	views.append_array(_rooms.get_children())
+	for view: RoomView in views:
+		for prop in view.props:
+			if not prop.has_meta("post_at"):
+				var stands: Vector2 = prop.get_meta("ground_at")
+				prop.visible = not edges.any(func(edge: Array) -> bool:
+						if edge[0] == view.style:
+							return false
+						var near := HexGrid.nearest_copy(edge[1], stands)
+						var far: Vector2 = near + edge[2] - edge[1]
+						return Geometry2D.get_closest_point_to_segment(stands, near, far).distance_to(stands) < WALL_REACH)
+				continue
+			var at: Vector2 = prop.get_meta("post_at")
+			prop.visible = not corners.any(func(corner: Vector2) -> bool:
+					return HexGrid.nearest_copy(corner, at).distance_to(at) < POST_REACH)
+
+
+func _paint_island(canvas: Node2D) -> void:
+	var hexes := HexGrid.island_hexes()
+	var picture := RoomPainter.island(hexes, Game.island_theme)
+	if RanchData.WRAP_AROUND:
+		picture = _one_lap(picture, Game.island_theme)
+	RanchArt.paint(canvas, picture, HexGrid.to_world(hexes[0]))
+
+
+## The island is painted with a column more each side, and cut to exactly one lap of the
+## ring, so that a copy of it fits against the next with nothing overlapping.
+static func _one_lap(picture: RoomPainter.Picture, theme: String) -> RoomPainter.Picture:
+	var cached: Variant = _laps.get(theme)
+	if cached != null and cached[0] == picture.texture:
+		return cached[1]
+	var start := RoomPainter.HALF - picture.corner.x
+	var lap := RanchData.COLUMNS * RoomPainter.HALF * 2
+	var image := picture.texture.get_image().get_region(Rect2i(start, 0, lap, picture.texture.get_height()))
+	var result := RoomPainter.Picture.new()
+	result.texture = ImageTexture.create_from_image(image)
+	result.corner = Vector2i(RoomPainter.HALF, picture.corner.y)
+	_laps[theme] = [picture.texture, result]
+	return result
+
+
 ## Shows the island in the skin it has now.
 func dress() -> void:
 	_island.material = Wind.ground_material(Game.island_theme)
+	for copy in _ghost_islands:
+		copy.material = _island.material
 	_island.queue_redraw()
+	_dress_platform()
 	_rebuild()
+
+
+## The platform in the paving of the skin the island has now.
+func _dress_platform() -> void:
+	var style := "platform_" + Game.island_theme
+	if _platform != null:
+		if _platform.style == style:
+			return
+		remove_child(_platform)
+		_platform.queue_free()
+	_platform = RoomView.new(style, RanchData.PLATFORM_HEXES, _standing)
+	add_child(_platform)
+	# It stays under the stations.
+	if _rooms.get_parent() == self:
+		move_child(_platform, _rooms.get_index())
 
 
 func _process(_delta: float) -> void:
@@ -94,6 +239,11 @@ func _process(_delta: float) -> void:
 
 
 func _rebuild() -> void:
+	_island.queue_redraw()
+	for copy in _ghost_islands:
+		copy.queue_redraw()
+	for copy in _ghost_plots:
+		copy.queue_redraw()
 	for room in _rooms.get_children():
 		_rooms.remove_child(room)
 		room.queue_free()
@@ -106,6 +256,7 @@ func _rebuild() -> void:
 		_rooms.add_child(room)
 	_rebuild_plates()
 	_rebuild_scenery()
+	_hide_posts_on_walls()
 	_fade_lifted()
 	_plots.queue_redraw()
 
@@ -121,9 +272,10 @@ func _rebuild_plates() -> void:
 			top = minf(top, HexGrid.to_world(hex).y)
 		var plate := Node2D.new()
 		plate.position.y = top + PLATE_DEPTH
+		plate.set_meta("hx", middle_x(cells))
 		plate.draw.connect(func() -> void:
 			# draw_plate() works in ranch coordinates.
-			plate.draw_set_transform(-plate.position)
+			plate.draw_set_transform(Vector2(0.0, -plate.position.y))
 			draw_plate(plate, station_id, cells))
 		_standing.add_child(plate)
 		_plates[station_id] = plate
@@ -158,7 +310,7 @@ func _tile_things(flat: bool) -> Array[Dictionary]:
 			continue
 		for entry: Array in SCENERY[(hex.x * 3 + hex.y * 5) % SCENERY.size()]:
 			if (entry[0] in RanchArt.FLAT_PROPS) == flat:
-				result.append(RanchArt.standing(ThemeLooks.prop(Game.island_theme, entry[0]),
+				result.append(RanchArt.standing(ThemeLooks.prop(Game.island_theme, entry[0], hex.x + hex.y),
 						HexGrid.to_world(hex) + Vector2(entry[1], entry[2])))
 	return result
 
@@ -172,7 +324,7 @@ func _fade_lifted() -> void:
 
 ## Empty tiles: a faint bed, the shadows of the scenery and, while
 ## building, a clear outline.
-func _draw_plots() -> void:
+func _draw_plots(canvas: Node2D, with_scenery: bool) -> void:
 	var free: Array[Vector2i] = []
 	for hex in HexGrid.all_hexes():
 		if not HexGrid.is_platform(hex) and Game.station_at(hex) == "":
@@ -182,9 +334,26 @@ func _draw_plots() -> void:
 	var tint := Color(1.0, 1.0, 0.7, 0.2) if show_grid else Color(1.0, 1.0, 0.7, 0.05)
 	for hex in free:
 		var bed := RoomPainter.frame_of([hex], line, tint, 3, 2 if show_grid else 1, show_grid)
-		RanchArt.paint(_plots, bed, HexGrid.to_world(hex))
-	for thing in _tile_things(false):
-		RanchArt.shadow(_plots, thing)
+		RanchArt.paint(canvas, bed, HexGrid.to_world(hex))
+	if with_scenery:
+		for thing in _tile_things(false):
+			RanchArt.shadow(canvas, thing)
+	if RanchData.SHOW_LOCKED:
+		for hex in HexGrid.locked_hexes():
+			_draw_locked(canvas, HexGrid.to_world(hex))
+
+
+## A tile that is not open yet: dark, with a padlock.
+func _draw_locked(canvas: Node2D, center: Vector2) -> void:
+	var shape := HexGrid.corners(center, RanchData.HEX_RADIUS * 0.97)
+	canvas.draw_colored_polygon(shape, Color(0.05, 0.07, 0.14, 0.62))
+	var closed := shape.duplicate()
+	closed.append(shape[0])
+	canvas.draw_polyline(closed, Color(0.75, 0.8, 0.95, 0.5), 6.0)
+	var body := Rect2(center + Vector2(-42.0, -4.0), Vector2(84.0, 66.0))
+	canvas.draw_arc(center + Vector2(0.0, -4.0), 28.0, PI, TAU, 16, Color(0.8, 0.84, 0.95, 0.8), 12.0)
+	canvas.draw_rect(body, Color(0.8, 0.84, 0.95, 0.85))
+	canvas.draw_rect(Rect2(center + Vector2(-8.0, 18.0), Vector2(16.0, 24.0)), Color(0.15, 0.18, 0.3, 0.9))
 
 
 ## A station's sign: name and effect.

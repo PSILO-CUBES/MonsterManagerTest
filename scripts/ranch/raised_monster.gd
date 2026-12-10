@@ -477,6 +477,8 @@ func station_progress() -> float:
 	var station: Dictionary = RanchData.STATIONS[station_id]
 	if station.has("heal"):
 		return heal_timer / station["heal"] if injured else hp_ratio()
+	if station.has("feed"):
+		return minf(hp_ratio(), fullness / 100.0)
 	if station.has("rest"):
 		return hp_ratio()
 	return station_timer / RanchData.REP_SECONDS
@@ -600,10 +602,13 @@ func train_rep(training_id: String, roll := -1.0, gain_pick := -1.0) -> Array[St
 
 func _recover(station: Dictionary, delta: float) -> void:
 	restore_hp(station["rest"] * delta)
+	var feeds: bool = station.has("feed")
+	if feeds:
+		fullness = minf(100.0, fullness + station["feed"] * delta)
 	var cures: bool = station.has("heal")
 	if cures and injured:
 		heal_timer += delta
 		if heal_timer >= station["heal"]:
 			injured = false
-	if hp >= stats["hp"] and not (cures and injured):
+	if hp >= stats["hp"] and not (cures and injured) and not (feeds and fullness < 100.0):
 		leave_station()

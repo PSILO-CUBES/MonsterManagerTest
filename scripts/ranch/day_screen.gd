@@ -124,8 +124,9 @@ func cell_rect(day: int) -> Rect2:
 ## The fights of a day in sight at this rank.
 func fights_on(date: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
+	var rank := Game.effective_rank()
 	for fight: Dictionary in ChallengeData.in_season(date["season"]):
-		if fight["day"] == date["day"] and not ChallengeData.hidden(fight, Game.rank):
+		if fight["day"] == date["day"] and not ChallengeData.hidden(fight, rank):
 			result.append(fight)
 	return result
 

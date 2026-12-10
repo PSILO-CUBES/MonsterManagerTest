@@ -87,6 +87,11 @@ func _run() -> void:
 	_check(rd.team_rank(["pip"]) == 0 and rd.team_rank(["gablino", "croc", "steeli"].slice(0, 2)) == 0 and rd.team_rank(["mach"]) == 1 and rd.team_rank(["croc", "mach"]) == 1 and rd.team_rank(["mach", "fire_dog"]) == 2 and rd.team_rank(["seraph", "fire_cannonier", "sand_bear"]) == 4, "harder fights open with rank")
 	var open_at_start: int = rd.FREE_BATTLE_TEAMS.filter(func(t) -> bool: return rd.team_rank(t) == 0).size()
 	_check(open_at_start > 5 and open_at_start < rd.FREE_BATTLE_TEAMS.size(), "only the easy ones at the start: %d" % open_at_start)
+	for size in [1, 2, 3]:
+		_check(rd.FREE_BATTLE_TEAMS.any(func(t) -> bool: return t.size() == size and rd.team_rank(t) == 4), "a %dv%d veteran free battle exists" % [size, size])
+	var ms := load("res://scripts/visuals/monster_shade.gd")
+	_check(is_equal_approx(ms.card_shrink("holy_snake", TeamButton.ROOM), ms.card_shrink("seraph", TeamButton.ROOM)) and is_equal_approx(ms.card_shrink("brainoscope", TeamButton.ROOM), ms.card_shrink("fire_cannonier", TeamButton.ROOM)), "challengers share the same card shrink")
+	_check(is_equal_approx(ms.card_shrink("gablino", TeamButton.ROOM), 1.0) and is_equal_approx(ms.card_shrink("ice_mage", TeamButton.ROOM), 1.0), "smaller sheets keep full card shrink")
 	game.rank = 5
 	_check(game.money == 30, "you start with 30 credits")
 	change_scene_to_file("res://scenes/ranch.tscn")

@@ -72,6 +72,11 @@ var companion_info := PanelContainer.new()
 var companion_info_label := Label.new()
 const PICK := Vector2(80.0, 86.0)
 const PICKER_COLUMNS := 5
+## Seconds the price shows leaving your purse before you set off.
+const SPEND_SECONDS := 0.55
+
+## Your credits, in the top right corner.
+var purse := Purse.new()
 
 
 func _ready() -> void:
@@ -94,7 +99,7 @@ func _ready() -> void:
 
 	for node_id: String in HuntData.NODES:
 		var button := Button.new()
-		button.text = HuntData.NODES[node_id]["name"]
+		button.text = "%s - %dC" % [HuntData.NODES[node_id]["name"], HuntData.fee(node_id)]
 		button.size = Vector2(132.0, 48.0)
 		button.focus_mode = Control.FOCUS_NONE
 		# Greyed out until it has a map.
@@ -120,19 +125,16 @@ func _ready() -> void:
 	belt_button.pressed.connect(func() -> void: belt_pressed.emit())
 	_screen.add_child(belt_button)
 
-	companion_button.position = Vector2(1172.0, 12.0)
+	companion_button.position = Vector2(16.0, 12.0)
 	companion_button.size = Vector2(92.0, 92.0)
 	companion_button.focus_mode = Control.FOCUS_NONE
 	companion_button.pressed.connect(func() -> void: companion_picker.visible = not companion_picker.visible)
 	_screen.add_child(companion_button)
 	companion_picker.visible = false
-	companion_picker.position = Vector2(1264.0, 110.0)
-	# Grows to the left, so that its right edge stays at the window's.
-	companion_picker.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	companion_picker.position = Vector2(16.0, 110.0)
 	companion_picker.add_theme_stylebox_override("panel", _dark_box())
 	_screen.add_child(companion_picker)
-	companion_info.position = Vector2(1264.0, 640.0)
-	companion_info.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	companion_info.position = Vector2(16.0, 640.0)
 	companion_info.add_theme_stylebox_override("panel", _dark_box())
 	companion_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	companion_info.visible = false
@@ -140,12 +142,37 @@ func _ready() -> void:
 	companion_info_label.add_theme_color_override("font_color", Color("fff1d6"))
 	companion_info.add_child(companion_info_label)
 	_screen.add_child(companion_info)
+	purse.position = Vector2(1280.0 - 15.0 - Purse.SIZE.x, 12.0)
+	_screen.add_child(purse)
 	_show_companion()
 
 	var first: Vector2 = HuntData.NODES.values()[0]["at"]
 	turn = deg_to_rad(first.x)
 	tilt = deg_to_rad(first.y)
 
+
+## Shows what a trip costs dropping out of your purse. Nothing else can be clicked
+## meanwhile.
+func spend(amount: int) -> void:
+	var blocker := Control.new()
+	blocker.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_screen.add_child(blocker)
+	var label := Label.new()
+	label.text = "-%dC" % amount
+	label.position = purse.position + Vector2(0.0, Purse.SIZE.y + 3.0)
+	label.size = Vector2(Purse.SIZE.x - 16.0, 36.0)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.add_theme_font_size_override("font_size", RanchArt.BIG)
+	label.add_theme_color_override("font_color", Color("f6757a"))
+	label.add_theme_color_override("font_shadow_color", RanchArt.INK)
+	_screen.add_child(label)
+	var tween := create_tween().set_parallel()
+	tween.tween_property(label, "position:y", label.position.y + 24.0, SPEND_SECONDS).set_ease(Tween.EASE_OUT) \
+			.set_trans(Tween.TRANS_QUAD)
+	tween.tween_property(label, "modulate:a", 0.0, SPEND_SECONDS * 0.3).set_delay(SPEND_SECONDS * 0.7)
+	await tween.finished
+	label.queue_free()
+	blocker.queue_free()
 
 func _add_label(text: String, top: float, print_size: int) -> void:
 	var label := Label.new()
@@ -182,7 +209,7 @@ func _note(text: String) -> void:
 	companion_info.visible = text != ""
 	# Just under the picker.
 	companion_info.reset_size()
-	companion_info.position = Vector2(1264.0 - companion_info.get_combined_minimum_size().x,
+	companion_info.position = Vector2(16.0,
 			companion_picker.position.y + companion_picker.get_combined_minimum_size().y + 6.0)
 
 
@@ -265,6 +292,10 @@ func _fill_picker() -> void:
 
 func open() -> void:
 	_show_companion()
+	# Greyed out too when you cannot pay to get in.
+	for node_id: String in places:
+		places[node_id].disabled = not HuntData.NODES[node_id].has("wild") or Game.money < HuntData.fee(node_id)
+		places[node_id].tooltip_text = "Costs %d credits to go" % HuntData.fee(node_id)
 	if _map == null:
 		_map = ImageTexture.create_from_image(paint_map())
 	(_ball.material as ShaderMaterial).set_shader_parameter("map", _map)
@@ -272,6 +303,15 @@ func open() -> void:
 	_dragged = false
 	visible = true
 	_turned()
+	var best_id := ""
+	var best_z := -2.0
+	for node_id: String in HuntData.NODES:
+		if HuntData.open(HuntData.NODES[node_id], Game.effective_rank()):
+			var z := mark_of(node_id).z
+			if z > best_z:
+				best_z = z
+				best_id = node_id
+	Hunt.warm_unlocked(best_id)
 
 
 ## Runs before the buttons, so a drag can start on one without pressing it.
@@ -337,7 +377,7 @@ func _turned() -> void:
 	for node_id: String in ids:
 		var mark := mark_of(node_id)
 		var button: Button = places[node_id]
-		button.visible = mark.z > IN_VIEW and HuntData.open(HuntData.NODES[node_id], Game.rank)
+		button.visible = mark.z > IN_VIEW and HuntData.open(HuntData.NODES[node_id], Game.effective_rank())
 		button.position = Vector2(mark.x - button.size.x / 2.0, mark.y + 15.0).round()
 		_screen.move_child(button, -1)
 	_pins.queue_redraw()
@@ -347,7 +387,7 @@ func _turned() -> void:
 func _draw_pins() -> void:
 	for node_id: String in HuntData.NODES:
 		var mark := mark_of(node_id)
-		if mark.z <= IN_VIEW or not HuntData.open(HuntData.NODES[node_id], Game.rank):
+		if mark.z <= IN_VIEW or not HuntData.open(HuntData.NODES[node_id], Game.effective_rank()):
 			continue
 		var at := Vector2(mark.x, mark.y).round()
 		var fill := RanchArt.GOLD if HuntData.NODES[node_id].has("wild") else Color("cbdbfc")
@@ -361,48 +401,93 @@ func _draw_pins() -> void:
 ## Sea and land all round the planet. The land takes the biome of the nearest
 ## place, with ragged borders.
 static func paint_map() -> Image:
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = 1.0
-	noise.seed = 7
+	var cache_key := "globe_map_%dx%d_%s" % [MAP_SIZE.x, MAP_SIZE.y, str(HuntData.NODES.keys())]
+	var cached := RoomPainter.cache_load(cache_key)
+	if cached != null:
+		return cached
+
+	var w := MAP_SIZE.x
+	var h := MAP_SIZE.y
 	var homes: Array[Vector3] = []
-	var styles: Array[Dictionary] = []
+	var style_abgr: Array[Dictionary] = []
+	var is_volcano: Array[bool] = []
 	for node_id: String in HuntData.NODES:
 		homes.append(direction(HuntData.NODES[node_id]["at"]))
-		styles.append(BIOMES[HuntData.NODES[node_id]["biome"]])
-	var image := Image.create_empty(MAP_SIZE.x, MAP_SIZE.y, false, Image.FORMAT_RGBA8)
-	for y in MAP_SIZE.y:
-		var north := (0.5 - (y + 0.5) / MAP_SIZE.y) * PI
-		for x in MAP_SIZE.x:
-			var east := ((x + 0.5) / MAP_SIZE.x - 0.5) * TAU
-			var here := Vector3(cos(north) * sin(east), sin(north), cos(north) * cos(east))
-			var ragged := Vector3(noise.get_noise_3dv(here * 5.0),
-					noise.get_noise_3dv(here * 5.0 + Vector3(31.0, 0.0, 0.0)),
-					noise.get_noise_3dv(here * 5.0 + Vector3(0.0, 57.0, 0.0)))
-			var shifted := (here + ragged * 0.2).normalized()
-			var nearest := 0
-			for i in range(1, homes.size()):
-				if shifted.dot(homes[i]) > shifted.dot(homes[nearest]):
-					nearest = i
-			var away := shifted.angle_to(homes[nearest])
-			var height := noise.get_noise_3dv(here * 2.2) \
-					+ maxf(0.0, 1.0 - away / HOME_GROUND)
-			var style: Dictionary = styles[nearest]
-			var color := SEA
-			if height > 0.2:
-				color = style["ground"]
-				if noise.get_noise_3dv(here * 7.0) > 0.25:
-					color = style["patch"]
-				var fine := noise.get_noise_3dv(here * 17.0)
-				# A volcano's details are cracks of lava; the rest are specks.
-				if style == BIOMES["volcano"]:
-					if absf(noise.get_noise_3dv(here * 8.0)) < 0.035 or away < 0.12:
+		var biome: String = HuntData.NODES[node_id]["biome"]
+		var s: Dictionary = BIOMES[biome]
+		style_abgr.append({
+			"ground": RoomPainter.abgr(s["ground"]),
+			"patch": RoomPainter.abgr(s["patch"]),
+			"detail": RoomPainter.abgr(s["detail"]),
+			"shore": RoomPainter.abgr(s["shore"]),
+			"sparse": s["sparse"],
+		})
+		is_volcano.append(biome == "volcano")
+
+	var sea_abgr := RoomPainter.abgr(SEA)
+	var shallows_abgr := RoomPainter.abgr(SHALLOWS)
+	var cos_east := PackedFloat32Array()
+	var sin_east := PackedFloat32Array()
+	cos_east.resize(w)
+	sin_east.resize(w)
+	for x in w:
+		var east := ((x + 0.5) / w - 0.5) * TAU
+		cos_east[x] = cos(east)
+		sin_east[x] = sin(east)
+	var home_count := homes.size()
+
+	var data := RoomPainter.paint_rows(h, w * 4, func(y0: int, y1: int) -> PackedByteArray:
+		var band := PackedByteArray()
+		band.resize((y1 - y0) * w * 4)
+		var noise := FastNoiseLite.new()
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise.frequency = 1.0
+		noise.seed = 7
+		for y in range(y0, y1):
+			var north := (0.5 - (y + 0.5) / h) * PI
+			var cn := cos(north)
+			var sn := sin(north)
+			var dst_row := (y - y0) * w * 4
+			for x in w:
+				var here := Vector3(cn * sin_east[x], sn, cn * cos_east[x])
+				var hx5 := here.x * 5.0
+				var hy5 := here.y * 5.0
+				var hz5 := here.z * 5.0
+				var ragged := Vector3(
+						noise.get_noise_3d(hx5, hy5, hz5),
+						noise.get_noise_3d(hx5 + 31.0, hy5, hz5),
+						noise.get_noise_3d(hx5, hy5 + 57.0, hz5))
+				var shifted := (here + ragged * 0.2).normalized()
+				var nearest := 0
+				var best_dot := shifted.dot(homes[0])
+				for i in range(1, home_count):
+					var d := shifted.dot(homes[i])
+					if d > best_dot:
+						best_dot = d
+						nearest = i
+				var away := acos(clampf(best_dot, -1.0, 1.0))
+				var height := noise.get_noise_3d(here.x * 2.2, here.y * 2.2, here.z * 2.2) \
+						+ maxf(0.0, 1.0 - away / HOME_GROUND)
+				var style := style_abgr[nearest]
+				var color := sea_abgr
+				if height > 0.2:
+					color = style["ground"]
+					if noise.get_noise_3d(here.x * 7.0, here.y * 7.0, here.z * 7.0) > 0.25:
+						color = style["patch"]
+					var fine := noise.get_noise_3d(here.x * 17.0, here.y * 17.0, here.z * 17.0)
+					# A volcano's details are cracks of lava; the rest are specks.
+					if is_volcano[nearest]:
+						if absf(noise.get_noise_3d(here.x * 8.0, here.y * 8.0, here.z * 8.0)) < 0.035 or away < 0.12:
+							color = style["detail"]
+					elif fine > style["sparse"]:
 						color = style["detail"]
-				elif fine > style["sparse"]:
-					color = style["detail"]
-			elif height > 0.14:
-				color = style["shore"]
-			elif height > 0.06:
-				color = SHALLOWS
-			image.set_pixel(x, y, color)
+				elif height > 0.14:
+					color = style["shore"]
+				elif height > 0.06:
+					color = shallows_abgr
+				band.encode_u32(dst_row + x * 4, color)
+		return band
+	)
+	var image := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, data)
+	RoomPainter.cache_save_async(cache_key, image)
 	return image

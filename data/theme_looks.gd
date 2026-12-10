@@ -34,6 +34,23 @@ const LOOKS := {
 		"tree": ["3f7a34"],
 		"props": {},
 	},
+	"plains": {
+		"marks": "tufts",
+		"ground": [
+			["b8a04a", "ae9642", "8f7a34", "d4bc5c"],
+			["c9b152", "bfa74a", "a08a3a", "e6d06a"],
+			["d8c262", "ceb85a", "b09a46", "f4e282"],
+		],
+		"fringe": ["6e5c28"],
+		"path": ["c08a52", "9a6a42", "d6a46a", "a8924a", "b4a050"],
+		"earth": ["b57a50", "8f563b", "663931", "45283c"],
+		"stone": ["9badb7", "847e87", "595652", "323c39"],
+		"wall": ["cbdbfc", "b4c2cc", "9badb7", "847e87", "696a6a", "595652", "45444f", "323c39"],
+		"island": ["f4e282", "7a682e", "d9a066", "8f563b", "663931", "5a3a52", "45283c", "33213a"],
+		"rim": "platform",
+		"tree": ["8f7a34"],
+		"props": {"tree": "hay", "bush": "dry_grass"},
+	},
 	"sand": {
 		"marks": "ripples",
 		"ground": [
@@ -140,8 +157,131 @@ const LOOKS := {
 		"island": ["a49cc0","332f46","57526e","4a4462","3a3452","2a2440","201a34","181228"],
 		"rim": "platform",
 		"tree": ["332f46"],
-		"props": {"tree":"cave_tree","bush":"cave_bush","rocks":"cave_rocks","boulder":"cave_boulder","cave":"cave_cave","stump":"cave_stump","logs":"cave_logs"},
+		"props": {"tree": ["cave_boulder", "crystal"], "bush": ["crystal", "cave_rocks"], "flowers": "cave_rocks",
+				"rocks": "cave_rocks", "boulder": "cave_boulder", "cave": "cave_cave", "stump": "cave_stump", "logs": "cave_logs"},
 		"water": ["2f7a8c","2c7282","1f5464","7cf0e0","c8fff4"],
+	},
+	"canyon": {
+		"marks": "ripples",
+		"ground": [
+			["b4643c", "a95e38", "8c4e2f", "c2805f"],
+			["bc7450", "b06d4b", "925a3e", "c88d6f"],
+			["c38363", "b77b5d", "98664d", "ce997f"],
+		],
+		"fringe": ["633721"],
+		"path": ["bf8559", "956845", "c7946d", "ba754a", "bc7b50"],
+		"earth": ["ae705d", "9a4c34", "743927", "50281b"],
+		"stone": ["9badb7", "847e87", "595652", "323c39"],
+		"wall": ["cbdbfc", "b4c2cc", "9badb7", "847e87", "696a6a", "595652", "45444f", "323c39"],
+		"island": ["e8a070", "7e462a", "b37967", "9a4c34", "743927", "5c2e1f", "4a2419", "371b13"],
+		"rim": "platform",
+		"tree": ["7a8a3c"],
+		"props": {"boulder":"red_boulder","bush":"dry_bush","cave":"red_cave","flowers":"dry_grass","rocks":"red_rocks","stump":"bones","tree":"cactus"},
+	},
+	"mountain": {
+		"marks": "tufts",
+		"ground": [
+			["7c8c68", "758462", "616d51", "94a183"],
+			["899877", "818e70", "6b765d", "9eaa90"],
+			["96a386", "8d997e", "757f69", "a9b49c"],
+		],
+		"fringe": ["444d39"],
+		"path": ["a6976c", "817655", "b1a37e", "91926a", "99946b"],
+		"earth": ["898379", "6c6458", "514b42", "38342e"],
+		"stone": ["9badb7", "847e87", "595652", "323c39"],
+		"wall": ["cbdbfc", "b4c2cc", "9badb7", "847e87", "696a6a", "595652", "45444f", "323c39"],
+		"island": ["c4d0a8", "576249", "918b82", "6c6458", "514b42", "413c35", "34302a", "272420"],
+		"rim": "platform",
+		"tree": ["46604a"],
+		"props": {"bush":"rocks","flowers":"dry_grass","tree":"snow_tree"},
+	},
+	"spring": {
+		"marks": "tufts",
+		"ground": [
+			["2c5c7c", "295675", "224861", "527994"],
+			["416c89", "3d6681", "33546b", "63879e"],
+			["567d96", "51758d", "436175", "7594a9"],
+		],
+		"fringe": ["183344"],
+		"path": ["828175", "65655c", "919086", "576f79", "687677"],
+		"earth": ["5d667d", "34405c", "273045", "1b2130"],
+		"stone": ["9badb7", "847e87", "595652", "323c39"],
+		"wall": ["cbdbfc", "b4c2cc", "9badb7", "847e87", "696a6a", "595652", "45444f", "323c39"],
+		"island": ["7cd0d8", "1f4057", "677085", "34405c", "273045", "1f2637", "191f2c", "131721"],
+		"rim": "platform",
+		"tree": ["1c4058"],
+		"props": {"tree": "cave_tree", "bush": "reeds", "rocks": "cave_rocks", "boulder": "cave_boulder",
+				"cave": "cave_cave", "stump": "stone_lantern"},
+		"water": ["3b6f9e", "326089", "1f4470", "7cf0e0", "c8fff4"],
+	},
+	"logging": {
+		"marks": "tufts",
+		"ground": [
+			["8a7440", "826d3c", "6c5a32", "9f8d62"],
+			["968253", "8d7a4e", "756541", "a99872"],
+			["a19066", "988760", "7e7050", "b2a482"],
+		],
+		"fringe": ["4c4023"],
+		"path": ["ac8c5a", "866d47", "b69a6e", "9b804d", "a28552"],
+		"earth": ["967359", "7c5030", "5d3c24", "402a19"],
+		"stone": ["9badb7", "847e87", "595652", "323c39"],
+		"wall": ["cbdbfc", "b4c2cc", "9badb7", "847e87", "696a6a", "595652", "45444f", "323c39"],
+		"island": ["c8a860", "61512d", "9d7c64", "7c5030", "5d3c24", "4a301d", "3c2617", "2d1d11"],
+		"rim": "platform",
+		"tree": ["4c6a30"],
+		"props": {"bush":"stump","flowers":"dry_grass","rocks":"logs"},
+	},
+	"pass": {
+		"marks": "ripples",
+		"ground": [
+			["77747c", "706d75", "5d5a61", "8f8d94"],
+			["858289", "7d7a81", "67656b", "9b989e"],
+			["929096", "89878d", "727075", "a6a4a9"],
+		],
+		"fringe": ["414044"],
+		"path": ["a48c75", "806d5c", "af9a86", "8d8079", "968577"],
+		"earth": ["76737b", "54505a", "3f3c44", "2c2a2f"],
+		"stone": ["9badb7", "847e87", "595652", "323c39"],
+		"wall": ["cbdbfc", "b4c2cc", "9badb7", "847e87", "696a6a", "595652", "45444f", "323c39"],
+		"island": ["b4b0b8", "535157", "7f7c83", "54505a", "3f3c44", "323036", "28262b", "1e1d20"],
+		"rim": "platform",
+		"tree": ["4c4a54"],
+		"props": {"bush":"rocks","flowers":"dry_grass","tree":"boulder"},
+	},
+	"library": {
+		"marks": "ripples",
+		"ground": [
+			["564668", "514262", "433751", "746783"],
+			["675977", "615370", "50455d", "827690"],
+			["786b86", "71657e", "5d5369", "90869c"],
+		],
+		"fringe": ["2f2739"],
+		"path": ["95786c", "745d55", "a1887e", "755f6a", "82696b"],
+		"earth": ["635666", "3c2c40", "2d2130", "1f1721"],
+		"stone": ["9badb7", "847e87", "595652", "323c39"],
+		"wall": ["cbdbfc", "b4c2cc", "9badb7", "847e87", "696a6a", "595652", "45444f", "323c39"],
+		"island": ["9880a8", "3c3149", "6d6170", "3c2c40", "2d2130", "241a26", "1d151f", "161017"],
+		"rim": "platform",
+		"tree": ["2c2038"],
+		"props": {"tree": ["magic_door", "candles"], "bush": ["book_stack", "candles"], "rocks": "rune_stone",
+				"flowers": "pages"},
+	},
+	"shrine": {
+		"marks": "tufts",
+		"ground": [
+			["6c9468", "668b62", "547351", "86a783"],
+			["7b9f77", "739570", "607c5d", "93b090"],
+			["89a986", "819f7e", "6b8469", "9fb99c"],
+		],
+		"fringe": ["3b5139"],
+		"path": ["9f9b6c", "7c7955", "aaa77e", "85976a", "8f996b"],
+		"earth": ["a1736d", "8a5048", "683c36", "482a25"],
+		"stone": ["9badb7", "847e87", "595652", "323c39"],
+		"wall": ["cbdbfc", "b4c2cc", "9badb7", "847e87", "696a6a", "595652", "45444f", "323c39"],
+		"island": ["e8b0c0", "4c6849", "a77c76", "8a5048", "683c36", "53302b", "422623", "321d1a"],
+		"rim": "platform",
+		"tree": ["a85070"],
+		"props": {"tree": ["cherry_tree", "torii"], "bush": ["cherry_tree", "stone_lantern"]},
 	},
 }
 
@@ -173,9 +313,11 @@ static func of(theme_id: String) -> Dictionary:
 	return look
 
 
-## What stands in a theme's place of one of the usual props.
-static func prop(theme_id: String, picture: String) -> String:
-	return LOOKS[ThemeData.THEMES[theme_id]["look"]]["props"].get(picture, picture)
+## What stands in a theme's place of one of the usual props. A look may give a
+## list to take turns from: `turn` says which.
+static func prop(theme_id: String, picture: String, turn := 0) -> String:
+	var stands: Variant = LOOKS[ThemeData.THEMES[theme_id]["look"]]["props"].get(picture, picture)
+	return stands[turn % stands.size()] if stands is Array else stands
 
 
 static func _colors(names: Array) -> Array:

@@ -37,6 +37,19 @@ static func create() -> Theme:
 	theme.set_stylebox("panel", "PanelContainer", box(paper, rim, Color("fff1d6"), 2))
 	theme.set_color("font_color", "Label", RanchArt.INK)
 	theme.set_constant("line_spacing", "Label", 6)
+
+	# A wooden scrollbar, so you can see a row goes on past the edge.
+	var groove := StyleBoxFlat.new()
+	groove.bg_color = Color("45283c")
+	groove.set_content_margin_all(0.0)
+	groove.content_margin_top = 6.0
+	groove.content_margin_bottom = 6.0
+	theme.set_stylebox("scroll", "HScrollBar", groove)
+	theme.set_stylebox("scroll_focus", "HScrollBar", groove)
+	for state: Array in [["grabber", "b57a50"], ["grabber_highlight", "d9a066"], ["grabber_pressed", "df7126"]]:
+		var grip := StyleBoxFlat.new()
+		grip.bg_color = Color(state[1])
+		theme.set_stylebox(state[0], "HScrollBar", grip)
 	return theme
 
 

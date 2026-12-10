@@ -14,9 +14,14 @@ const STEP := 300.0
 const SOCKET := 72.0
 ## One line of the list under a socket.
 const ROW := Vector2(276.0, 60.0)
+## How many lines show at once; the wheel or the bar beside them reaches the rest.
+const ROWS_SHOWN := 4
+const BAR_WIDTH := 15.0
 
 ## The socket whose list is open, a key of KINDS, or "".
 var opened := ""
+## The first line of the open list that shows.
+var _first := 0
 
 var _board := Control.new()
 var _mouse := Vector2.ZERO
@@ -33,6 +38,7 @@ func _ready() -> void:
 
 func open() -> void:
 	opened = ""
+	_first = 0
 	visible = true
 	_board.queue_redraw()
 
@@ -55,9 +61,28 @@ func socket_at(kind: String) -> Vector2:
 	return FIRST + Vector2(KINDS.keys().find(kind) * STEP, 0.0)
 
 
-## Where each thing in the open list is.
+## Where each thing in the open list is. Only the ones scrolled to are on screen.
 func row_at(index: int) -> Rect2:
-	return Rect2(socket_at(opened) + Vector2(-ROW.x / 2.0, SOCKET + 24.0 + index * ROW.y), ROW)
+	return Rect2(socket_at(opened) + Vector2(-ROW.x / 2.0, SOCKET + 24.0 + (index - _first) * ROW.y), ROW)
+
+
+## The lines of the open list that show.
+func _shown() -> Array:
+	if opened == "":
+		return []
+	return range(_first, mini(_first + ROWS_SHOWN, Game.gear_for(opened).size()))
+
+
+## The scrollbar beside the open list, empty if it all shows.
+func _bar() -> Rect2:
+	if opened == "" or Game.gear_for(opened).size() <= ROWS_SHOWN:
+		return Rect2()
+	return Rect2(row_at(_first).position + Vector2(ROW.x + 9.0, 0.0), Vector2(BAR_WIDTH, ROWS_SHOWN * ROW.y - 6.0))
+
+
+func _scroll_to(first: int) -> void:
+	_first = clampi(first, 0, maxi(0, Game.gear_for(opened).size() - ROWS_SHOWN))
+	_board.queue_redraw()
 
 
 func _socket_under(point: Vector2) -> String:
@@ -71,7 +96,7 @@ func _socket_under(point: Vector2) -> String:
 func _row_under(point: Vector2) -> String:
 	if opened != "":
 		var choices := Game.gear_for(opened)
-		for i in choices.size():
+		for i: int in _shown():
 			if row_at(i).has_point(point):
 				return choices[i]
 	return ""
@@ -81,6 +106,18 @@ func _on_board_input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		_mouse = event.position
 		_board.queue_redraw()
+	# The wheel turns the open list, and the bar can be clicked or dragged.
+	if event is InputEventMouseButton and event.pressed and opened != "" \
+			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_scroll_to(_first + (1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1))
+		return
+	var bar := _bar()
+	if bar.has_area() and bar.grow(6.0).has_point(_mouse) and ((event is InputEventMouseButton \
+			and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) \
+			or (event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT)):
+		var hidden := Game.gear_for(opened).size() - ROWS_SHOWN
+		_scroll_to(roundi((_mouse.y - bar.position.y) / bar.size.y * (hidden + 1) - 0.5))
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var chosen := _row_under(_mouse)
 		var socket := _socket_under(_mouse)
@@ -89,6 +126,7 @@ func _on_board_input(event: InputEvent) -> void:
 			opened = ""
 		else:
 			opened = socket if socket != opened else ""
+			_first = 0
 
 
 # --- Looks ------------------------------------------------------------------
@@ -125,7 +163,7 @@ func _draw_board() -> void:
 	if opened == "":
 		return
 	var choices := Game.gear_for(opened)
-	for i in choices.size():
+	for i: int in _shown():
 		var id := choices[i]
 		var area := row_at(i)
 		RanchArt.panel(_board, area.grow_individual(0.0, 0.0, 0.0, -6.0),
@@ -136,6 +174,12 @@ func _draw_board() -> void:
 		if HuntData.GEAR[id].has("pack"):
 			label += " x%d" % Game.sleep_bait
 		RanchArt.text(_board, label, area.position + Vector2(165.0, 33.0), RanchArt.SMALL, RanchArt.INK)
+	var bar := _bar()
+	if bar.has_area():
+		RanchArt.panel(_board, bar, RanchArt.WOOD_DARK, RanchArt.WOOD_DARK)
+		var step := bar.size.y / choices.size()
+		RanchArt.panel(_board, Rect2(bar.position.x, bar.position.y + _first * step, bar.size.x, ROWS_SHOWN * step),
+				RanchArt.PAPER, RanchArt.WOOD)
 
 
 ## A circle of art pixels.

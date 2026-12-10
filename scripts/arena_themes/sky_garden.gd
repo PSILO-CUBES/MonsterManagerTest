@@ -48,6 +48,7 @@ const LANTERNS: Array[int] = [7, 0, 1, 2]
 
 ## Look -> the painted backdrop.
 static var _pictures := {}
+static var _pictures_mutex := Mutex.new()
 
 var theme_id: String
 
@@ -124,19 +125,72 @@ static func _lantern_spot(corner: Vector2) -> Vector2:
 ## Paints the backdrop ahead of a battle, while the loading bar runs.
 static func prepare(theme: String) -> void:
 	var look: String = ThemeData.THEMES[theme]["look"]
-	if not _pictures.has(look):
-		var image: Image = await Transition.work(_paint.bind(_art(theme), theme))
-		_pictures[look] = ImageTexture.create_from_image(image)
+	_pictures_mutex.lock()
+	var ready := _pictures.has(look)
+	_pictures_mutex.unlock()
+	if not ready:
+		var disk_key := _disk_key(theme, look)
+		var job := RoomPainter.cache_load.bind(disk_key) if RoomPainter.cache_has(disk_key) \
+				else _paint.bind(_art(theme), theme)
+		var image: Image = await Transition.await_warm("arena:" + look, job)
+		if image == null:
+			image = await Transition.work(_paint.bind(_art(theme), theme))
+		if not RoomPainter.cache_has(disk_key):
+			RoomPainter.cache_save_async(disk_key, image)
+		var tex := ImageTexture.create_from_image(image)
+		_pictures_mutex.lock()
+		if not _pictures.has(look):
+			_pictures[look] = tex
+		_pictures_mutex.unlock()
+
+
+## Pre-paints the backdrop silently in the background so entering battle is instant.
+static func warm(theme: String) -> void:
+	var look: String = ThemeData.THEMES[theme]["look"]
+	_pictures_mutex.lock()
+	var ready := _pictures.has(look)
+	_pictures_mutex.unlock()
+	if ready:
+		return
+	var disk_key := _disk_key(theme, look)
+	var has_disk := RoomPainter.cache_has(disk_key)
+	var job := RoomPainter.cache_load.bind(disk_key) if has_disk else _paint.bind(_art(theme), theme)
+	Transition.warm("arena:" + look, job, func(image: Image) -> void:
+		if image == null:
+			return
+		if not has_disk:
+			RoomPainter.cache_save_async(disk_key, image)
+		var tex := ImageTexture.create_from_image(image)
+		_pictures_mutex.lock()
+		if not _pictures.has(look):
+			_pictures[look] = tex
+		_pictures_mutex.unlock())
 
 
 func _draw() -> void:
 	# Run on its own, the arena has not been prepared.
 	var look: String = ThemeData.THEMES[theme_id]["look"]
-	if not _pictures.has(look):
-		_pictures[look] = ImageTexture.create_from_image(_paint(_art(theme_id), theme_id))
-	var picture: ImageTexture = _pictures[look]
+	_pictures_mutex.lock()
+	var picture: ImageTexture = _pictures.get(look)
+	_pictures_mutex.unlock()
+	if picture == null:
+		var disk_key := _disk_key(theme_id, look)
+		var image := RoomPainter.cache_load(disk_key)
+		if image == null:
+			image = _paint(_art(theme_id), theme_id)
+			RoomPainter.cache_save_async(disk_key, image)
+		picture = ImageTexture.create_from_image(image)
+		_pictures_mutex.lock()
+		if not _pictures.has(look):
+			_pictures[look] = picture
+		picture = _pictures[look]
+		_pictures_mutex.unlock()
 	var corner := ArenaFloor.bounds().position - Vector2(EDGE, EDGE + HEADROOM) * PIXEL
 	draw_texture_rect(picture, Rect2(corner, picture.get_size() * PIXEL), false)
+
+
+static func _disk_key(theme: String, look_name: String) -> String:
+	return "arena_%s_%dx%d_%s" % [look_name, int(ArenaFloor.SIZE.x), int(ArenaFloor.SIZE.y), str(ThemeLooks.of(theme)["ground"][0])]
 
 
 ## The pictures the backdrop is painted with, fetched before painting starts.
@@ -163,7 +217,7 @@ static func _paint(art: Dictionary, theme: String) -> Image:
 	var middle := Vector2i(EDGE, EDGE + HEADROOM) + floor_size / 2
 	var image := RoomPainter.ground_image(size.x, size.y, look)
 	_paint_lawn(image, middle, floor_size)
-	_paint_outside(image, middle, floor_size, look)
+	image = _paint_outside(image, middle, floor_size, look)
 
 	var corners := _corners()
 	for entry: Array in SCENERY:
@@ -203,51 +257,107 @@ static func _paint_lawn(image: Image, middle: Vector2i, floor_size: Vector2i) ->
 
 
 ## The stone wall, the grass outside it, the cliff and the empty sky around.
-static func _paint_outside(image: Image, middle: Vector2i, floor_size: Vector2i, look: Dictionary) -> void:
+static func _paint_outside(image: Image, middle: Vector2i, floor_size: Vector2i, look: Dictionary) -> Image:
+	var w := image.get_width()
+	var h := image.get_height()
+	var src_data := image.get_data()
 	var stone: Array = RanchArt.RIMS[look["rim"]]
-	var edge_light: Color = look["island"][0].lerp(look["ground"][0][0], 0.35)
-	var lowest := PackedInt32Array()
-	lowest.resize(image.get_width())
-	lowest.fill(-1)
-	# Wall pixels with grass below them: the wall's side shows there.
-	var faces: Array[Vector2i] = []
+	var stone0 := RoomPainter.abgr(Color(stone[0]))
+	var stone1 := RoomPainter.abgr(Color(stone[1]))
+	var stone2 := RoomPainter.abgr(Color(stone[2]))
+	var edge_light := RoomPainter.abgr(look["island"][0].lerp(look["ground"][0][0], 0.35))
 	var straight := floor_size.y / 2 - int(ArenaFloor.CORNER) / PIXEL
-	for y in image.get_height():
-		# The floor's own pixels in this row are left as they are.
-		var half := _half_width(y + 0.5 - middle.y)
-		for x: int in range(0, middle.x - half) + range(middle.x + half, image.get_width()):
-			var at := Vector2(x + 0.5 - middle.x, y + 0.5 - middle.y)
-			if _on_floor(at):
-				continue
-			if _on_wall(at):
-				var color := Color(stone[0])
-				var along := y if absf(at.y) < straight else x
-				if not _on_wall(at - Vector2(0.0, 2.0)) and not _on_floor(at - Vector2(0.0, 2.0)):
-					color = Color(stone[1])
-				elif _depth(at) > -1.0 or posmod(along, 22) == 0:
-					color = Color(stone[2])
-				image.set_pixel(x, y, color)
-				var below := at + Vector2(0.0, 1.0)
-				if not _on_wall(below) and not _on_floor(below):
-					faces.append(Vector2i(x, y))
-			elif _on_island(at, x, y):
+	var half_x := ArenaFloor.SIZE.x / (2.0 * PIXEL)
+	var half_y := ArenaFloor.SIZE.y / (2.0 * PIXEL)
+	var diag_lim := half_x + half_y - ArenaFloor.CORNER / PIXEL
+	var wall_limit := -float(WALL)
+	var shore_base := -float(WALL + SHORE) + 5.0
+
+	var row_faces: Array = []
+	row_faces.resize(h)
+
+	var out_data := RoomPainter.paint_rows(h, w * 4, func(y0: int, y1: int) -> PackedByteArray:
+		var band := src_data.slice(y0 * w * 4, y1 * w * 4)
+		for y in range(y0, y1):
+			var ay := y + 0.5 - middle.y
+			var half := _half_width(ay)
+			var dst_row := (y - y0) * w * 4
+			var src_row := y * w * 4
+			var zy := _zigzag(y, 56, 5)
+			var zy_up := _zigzag(y - 2, 56, 5)
+			var faces_in_row := PackedInt32Array()
+			for span in 2:
+				var x_start := 0 if span == 0 else middle.x + half
+				var x_end := middle.x - half if span == 0 else w
+				for x in range(x_start, x_end):
+					var ax := x + 0.5 - middle.x
+					var abs_x := absf(ax)
+					var abs_y := absf(ay)
+					var d := minf(minf(half_x - abs_x, half_y - abs_y), (diag_lim - abs_x - abs_y) * 0.70710678)
+					if d > 0.0:
+						continue
+					var out_off := dst_row + x * 4
+					if d > wall_limit:
+						var along := y if abs_y < straight else x
+						var up2_y := absf(ay - 2.0)
+						var d_up2 := minf(minf(half_x - abs_x, half_y - up2_y), (diag_lim - abs_x - up2_y) * 0.70710678)
+						var color := stone0
+						if d_up2 <= wall_limit:
+							color = stone1
+						elif d > -1.0 or posmod(along, 22) == 0:
+							color = stone2
+						band.encode_u32(out_off, color)
+						var below_y := absf(ay + 1.0)
+						var d_below := minf(minf(half_x - abs_x, half_y - below_y), (diag_lim - abs_x - below_y) * 0.70710678)
+						if d_below <= wall_limit:
+							faces_in_row.append(x)
+					elif d > shore_base - _zigzag(x, 72, 5) - zy:
+						var zx := _zigzag(x, 72, 5)
+						var up2_y := absf(ay - 2.0)
+						var d_up2 := minf(minf(half_x - abs_x, half_y - up2_y), (diag_lim - abs_x - up2_y) * 0.70710678)
+						if d_up2 <= shore_base - zx - zy_up:
+							band.encode_u32(out_off, edge_light)
+						else:
+							var lx := absf(ax - 2.0)
+							var rx := absf(ax + 2.0)
+							var d_l := minf(minf(half_x - lx, half_y - abs_y), (diag_lim - lx - abs_y) * 0.70710678)
+							var d_r := minf(minf(half_x - rx, half_y - abs_y), (diag_lim - rx - abs_y) * 0.70710678)
+							if d_l <= shore_base - _zigzag(x - 2, 72, 5) - zy \
+									or d_r <= shore_base - _zigzag(x + 2, 72, 5) - zy:
+								var px := src_data.decode_u32(src_row + x * 4)
+								var c := Color.from_rgba8(px & 0xFF, (px >> 8) & 0xFF, (px >> 16) & 0xFF, (px >> 24) & 0xFF).darkened(0.25)
+								band.encode_u32(out_off, RoomPainter.abgr(c))
+					else:
+						band.encode_u32(out_off, 0)
+			if not faces_in_row.is_empty():
+				row_faces[y] = faces_in_row
+		return band
+	)
+
+	var lowest := PackedInt32Array()
+	lowest.resize(w)
+	lowest.fill(-1)
+	for x in w:
+		for y in range(h - 1, -1, -1):
+			if out_data.decode_u32((y * w + x) * 4) != 0:
 				lowest[x] = y
-				if not _on_island(at - Vector2(0.0, 2.0), x, y - 2):
-					image.set_pixel(x, y, edge_light)
-				elif not _on_island(at - Vector2(2.0, 0.0), x - 2, y) \
-						or not _on_island(at + Vector2(2.0, 0.0), x + 2, y):
-					image.set_pixel(x, y, image.get_pixel(x, y).darkened(0.25))
-			else:
-				image.set_pixel(x, y, Color.TRANSPARENT)
+				break
+
+	var out_image := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, out_data)
 	var side := Color(stone[2])
-	for face in faces:
-		for drop in range(1, RoomPainter.LIFT + 3):
-			var spot := face + Vector2i(0, drop)
-			if drop <= RoomPainter.LIFT:
-				image.set_pixel(spot.x, spot.y, side if drop < RoomPainter.LIFT else side.darkened(0.2))
-			else:
-				image.set_pixel(spot.x, spot.y, image.get_pixel(spot.x, spot.y).darkened(0.3))
-	RoomPainter.hang_cliff(image, lowest, look)
+	var side_dark := side.darkened(0.2)
+	for y in h:
+		if row_faces[y] == null:
+			continue
+		for x: int in row_faces[y]:
+			for drop in range(1, RoomPainter.LIFT + 3):
+				var sy: int = y + drop
+				if drop <= RoomPainter.LIFT:
+					out_image.set_pixel(x, sy, side if drop < RoomPainter.LIFT else side_dark)
+				else:
+					out_image.set_pixel(x, sy, out_image.get_pixel(x, sy).darkened(0.3))
+	RoomPainter.hang_cliff(out_image, lowest, look)
+	return out_image
 
 
 ## How far the floor reaches each side of the middle, in the row of art pixels

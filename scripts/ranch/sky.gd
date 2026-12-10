@@ -2,7 +2,7 @@ extends Node2D
 ## A banded pixel sky with clouds drifting the way the wind blows, below the
 ## floating ranch.
 
-const BANDS := ["4a9ee0", "5aade6", "6cbbea", "80c9ee", "97d6f1", "b0e1f5", "c8ecf8"]
+const BANDS := 7
 const NIGHT_BANDS := ["232f58", "293763", "30406e", "384a79", "415584", "4c6190", "586e9c"]
 ## Each cloud: picture number, x, y (screen pixels) and how near it is (0..1).
 const CLOUDS := [
@@ -28,17 +28,27 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var screen := get_viewport_rect().size
-	var band := ceilf(screen.y / BANDS.size() / PIXEL) * PIXEL
+	var band := ceilf(screen.y / BANDS / PIXEL) * PIXEL
 	var shade := Daylight.shade()
 	var dark := Daylight.darkness()
-	for i in BANDS.size():
-		draw_rect(Rect2(0.0, i * band, screen.x, band),
-				(Color(BANDS[i]) * shade).lerp(Color(NIGHT_BANDS[i]), dark))
-	if dark > 0.0:
-		_draw_stars(screen, dark)
+	# The colours of the skin the island wears.
+	var theme: Dictionary = ThemeData.THEMES[Game.island_theme]
+	var top := Color(theme["sky"][0])
+	var bottom := Color(theme["sky"][1])
+	for i in BANDS:
+		var day := top.lerp(bottom, i / float(BANDS - 1))
+		draw_rect(Rect2(0.0, i * band, screen.x, band), (day * shade).lerp(Color(NIGHT_BANDS[i]), dark))
+	var starry := maxf(dark, 0.8 if theme.get("stars", false) else 0.0)
+	if starry > 0.0:
+		_draw_stars(screen, starry)
+	# A cloud goes round only once it is fully off the screen, so none pops in or out.
+	var margin := 0.0
+	for cloud: Array in CLOUDS:
+		margin = maxf(margin, RanchArt.texture("sky/cloud%d" % cloud[0]).get_width() * PIXEL * (2.0 if cloud[3] > 0.6 else 1.0))
+	var span := maxf(SPAN, screen.x + 2.0 * margin)
 	for cloud: Array in CLOUDS:
 		var near: float = cloud[3]
-		var x := fposmod(cloud[1] - scroll * near * 0.25 + signf(Wind.DIRECTION.x) * _time * (3.0 + near * 9.0), SPAN) - 300.0
+		var x := fposmod(cloud[1] - scroll * near * 0.25 + signf(Wind.DIRECTION.x) * _time * (3.0 + near * 9.0), span) - margin
 		var texture := RanchArt.texture("sky/cloud%d" % cloud[0])
 		var size := PIXEL * (2.0 if near > 0.6 else 1.0)
 		var at := (Vector2(x, cloud[2]) / PIXEL).round() * PIXEL

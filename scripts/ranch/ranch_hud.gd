@@ -35,8 +35,9 @@ var _building := false
 @onready var message_label: Label = $Message
 @onready var card: MonsterCard = $Card
 @onready var bar: PanelContainer = $Bar
-@onready var header: Label = $Bar/Rows/Header
-@onready var tray: HFlowContainer = $Bar/Rows/Tray
+## The stored stations, in one row that scrolls sideways with the mouse wheel.
+@onready var tray_scroll: ScrollContainer = $Bar/Rows/TrayScroll
+@onready var tray: HBoxContainer = $Bar/Rows/TrayScroll/Tray
 @onready var food_button: Button = $Bar/Rows/Buttons/Food
 @onready var medicine_button: Button = $Bar/Rows/Buttons/Medicine
 @onready var broom_button: Button = $Bar/Rows/Buttons/Broom
@@ -132,8 +133,15 @@ func close_menus() -> void:
 	_open_menu(null)
 
 
-## A click away from an open list closes it; so does Esc.
+## A click away from an open list closes it; so does Esc. The mouse wheel over
+## the station tray scrolls it sideways.
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and tray_scroll.visible \
+			and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] \
+			and tray_scroll.get_global_rect().has_point(event.position):
+		tray_scroll.scroll_horizontal += 120 * (-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+		get_viewport().set_input_as_handled()
+		return
 	if not (play_menu.visible or manage_menu.visible):
 		return
 	if event.is_action_pressed("ui_cancel"):
@@ -214,9 +222,7 @@ func refresh(build_mode: bool, tool: String) -> void:
 		shelf.content_margin_bottom = 12.0
 	bar.add_theme_stylebox_override("panel", shelf)
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP if build_mode else Control.MOUSE_FILTER_IGNORE
-	tray.visible = build_mode
-	header.visible = build_mode
-	header.text = "Stations: %d/%d" % [Game.stations.size(), RanchData.STATION_LIMIT]
+	tray_scroll.visible = build_mode
 	food_button.text = str(Game.stock["food"])
 	medicine_button.text = str(Game.stock["medicine"])
 	food_button.disabled = build_mode

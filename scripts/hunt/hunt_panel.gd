@@ -8,7 +8,15 @@ const CELL := 4
 const EDGE := 16.0
 const WATER := Color("3b6f9e")
 const CAVE := Color("222034")
-const MONSTER := Color("fbf236")
+## What marks a monster on the map: the letter of its stage, on a tile of its colour.
+const MARKS := {
+	"baby": {"letter": "B", "tile": Color("fff1d6"), "ink": Color("222034")},
+	"rookie": {"letter": "R", "tile": Color("306082"), "ink": Color("ffffff")},
+	"challenger": {"letter": "C", "tile": Color("ac3232"), "ink": Color("ffffff")},
+}
+## A loot star, in squares of two screen pixels.
+const STAR: Array[String] = ["...#...", "..###..", "#######", ".#####.", ".##.##.", ".#...#."]
+const STAR_COLOR := Color("ffffff")
 const LINES := {"hp": "HP", "stage": "Stage", "temper": "Temper", "iv": "IV total"}
 
 var hunt: Hunt
@@ -98,8 +106,11 @@ func _draw() -> void:
 	if Game.has_module("finds", "cave"):
 		for cave in hunt.caves:
 			_dot(_on_map(cave["inside"]), CAVE, 8.0)
+	if Game.has_module("finds", "loot"):
+		for point in hunt.loot_spots():
+			_star(_on_map(point))
 	for monster in found():
-		_dot(_on_map(monster.position), MONSTER, 6.0)
+		_mark(_on_map(monster.position), MARKS[monster.entry["stage"]])
 	var seen := get_viewport_rect().size / Hunt.ZOOM
 	var corner := _on_map(hunt.camera.position - seen / 2.0)
 	draw_rect(Rect2(corner, _on_map(hunt.camera.position + seen / 2.0) - corner), Color.WHITE, false, 2.0)
@@ -113,6 +124,27 @@ func _dot(at: Vector2, color: Color, width: float) -> void:
 	draw_rect(Rect2((at - Vector2.ONE * (width / 2.0 + 1.0)).round(), Vector2.ONE * (width + 2.0)),
 			RanchArt.INK if color != CAVE else Color.WHITE)
 	draw_rect(Rect2((at - Vector2.ONE * width / 2.0).round(), Vector2.ONE * width), color)
+
+
+## A monster: a little tile with the letter of its stage.
+func _mark(at: Vector2, mark: Dictionary) -> void:
+	var corner := (at - Vector2(7.0, 9.0)).round()
+	draw_rect(Rect2(corner, Vector2(14.0, 18.0)), mark["tile"])
+	var rows: PackedStringArray = PixelFont.GLYPHS[mark["letter"]].split("|")
+	for y in rows.size():
+		for x in rows[y].length():
+			if rows[y][x] == "#":
+				draw_rect(Rect2(corner + Vector2(2.0 + x * 2.0, 2.0 + y * 2.0), Vector2(2.0, 2.0)), mark["ink"])
+
+
+## A little star, with a shadow under it to stand out on pale ground.
+func _star(at: Vector2) -> void:
+	var corner := (at - Vector2(7.0, 6.0)).round()
+	for drop: Array in [[Vector2(2.0, 2.0), RanchArt.INK], [Vector2.ZERO, STAR_COLOR]]:
+		for y in STAR.size():
+			for x in STAR[y].length():
+				if STAR[y][x] == "#":
+					draw_rect(Rect2(corner + drop[0] + Vector2(x, y) * 2.0, Vector2(2.0, 2.0)), drop[1])
 
 
 func _draw_monster(monster: WildMonster) -> void:

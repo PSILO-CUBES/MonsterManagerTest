@@ -10,12 +10,16 @@ const SPAN := Vector2(4080.0, 2400.0)
 ## How much of the world the screen shows at the normal zoom.
 const SCREEN := Vector2(1920.0, 1080.0)
 const MARGIN := 60.0
+## How many wandering lights are on screen, where there are any.
+const FAIRIES := 12
 
 ## An entry of ThemeData.THEMES, and what it has in the air.
 var theme: Dictionary
 var look: Dictionary
 
 var _pieces: Array[Dictionary] = []
+## Little lights that wander about, each round a spot of its own.
+var _fairies: Array[Dictionary] = []
 ## Its own dice, so the weather never changes how anything else turns out.
 var _random := RandomNumberGenerator.new()
 
@@ -37,6 +41,16 @@ func _ready() -> void:
 			"color": look["colors"][_random.randi() % look["colors"].size()],
 			# Where it starts in its flutter and turning.
 			"own": _random.randf() * TAU,
+		})
+	var colors: Array = theme.get("fairies", [])
+	if colors.is_empty():
+		return
+	for i in roundi(FAIRIES * (SPAN.x * SPAN.y) / (SCREEN.x * SCREEN.y)):
+		_fairies.append({
+			"at": Vector2(_random.randf(), _random.randf()) * SPAN,
+			"color": Color(colors[i % colors.size()]),
+			"own": _random.randf() * TAU,
+			"pace": _random.randf_range(0.5, 1.1),
 		})
 
 
@@ -67,6 +81,29 @@ func _draw() -> void:
 			var color: Color = piece["color"]
 			draw_rect(Rect2(corner + part.position * RanchArt.PX, part.size * RanchArt.PX),
 					color.darkened(0.16) if i > 0 else color)
+	_draw_fairies(view)
+
+
+## Round lights that loop about and glow, brighter and dimmer.
+func _draw_fairies(view: Rect2) -> void:
+	var px := float(RanchArt.PX)
+	for fairy in _fairies:
+		var own: float = fairy["own"]
+		var t: float = Wind.now * fairy["pace"]
+		var at := _seen_at(fairy, view.position)
+		at += Vector2(sin(t * 0.9 + own) * 70.0 + sin(t * 2.3 + own * 2.0) * 22.0,
+				sin(t * 1.3 + own * 3.0) * 40.0 + sin(t * 3.1 + own) * 10.0)
+		if not view.has_point(at):
+			continue
+		var corner := RanchArt.snap(at)
+		var color: Color = fairy["color"]
+		var glow := 0.7 + 0.3 * sin(t * 4.0 + own)
+		# A soft round halo, then the bright round middle.
+		draw_rect(Rect2(corner + Vector2(-2.0, -1.0) * px, Vector2(6.0, 4.0) * px), Color(color, 0.16 * glow))
+		draw_rect(Rect2(corner + Vector2(-1.0, -2.0) * px, Vector2(4.0, 6.0) * px), Color(color, 0.16 * glow))
+		draw_rect(Rect2(corner + Vector2(0.0, -1.0) * px, Vector2(2.0, 4.0) * px), Color(color, glow))
+		draw_rect(Rect2(corner + Vector2(-1.0, 0.0) * px, Vector2(4.0, 2.0) * px), Color(color, glow))
+		draw_rect(Rect2(corner, Vector2(2.0, 2.0) * px), Color(1.0, 1.0, 1.0, glow))
 
 
 ## The part of the world on screen, and a little around it. A place with smaller

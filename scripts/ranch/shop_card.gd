@@ -4,6 +4,8 @@ extends StationButton
 ## a module, hunting gear or a ranch upgrade, with its price underneath.
 
 const SIZE := Vector2(154.0, 132.0)
+## Hunting gear is wider, for its words to fit beside its picture.
+const GEAR_SIZE := Vector2(182.0, 132.0)
 
 ## "food" or "medicine" when it is not a station.
 var kind := ""
@@ -24,7 +26,7 @@ func _init(id: String, cost: int, supply := "", module_id := "", gear_id := "",
 	gear = gear_id
 	upgrade = upgrade_id
 	price = cost
-	custom_minimum_size = SIZE
+	custom_minimum_size = SIZE if gear == "" else GEAR_SIZE
 	disabled = Game.money < price or Game.upgrades.has(upgrade)
 
 
@@ -46,9 +48,9 @@ func _draw() -> void:
 	if gear != "":
 		var item: Dictionary = HuntData.GEAR[gear]
 		RanchArt.text(self, item["name"], Vector2(middle, 30.0), RanchArt.SMALL, RanchArt.INK)
-		GearIcon.paint(self, gear, Vector2(36.0, 66.0), 2, Vector2(0.0, 5.0))
+		GearIcon.paint(self, gear, Vector2(32.0, 66.0), 2, Vector2(0.0, 5.0))
 		for i in item["effect"].size():
-			RanchArt.text(self, item["effect"][i], Vector2(102.0, 65.0 + i * 20.0), RanchArt.SMALL, RanchArt.ACCENT)
+			RanchArt.text(self, item["effect"][i], Vector2(121.0, 65.0 + i * 20.0), RanchArt.SMALL, RanchArt.ACCENT)
 	if upgrade != "":
 		var item: Dictionary = RanchData.UPGRADES[upgrade]
 		RanchArt.text(self, item["name"], Vector2(middle, 30.0), RanchArt.SMALL, RanchArt.INK)

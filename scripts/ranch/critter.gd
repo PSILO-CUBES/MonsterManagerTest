@@ -18,6 +18,10 @@ const REACH := 24.0
 const EATING_SPOT := Vector2(48.0, -15.0)
 ## How high it hangs while you carry it.
 const CARRY_LIFT := 30.0
+## Seconds, shortest and longest, a monster plays before it loses interest in the
+## ball, and how long that lasts.
+const KEEN := Vector2(15.0, 30.0)
+const BORED := Vector2(10.0, 20.0)
 ## Seconds it stays happy after the last stroke.
 const HAPPY_SECONDS := 0.6
 const MonsterShade := preload("res://scripts/visuals/monster_shade.gd")
@@ -36,6 +40,11 @@ var carried := false
 var pressed := false
 ## The food it is eating, null if none.
 var meal: RanchItem
+## The beach ball, while a game with it is on and this one can join in.
+var ball: Node2D
+## Seconds of play it has in it, and of being bored with the ball once those are up.
+var _keen := randf_range(KEEN.x, KEEN.y)
+var _bored := 0.0
 ## Outlined, to show that a click would act on it.
 var highlighted := false:
 	set(value):
@@ -106,8 +115,10 @@ func _ready() -> void:
 		Game.remember(monster.sprite)
 
 
-## Whether it has evolved but the scene for it has not got to the flash yet.
+## Whether it has hatched or evolved but the scene for it has not got to the flash yet.
 var _changing := false
+## The spots of the egg it came out of, for the hatching scene.
+var egg_spots := Color.WHITE
 
 
 func refresh() -> void:
@@ -129,16 +140,13 @@ func finish_change() -> void:
 
 
 func hatch() -> void:
-	var spots := monster.color()
+	egg_spots = monster.color()
+	# The egg stays until the scene for it is under way.
+	_changing = true
 	monster.hatch()
 	Game.remember(monster.sprite)
 	Game.achieve("hatch_egg")
-	refresh()
-	creature.pop_in()
-	# It comes out of a white flash, in a spray of shell.
-	creature.glow = 1.0
-	create_tween().tween_property(creature, "glow", 0.0, 0.5)
-	_burst.hatch(spots)
+	changed_form.emit(self, "Hatched %s" % monster.display_name(), "")
 
 
 ## A click on the egg: it gets a little closer, and hatches once it is ready.
@@ -160,6 +168,14 @@ func pick_up() -> void:
 	_happy = 0.0
 	monster.leave_station()
 	print("[Hand] picked up %s" % monster.display_name())
+
+
+## The ranch wraps: moves this monster, and where it is going, round the ring.
+func shift(by: float) -> void:
+	monster.position.x += by
+	_target.x += by
+	_last.x += by
+	position.x += by
 
 
 func put_down(point: Vector2) -> void:
@@ -234,6 +250,7 @@ func step(delta: float) -> void:
 		if egg.progress >= 1.0 and not carried and not pressed:
 			hatch()
 		return
+	_mind_the_ball(get_process_delta_time(), not monster.in_station() and _will_play())
 	monster.pass_time(delta)
 	var was := monster.sprite
 	var grown := monster.grow_up()
@@ -258,6 +275,9 @@ func step(delta: float) -> void:
 		_chew(delta)
 		return
 	if not monster.in_station():
+		if _will_play():
+			_play_ball(delta)
+			return
 		_roam(delta)
 		return
 
@@ -270,7 +290,51 @@ func step(delta: float) -> void:
 		_target = monster.position
 		_wait = 0.6
 	elif not RanchData.STATIONS[monster.station_id].has("rest"):
-		_exercise(delta)
+		if _ball_in_my_cage():
+			_play_ball(delta)
+		else:
+			_exercise(delta)
+
+
+## Needs come before the ball: nothing hurt or hungry plays, nor leaves food or
+## medicine it wants lying there. Those in a cage stay in it.
+func _will_play() -> bool:
+	return ball != null and _bored <= 0.0 and not monster.injured and monster.hp_ratio() >= 0.99 \
+			and not monster.is_hungry() and _nearest_wanted_item() == null
+
+
+## One that is training can help without stopping, if the ball is coming down in
+## its own cage. Training wears HP down, so only a monster low on it holds back.
+func _ball_in_my_cage() -> bool:
+	return ball != null and not monster.injured and not monster.is_low_hp() and not monster.is_hungry() \
+			and Game.station_at(HexGrid.from_world(ball.position)) == monster.station_id
+
+
+## It tires of the ball after playing a while, and is keen again after a break. In
+## real seconds, whatever the speed of the clock.
+func _mind_the_ball(seconds: float, playing: bool) -> void:
+	if _bored > 0.0:
+		_bored -= seconds
+		if _bored <= 0.0:
+			_keen = randf_range(KEEN.x, KEEN.y)
+	elif playing:
+		_keen -= seconds
+		if _keen <= 0.0:
+			_bored = randf_range(BORED.x, BORED.y)
+	else:
+		# A rest from it brings the interest back too.
+		_keen = minf(_keen + seconds, KEEN.y)
+
+
+## Runs under the beach ball and bops it back up when it comes down.
+func _play_ball(delta: float) -> void:
+	_calm_down()
+	_pace = 1.8
+	_walk(ball.position, delta)
+	_target = monster.position
+	_pace = 1.0
+	if ball.help(self, HexGrid.nearest_copy(monster.position, ball.position)):
+		_hop = 1.0
 
 
 ## Whether the food is still there, still good and still wanted. Forgets it if
@@ -486,6 +550,7 @@ func _walk(to: Vector2, delta: float) -> bool:
 		speed *= 0.4
 	elif monster.is_low_hp():
 		speed *= 0.65
+	to = HexGrid.nearest_copy(to, monster.position)
 	monster.position = monster.position.move_toward(to, speed * _pace * delta)
 	return monster.position.is_equal_approx(to)
 

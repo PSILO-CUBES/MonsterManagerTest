@@ -2,6 +2,8 @@ extends Node2D
 ## The ranch seen from above. Your cursor is your hand: carry monsters, drop
 ## food and medicine, sweep up, and (in build mode) rearrange stations.
 
+const BeachBall := preload("res://scripts/ranch/beach_ball.gd")
+
 const CRITTER_SCENE := preload("res://scenes/critter.tscn")
 const ARENA_SCENE := preload("res://scenes/arena.tscn")
 const DebugMenu := preload("res://scripts/ranch/debug_menu.gd")
@@ -41,6 +43,9 @@ var petting := false
 var _held_for := 0.0
 ## The station being dragged in build mode, "" if none.
 var held_station := ""
+## A station picked up with a click instead of a drag: it follows the cursor
+## until the next click puts it down.
+var _station_sticky := false
 ## The tile of that station it was picked up by (null if taken from the tray).
 var _grab: Variant = null
 ## What is highlighted because a click would act on it: an item under the broom,
@@ -57,6 +62,8 @@ var _confirming: RanchCritter
 var _zoom_index := ZOOMS.size() - 1
 ## Where the view is across the ranch, before rounding to whole screen pixels.
 var _pan_x := 0.0
+## How far the view has gone in all, for the sky, which does not wrap.
+var _sky_x := 0.0
 var _press_at := Vector2.ZERO
 ## Mouse position on screen.
 var _mouse := Vector2.ZERO
@@ -65,6 +72,8 @@ var battle: Arena
 ## The hunting ground you are on, null while you are on the ranch.
 var hunt: Hunt
 var globe := GlobeMenu.new()
+## You have paid for a trip and are about to leave.
+var _setting_off := false
 var monstropedia := Monstropedia.new()
 var calendar := CalendarScreen.new()
 ## The expedition a monster goes on, opened over one with E.
@@ -90,6 +99,8 @@ var _from_globe := false
 var _challenge := {}
 var debug_menu := DebugMenu.new()
 var _weather: Weather
+## The beach ball toy, null until you buy it.
+var beach_ball: BeachBall
 ## The scene that is playing for a monster that evolved or was reincarnated, and
 ## the ones waiting behind it.
 var evolution: EvolutionScene
@@ -110,6 +121,8 @@ var _changes: Array[Dictionary] = []
 func _ready() -> void:
 	print("[Ranch] ready")
 	Game.layout_changed.connect(_refresh_hud)
+	Game.layout_changed.connect(_sync_ball)
+	_sync_ball.call_deferred()
 	Game.achieved.connect(_on_achieved)
 	hud.build_pressed.connect(toggle_build)
 	hud.item_pressed.connect(select_tool)
@@ -168,12 +181,32 @@ func _add_menu(menu: MenuScreen, opener := Signal(), key := "") -> void:
 
 
 func _process(delta: float) -> void:
+	# The beach ball hangs where it is while a menu is up or you are building.
+	if beach_ball != null:
+		var paused := _menu_open() or build_mode
+		beach_ball.process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
 	if _menu_open():
 		# Time stands still while you choose.
 		_update_hover()
 		_update_card()
 		return
 	_pan(delta)
+	if RanchData.WRAP_AROUND:
+		# Everything is shown in the lap of the ring that is nearest the view.
+		# Zoomed out too far, the view would show a thing on both sides of the join at once.
+		var widest := HexGrid.period() - 1460.0
+		var least := get_viewport_rect().size.x / widest
+		if camera.zoom.x < least:
+			camera.zoom = Vector2.ONE * least
+			_move_camera(0.0)
+		map.wrap_objects(_pan_x)
+		for critter: RanchCritter in critters.get_children():
+			var lap := HexGrid.period()
+			var by := lap * roundf((_pan_x - critter.monster.position.x) / lap)
+			if by != 0.0:
+				critter.shift(by)
+		for item: RanchItem in items.get_children():
+			item.position.x += HexGrid.period() * roundf((_pan_x - item.position.x) / HexGrid.period())
 	if held != null and held.carried:
 		held.monster.position = mouse_world() + Vector2(0.0, 15.0)
 	elif held != null and not petting:
@@ -186,9 +219,55 @@ func _process(delta: float) -> void:
 		for critter: RanchCritter in critters.get_children():
 			critter.step(passed)
 		_announce_day()
+	_run_ball()
 	_update_overlay()
 	_update_hover()
 	_update_card()
+
+
+# --- The beach ball ---------------------------------------------------------
+
+## Puts the beach ball on the ranch once you own it, or takes it away.
+func _sync_ball() -> void:
+	var owned := Game.upgrades.has("beach_ball")
+	if owned and beach_ball == null:
+		beach_ball = BeachBall.new()
+		beach_ball.landed.connect(_on_ball_landed)
+		beach_ball.bopped.connect(_on_ball_bopped)
+		world.add_child(beach_ball)
+	elif not owned and beach_ball != null:
+		beach_ball.queue_free()
+		beach_ball = null
+		_send_helpers()
+
+
+## Every frame: it shows in the lap nearest the view, and the monsters free to
+## play run to it.
+func _run_ball() -> void:
+	if beach_ball == null:
+		return
+	if RanchData.WRAP_AROUND:
+		beach_ball.position.x += HexGrid.period() * roundf((_pan_x - beach_ball.position.x) / HexGrid.period())
+	_send_helpers()
+
+
+func _send_helpers() -> void:
+	var playing := beach_ball != null and beach_ball.playing
+	for critter: RanchCritter in critters.get_children():
+		critter.ball = beach_ball if playing else null
+
+
+func _on_ball_bopped(count: int) -> void:
+	if count >= 100:
+		Game.achieve("ball_100")
+
+
+func _on_ball_landed(count: int) -> void:
+	var best: int = Game.progress.get("ball_best", 0)
+	if count > best:
+		Game.progress["ball_best"] = count
+		Game.save_collection()
+	hud.say("The beach ball touched down after %d. Best: %d" % [count, maxi(count, best)])
 
 
 func mouse_world() -> Vector2:
@@ -213,6 +292,23 @@ func _current_menu() -> MenuScreen:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		_mouse = event.position
+	# A station carried after a click goes down where the next click is. A right
+	# click puts it away in the tray; Escape lets go of it where it was.
+	if _station_sticky:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+			Game.store_station(held_station)
+			_let_go_station()
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("ui_cancel"):
+			_let_go_station()
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+				and not hud.is_over_bar(event.position):
+			_drop_station()
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed \
 			and not _menu_open() and _press_card(event.position):
 		get_viewport().set_input_as_handled()
@@ -321,6 +417,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_press()
 			MOUSE_BUTTON_RIGHT:
 				select_tool("")
+				# In build mode a right click on a station puts it away.
+				if build_mode and held_station == "":
+					Game.store_station(Game.station_at(HexGrid.from_world(mouse_world())))
 			MOUSE_BUTTON_WHEEL_UP:
 				_zoom(1)
 			MOUSE_BUTTON_WHEEL_DOWN:
@@ -330,11 +429,13 @@ func _unhandled_input(event: InputEvent) -> void:
 func _press() -> void:
 	_press_at = _mouse
 	var point := mouse_world()
-	if build_mode:
+	if beach_ball != null and not build_mode and tool == "" and beach_ball.is_under(point):
+		beach_ball.tap(point)
+	elif build_mode:
 		var hex := HexGrid.from_world(point)
 		held_station = Game.station_at(hex)
 		if held_station != "":
-			_grab = hex - Game.stations[held_station]
+			_grab = HexGrid.wrap_hex(hex - Game.stations[held_station])
 	elif tool == "broom":
 		sweep(point)
 	elif tool != "":
@@ -378,6 +479,10 @@ func _try_reincarnate() -> void:
 
 func _release() -> void:
 	if held_station != "":
+		# A click without dragging keeps it in hand; the next click puts it down.
+		if not _station_sticky and _mouse.distance_to(_press_at) < DRAG_DISTANCE:
+			_station_sticky = true
+			return
 		_drop_station()
 	elif held != null:
 		_drop_critter()
@@ -399,13 +504,23 @@ func _pan(delta: float) -> void:
 ## The view only scrolls sideways, and no further than the ends of the ranch.
 func _move_camera(by: float) -> void:
 	var half_view := get_viewport_rect().size.x * 0.5 / camera.zoom.x
-	var limit := maxf(0.0, HexGrid.half_width() + RanchMap.SHORE + END_MARGIN - half_view)
 	var lift := BUILD_LIFT if build_mode else PLAY_LIFT
-	_pan_x = clampf(_pan_x + by, -limit, limit)
+	if RanchData.WRAP_AROUND:
+		# Round and round: the pan stays within one lap, the sky just keeps going.
+		_pan_x = wrapf(_pan_x + by, -HexGrid.period() * 0.5, HexGrid.period() * 0.5)
+		_sky_x += by
+	else:
+		var low := HexGrid.left_edge() - RanchMap.SHORE - END_MARGIN + half_view
+		var high := HexGrid.right_edge() + RanchMap.SHORE + END_MARGIN - half_view
+		if low > high:
+			low = (low + high) * 0.5
+			high = low
+		_pan_x = clampf(_pan_x + by, low, high)
+		_sky_x = _pan_x
 	# Whole screen pixels only, or the pixel art shimmers while scrolling.
 	var screen := Vector2(_pan_x * camera.zoom.x, lift).round()
 	camera.position = screen / camera.zoom.x
-	sky.scroll = screen.x
+	sky.scroll = roundf(_sky_x * camera.zoom.x)
 
 
 ## Steps the zoom in (positive) or out (negative).
@@ -666,10 +781,13 @@ func _show_next_change() -> void:
 	evolution = EvolutionScene.new()
 	add_child(evolution)
 	var title := "EVOLUTION" if change["what"].begins_with("Evolved") else "REINCARNATION"
+	if change["old"] == "":
+		title = "HATCHING"
 	evolution.finished.connect(_end_change)
 	evolution.covered.connect(critter.finish_change)
 	evolution.play(change["old"], critter.monster.sprite, title, change["what"],
-			critter.get_global_transform_with_canvas().origin, critter.monster.baby_tint)
+			critter.get_global_transform_with_canvas().origin, critter.monster.baby_tint,
+			critter.egg_spots)
 
 
 func _end_change() -> void:
@@ -702,9 +820,10 @@ func start_battle(fighters: Array[RaisedMonster], wild: Array, challenge := {}) 
 	if battle != null or hunt != null or fighters.is_empty() \
 			or fighters.any(func(m: RaisedMonster) -> bool: return m.battle_refusal() != ""):
 		return
-	# A free battle costs a fee, kept whether you win or not.
+	# Both free battles and challenges cost an entry fee, kept whether you win or not.
 	var free := challenge.is_empty()
-	if free and Game.money < RanchData.free_fee(wild):
+	var fee: int = RanchData.free_fee(wild) if free else ChallengeData.fee(challenge)
+	if Game.money < fee:
 		return
 	battle_menu.close()
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
@@ -715,17 +834,16 @@ func start_battle(fighters: Array[RaisedMonster], wild: Array, challenge := {}) 
 	battle.wild = wild
 	_challenge = challenge
 	_free_reward = 0
+	last_fee = fee
+	Game.money -= fee
+	battle.money_before = Game.money
 	if free:
-		last_fee = RanchData.free_fee(wild)
-		Game.money -= last_fee
 		_free_reward = RanchData.free_reward(wild)
 		battle.reward = _free_reward
-		battle.money_before = Game.money
-		battle.wild_training = RanchData.free_training(Game.rank)
+		battle.wild_training = RanchData.free_training(Game.effective_rank())
 	if not challenge.is_empty():
-		battle.wild_training = ChallengeData.training_of(challenge, Game.rank)
-		battle.reward = challenge["money"]
-		battle.money_before = Game.money
+		battle.wild_training = ChallengeData.training_of(challenge, Game.effective_rank())
+		battle.reward = ChallengeData.reward(challenge)
 		_prepare_rewards(challenge)
 	battle.return_requested.connect(func(won: bool) -> void:
 		Transition.change(_finish_battle.bind(won)))
@@ -785,7 +903,7 @@ func _next_test_fight() -> void:
 
 ## Tells the battle what a win would give, so its summary can show it before it is paid.
 func _prepare_rewards(challenge: Dictionary) -> void:
-	var rank := Game.rank
+	var rank := Game.effective_rank()
 	battle.medals_before = Game.medals.keys()
 	battle.medals_needed = ChallengeData.TITLE_MEDALS[rank] if rank < ChallengeData.TITLE_MEDALS.size() \
 			else ChallengeData.MASTER_MEDALS
@@ -821,6 +939,9 @@ func _prepare_rewards(challenge: Dictionary) -> void:
 			battle.rank_up_lines.append("%s: %s" % [entry[0], ", ".join(entry[1])])
 	if battle.rank_up_lines.is_empty():
 		battle.rank_up_lines.append("Title matches get harder")
+	var columns := RanchData.GROWTH_RANKS.count(next)
+	if columns > 0:
+		battle.rank_up_lines.append("Ranch: %d new cells" % (columns * RanchData.ROWS))
 	var goal := ChallengeData.TITLE_MEDALS[next] if next < ChallengeData.TITLE_MEDALS.size() else ChallengeData.MASTER_MEDALS
 	battle.rank_up_lines.append("Next goal: %d medals" % goal)
 
@@ -885,6 +1006,8 @@ func open_menu(menu: MenuScreen) -> void:
 		return
 	_empty_hands()
 	menu.open()
+	if menu == battle_menu or menu == calendar:
+		Arena.warm(Game.arena_theme)
 	_update_hover()
 
 
@@ -909,8 +1032,16 @@ func open_belt() -> void:
 
 ## Loads the place behind the loading bar, then goes there.
 func go_to_hunt(node_id: String) -> void:
-	if not HuntData.open(HuntData.NODES[node_id], Game.rank):
+	if not HuntData.open(HuntData.NODES[node_id], Game.effective_rank()):
 		return
+	var fee := HuntData.fee(node_id)
+	if _setting_off or Game.money < fee:
+		return
+	Game.money -= fee
+	if globe.visible:
+		_setting_off = true
+		await globe.spend(fee)
+		_setting_off = false
 	var steps: Array[Callable] = [Hunt.prepare.bind(node_id)]
 	Transition.change(start_hunt.bind(node_id), steps)
 
@@ -973,18 +1104,29 @@ func toggle_build() -> void:
 ## Starts dragging a station out of the tray.
 func grab_station(station_id: String) -> void:
 	if build_mode:
+		_let_go_station()
 		held_station = station_id
 		_grab = null
+		_press_at = _mouse
+
+
+## Lets go of a carried station without moving it: a placed one stays put.
+func _let_go_station() -> void:
+	held_station = ""
+	_station_sticky = false
 
 
 func _drop_station() -> void:
 	var station_id := held_station
 	held_station = ""
+	_station_sticky = false
 	if hud.is_over_bar(_mouse):
 		Game.store_station(station_id)
 		return
 	var anchor: Variant = Game.snap_anchor(station_id, mouse_world(), _grab)
 	if anchor == null:
+		# Off the ranch: put it away.
+		Game.store_station(station_id)
 		return
 	if not Game.place_station(station_id, anchor):
 		hud.say(Game.placement_problem(station_id, anchor))
@@ -992,6 +1134,10 @@ func _drop_station() -> void:
 
 func _apply_build_mode() -> void:
 	tool = ""
+	if beach_ball != null:
+		beach_ball.stop()
+	_send_helpers()
+	_let_go_station()
 	map.show_grid = build_mode
 	_apply_zoom()
 	# Fade monsters so the stations are easy to see and drag.
@@ -1022,7 +1168,7 @@ func _update_overlay() -> void:
 		if anchor != null:
 			overlay.ghost_cells = Game.cells_at(held_station, anchor)
 			overlay.highlight_cells = overlay.ghost_cells
-			overlay.highlight_ok = Game.placement_problem(held_station, anchor) == ""
+			overlay.highlight_ok = Game.can_place(held_station, anchor)
 	elif held != null and held.carried and held.monster.hatched and not over_bar:
 		var station_id := Game.station_at(HexGrid.from_world(point))
 		if station_id != "":
@@ -1030,6 +1176,10 @@ func _update_overlay() -> void:
 			overlay.highlight_ok = Game.refusal(held.monster, station_id) == ""
 			plate_station = station_id
 	map.plate_station = plate_station
+	overlay.lap_shift = 0.0
+	if RanchData.WRAP_AROUND and not overlay.highlight_cells.is_empty():
+		var lap := HexGrid.period()
+		overlay.lap_shift = lap * roundf((point.x - RanchMap.middle_x(overlay.highlight_cells)) / lap)
 	overlay.refresh()
 
 

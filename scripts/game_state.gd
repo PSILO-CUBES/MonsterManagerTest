@@ -46,7 +46,10 @@ var time_speed := 1
 ## your trainer rank.
 var money := 0
 var medals := {}
-var rank := 0
+var rank := 0:
+	set(value):
+		rank = value
+		refresh_rank()
 ## The challenge battles (by id) you have ticked in the calendar, to see them come up.
 var tracked := {}
 ## Stations you have bought (placed or in storage), and the food and medicine left.
@@ -74,7 +77,7 @@ var skins: Array[String] = []
 ## Where the ranch and how far you have got are kept. Opened when the game starts,
 ## written every few seconds and whenever something is bought or built.
 const RANCH_PATH := "user://ranch.save"
-const SAVE_VERSION := 1
+const SAVE_VERSION := 3
 const SAVE_EVERY := 10.0
 ## What of this script goes into the save: add a variable here (medals and rank
 ## already do) and it is kept. One an older save lacks keeps its start value.
@@ -217,7 +220,8 @@ func station_cells(station_id: String) -> Array[Vector2i]:
 ## The station covering a tile, or "" if there is none.
 func station_at(hex: Vector2i) -> String:
 	for station_id: String in stations:
-		if station_cells(station_id).has(hex):
+		if station_cells(station_id).any(func(cell: Vector2i) -> bool:
+				return HexGrid.wrap_hex(cell) == HexGrid.wrap_hex(hex)):
 			return station_id
 	return ""
 
@@ -240,8 +244,6 @@ func fits_grid(station_id: String, anchor: Vector2i) -> bool:
 
 ## Why a station cannot go there, or "" if it can.
 func placement_problem(station_id: String, anchor: Vector2i) -> String:
-	if not is_placed(station_id) and stations.size() >= RanchData.STATION_LIMIT:
-		return "The ranch is full (%d). Store a station first." % RanchData.STATION_LIMIT
 	if not fits_grid(station_id, anchor):
 		return "It does not fit there."
 	for hex in cells_at(station_id, anchor):
@@ -260,41 +262,88 @@ func snap_anchor(station_id: String, point: Vector2, grab: Variant = null) -> Va
 	var under := HexGrid.from_world(point)
 	if not HexGrid.is_on_ranch(under):
 		return null
-	if grab != null and fits_grid(station_id, under - grab):
-		return under - grab
+	if grab != null and (placement_problem(station_id, under - grab) == ""
+			or not station_at(under) in ["", station_id] and can_place(station_id, under - grab)):
+		return HexGrid.wrap_hex(under - grab)
 	# Otherwise try every way of putting one of its tiles under the cursor and
 	# take the most centred one, preferring spots where it is allowed.
 	var best: Variant = null
 	var best_score := INF
 	for offset: Vector2i in RanchData.STATIONS[station_id]["shape"]:
-		var anchor := under - offset
+		var anchor := HexGrid.wrap_hex(under - offset)
 		if not fits_grid(station_id, anchor):
 			continue
 		var middle := Vector2.ZERO
 		for hex in cells_at(station_id, anchor):
 			middle += HexGrid.to_world(hex)
 		middle /= RanchData.STATIONS[station_id]["shape"].size()
-		var score := middle.distance_to(point)
+		var score := HexGrid.nearest_copy(middle, point).distance_to(point)
 		if placement_problem(station_id, anchor) != "":
-			score += 100000.0
+			# A free spot first, then a swap, then a refusal.
+			score += 50000.0 if can_place(station_id, anchor) else 100000.0
 		if score < best_score:
 			best_score = score
 			best = anchor
 	return best
 
 
-## Puts a station on the ranch, from storage or from another spot. Returns
-## false if it cannot go there.
+## What gives way when a station is put on top of another: {"other", "to"}, where
+## "to" is the other one's new anchor, or null for back to the tray. Empty if no
+## swap is possible. Only one other station can be in the way.
+func swap_plan(station_id: String, anchor: Vector2i) -> Dictionary:
+	if not fits_grid(station_id, anchor):
+		return {}
+	var others := {}
+	for hex in cells_at(station_id, anchor):
+		if HexGrid.is_platform(hex):
+			return {}
+		var found := station_at(hex)
+		if found != "" and found != station_id:
+			others[found] = true
+	if others.size() != 1:
+		return {}
+	var other: String = others.keys()[0]
+	# One from the tray takes the place of the other, which goes to the tray.
+	if not is_placed(station_id):
+		return {"other": other, "to": null}
+	# Two placed ones trade places: the other must fit where this one was.
+	var before := stations.duplicate()
+	var spots: Array[Vector2i] = [stations[station_id]]
+	for hex in station_cells(station_id):
+		for offset: Vector2i in RanchData.STATIONS[other]["shape"]:
+			spots.append(HexGrid.wrap_hex(hex - offset))
+	stations.erase(other)
+	stations[station_id] = anchor
+	var plan := {}
+	for spot in spots:
+		if placement_problem(other, spot) == "":
+			plan = {"other": other, "to": spot}
+			break
+	stations.assign(before)
+	return plan
+
+
+func can_place(station_id: String, anchor: Vector2i) -> bool:
+	return placement_problem(station_id, anchor) == "" or not swap_plan(station_id, anchor).is_empty()
+
+
+## Puts a station on the ranch, from storage or from another spot, swapping with
+## a station in the way. Returns false if it cannot go there.
 func place_station(station_id: String, anchor: Vector2i) -> bool:
 	var problem := placement_problem(station_id, anchor)
-	if problem != "":
+	var swap := {} if problem == "" else swap_plan(station_id, anchor)
+	if problem != "" and swap.is_empty():
 		print("[Build] %s refused at %s: %s" % [station_id, anchor, problem])
 		return false
 	if stations.get(station_id) == anchor:
 		return true
+	if not swap.is_empty():
+		if swap["to"] == null:
+			stations.erase(swap["other"])
+		else:
+			stations[swap["other"]] = swap["to"]
 	stations[station_id] = anchor
-	print("[Build] %s placed at %s (%d/%d)" % [
-			station_id, anchor, stations.size(), RanchData.STATION_LIMIT])
+	print("[Build] %s placed at %s (%d placed)" % [station_id, anchor, stations.size()])
 	_release_displaced()
 	layout_changed.emit()
 	return true
@@ -304,7 +353,7 @@ func store_station(station_id: String) -> void:
 	if not is_placed(station_id):
 		return
 	stations.erase(station_id)
-	print("[Build] %s stored (%d/%d)" % [station_id, stations.size(), RanchData.STATION_LIMIT])
+	print("[Build] %s stored (%d placed)" % [station_id, stations.size()])
 	_release_displaced()
 	layout_changed.emit()
 
@@ -330,7 +379,7 @@ func occupants(station_id: String) -> Array[RaisedMonster]:
 func free_spot(station_id: String, wanted: Vector2, monster: RaisedMonster) -> Vector2:
 	var cells := station_cells(station_id)
 	var candidates: Array[Vector2] = []
-	if cells.has(HexGrid.from_world(wanted)):
+	if station_at(HexGrid.from_world(wanted)) == station_id:
 		candidates.append(wanted)
 	for hex in cells:
 		var center := HexGrid.to_world(hex)
@@ -366,14 +415,28 @@ func refusal(monster: RaisedMonster, station_id: String) -> String:
 
 # --- Challenges ---
 
+## The trainer rank in force: the one picked in the debug menu, if any.
+func effective_rank() -> int:
+	if HuntData.emulated_rank >= 0:
+		return HuntData.emulated_rank
+	return maxi(rank, ChallengeData.TITLE_MEDALS.size()) if HuntData.ignore_rank else rank
+
+
+## Sizes the ranch for the rank in force. Call it when the rank or the debug rank changes.
+func refresh_rank() -> void:
+	RanchData.open_rank = effective_rank()
+	layout_changed.emit()
+
+
 ## The challenge battles held today.
 func challenges_today() -> Array[Dictionary]:
-	return ChallengeData.on(day()).filter(func(c: Dictionary) -> bool: return not ChallengeData.hidden(c, rank))
+	var current := effective_rank()
+	return ChallengeData.on(day()).filter(func(c: Dictionary) -> bool: return not ChallengeData.hidden(c, current))
 
 
 ## Why a challenge cannot be entered, or "" if it can.
 func challenge_refusal(challenge: Dictionary) -> String:
-	return ChallengeData.refusal(challenge, rank, medals.size())
+	return ChallengeData.refusal(challenge, effective_rank(), medals.size())
 
 
 # --- Shop ---
@@ -386,7 +449,7 @@ func upgrade_of(station_id: String) -> String:
 ## Whether the shop has it for sale: not owned yet, and an upgrade only once you
 ## have the station it upgrades.
 func for_sale(station_id: String) -> bool:
-	if owned.has(station_id) or (RanchData.STATION_RANKS.get(station_id, 0) > rank and not HuntData.ignore_rank):
+	if owned.has(station_id) or RanchData.STATION_RANKS.get(station_id, 0) > effective_rank():
 		return false
 	var base := upgrade_of(station_id)
 	return base == "" or owned.has(base)
@@ -399,18 +462,16 @@ func buy_problem(station_id: String) -> String:
 	return ""
 
 
-## Buys a station. An upgrade takes the place of the level 1 station, which is
-## given up (taken off the ranch first if it was placed).
+## Buys a station. A level 2 one is a station of its own: the level 1 stays.
 func buy_station(station_id: String) -> bool:
 	if not for_sale(station_id) or buy_problem(station_id) != "":
 		return false
 	money -= RanchData.STATION_PRICES[station_id]
-	var base := upgrade_of(station_id)
-	if base != "":
-		store_station(base)
-		owned.erase(base)
 	owned.append(station_id)
 	print("[Shop] bought %s, %d credits left" % [station_id, money])
+	# Paint its room now, so its first ghost in build mode does not stall.
+	Transition.warm("room " + station_id, func() -> void:
+		RoomPainter.room(RanchData.theme_of(station_id), RanchData.STATIONS[station_id]["shape"]))
 	layout_changed.emit()
 	return true
 
@@ -437,7 +498,7 @@ func use_supply(kind: String) -> bool:
 ## Buys a ranch upgrade.
 func buy_upgrade(id: String) -> bool:
 	var price: int = RanchData.UPGRADES[id]["price"]
-	if upgrades.has(id) or money < price or not HuntData.open(RanchData.UPGRADES[id], rank):
+	if upgrades.has(id) or money < price or not HuntData.open(RanchData.UPGRADES[id], effective_rank()):
 		return false
 	money -= price
 	upgrades.append(id)
@@ -449,7 +510,7 @@ func buy_upgrade(id: String) -> bool:
 ## Buys a module. It still has to be plugged in to work.
 func buy_module(id: String) -> bool:
 	var price: int = ModuleData.MODULES[id]["price"]
-	if modules.has(id) or money < price or not HuntData.open(ModuleData.MODULES[id], rank):
+	if modules.has(id) or money < price or not HuntData.open(ModuleData.MODULES[id], effective_rank()):
 		return false
 	money -= price
 	modules.append(id)
@@ -468,7 +529,7 @@ func hunt_luck() -> float:
 func buy_gear(id: String) -> bool:
 	var item: Dictionary = HuntData.GEAR[id]
 	var pack: int = item.get("pack", 0)
-	if (pack == 0 and gear.has(id)) or money < item["price"] or not HuntData.open(item, rank):
+	if (pack == 0 and gear.has(id)) or money < item["price"] or not HuntData.open(item, effective_rank()):
 		return false
 	money -= item["price"]
 	if not gear.has(id):
@@ -528,9 +589,19 @@ func load_ranch() -> bool:
 			now.assign(data[name])
 		else:
 			set(name, data[name])
+	# Versions 2 and 3 each moved the platform one column to the right.
+	var moved := 3 - int(data.get("version", 1))
+	if moved > 0:
+		for station_id: String in stations:
+			stations[station_id] += Vector2i(moved, 0)
 	monsters.clear()
 	for saved: Dictionary in data["monsters"]:
 		monsters.append(RaisedMonster.from_save(saved))
+	# A station whose shape changed since the save may no longer fit: back in the tray.
+	for station_id: String in stations.keys():
+		if placement_problem(station_id, stations[station_id]) != "":
+			stations.erase(station_id)
+	_release_displaced()
 	print("[Game] opened the saved ranch: day %d, %d monsters" % [day(), monsters.size()])
 	layout_changed.emit()
 	return true
@@ -613,6 +684,8 @@ func _at_a_limit(monster: RaisedMonster) -> bool:
 func achievement_met(id: String) -> bool:
 	var caught: Dictionary = progress.get("caught", {})
 	match id:
+		"ball_100":
+			return progress.get("ball_best", 0) >= 100
 		"hatch_egg":
 			return monsters.any(func(m: RaisedMonster) -> bool: return m.hatched)
 		"evolve_first":
@@ -787,8 +860,9 @@ func has_module(key: String, value: String) -> bool:
 
 ## Pays out a won challenge, and returns what you got for the screen.
 func win_challenge(challenge: Dictionary) -> String:
-	money += challenge["money"]
-	var got := "%d credits" % challenge["money"]
+	var payout := ChallengeData.reward(challenge)
+	money += payout
+	var got := "%d credits" % payout
 	if challenge.get("title", false):
 		rank += 1
 		return "%s. Rank up!" % got

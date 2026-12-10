@@ -246,12 +246,15 @@ func _ready() -> void:
 		credits.text = "Infinite credits: " + ("on" if on else "off"))
 	var ranks := _skin_button(cheats)
 	ranks.toggle_mode = true
-	ranks.toggled.connect(func(on: bool) -> void:
-		HuntData.ignore_rank = on
-		ranks.text = "Ignore rank: " + ("on" if on else "off"))
+	ranks.toggle_mode = false
+	ranks.pressed.connect(func() -> void:
+		HuntData.emulated_rank += 1
+		if HuntData.emulated_rank > ChallengeData.TITLE_MEDALS.size():
+			HuntData.emulated_rank = -1
+		Game.refresh_rank()
+		ranks.text = _rank_text())
 	visibility_changed.connect(func() -> void:
-		ranks.set_pressed_no_signal(HuntData.ignore_rank)
-		ranks.text = "Ignore rank: " + ("on" if HuntData.ignore_rank else "off")
+		ranks.text = _rank_text()
 		trips.set_pressed_no_signal(RaisedMonster.unlimited_trips)
 		trips.text = "Infinite trips: " + ("on" if RaisedMonster.unlimited_trips else "off")
 		credits.set_pressed_no_signal(Game.infinite_credits)
@@ -260,6 +263,12 @@ func _ready() -> void:
 		reveal.text = "Reveal evolutions: " + ("on" if Game.reveal_evolutions else "off")
 		island.text = "Island: " + ThemeData.SKINS[Game.island_theme]
 		arena.text = "Arena: " + ThemeData.SKINS[Game.arena_theme])
+
+
+func _rank_text() -> String:
+	if HuntData.emulated_rank < 0:
+		return "Rank: real (%d)" % Game.rank
+	return "Rank: pretending %d" % HuntData.emulated_rank
 
 
 func _skin_button(row: BoxContainer) -> Button:

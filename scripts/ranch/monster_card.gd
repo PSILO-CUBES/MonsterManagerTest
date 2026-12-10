@@ -26,7 +26,8 @@ const PORTRAIT_PIXEL := 5
 ## The least, for the biggest monsters.
 const PORTRAIT_SMALLEST := 2
 ## The station pictures that are not the station's first prop.
-const STATION_PICTURES := {"track": "flag", "nest": "nest"}
+const STATION_PICTURES := {"track": "flag", "nest": "nest", "post": "post", "pool": "float",
+		"log": "logs", "garden": "lantern", "spar": "book_stack", "shrine": "shrine", "clinic": "bed"}
 
 const WHITE := Color("ffffff")
 const LIT := Color("fbf236")
@@ -201,10 +202,13 @@ static func station_header(station_id: String) -> String:
 static func station_rows(station_id: String) -> Array:
 	var station: Dictionary = RanchData.STATIONS[station_id]
 	if station.has("rest"):
-		return [
+		var rows: Array = [
 			["HP", "+%d/sec" % int(station["rest"]), ""],
 			["Cures", "%d sec" % int(station["heal"]) if station.has("heal") else "no", ""],
 		]
+		if station.has("feed"):
+			rows.append(["Food", "+%d/sec" % int(station["feed"]), ""])
+		return rows
 	var result: Array = []
 	for stat: String in station["gains"]:
 		result.append([MonsterData.STAT_LABELS[stat], "", "%+d" % station["gains"][stat]])
