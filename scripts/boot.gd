@@ -1,12 +1,27 @@
 extends Node
-## The scene the game starts on: loads the ranch behind the loading bar.
+## The scene the game starts on: loads the ranch behind the loading bar. A release
+## shows the start menu first.
 
 const RANCH := "res://scenes/ranch.tscn"
+const StartMenu := preload("res://scripts/start_menu.gd")
+
+var menu: StartMenu
 
 
 func _ready() -> void:
+	if Game.dev:
+		_start(false)
+		return
+	menu = StartMenu.new()
+	menu.play_chosen.connect(_start.bind(true))
+	add_child(menu)
+	menu.open()
+
+
+## `from_menu` fades the menu out first.
+func _start(from_menu: bool) -> void:
 	var steps: Array[Callable] = [_boot_all]
-	Transition.change(_open_ranch, steps, false)
+	Transition.change(_open_ranch, steps, from_menu)
 
 
 func _boot_all() -> void:

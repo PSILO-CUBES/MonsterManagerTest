@@ -1,3 +1,4 @@
 # Godot rebuilds this
 .godot/
 /android/
+build/

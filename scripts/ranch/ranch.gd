@@ -398,10 +398,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
 		_try_reincarnate()
 		return
-	if event is InputEventKey and event.pressed and not event.echo \
+	# The debug menu and the restart key are only for playing from the editor.
+	if Game.dev and event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_F1:
 		debug_menu.visible = not debug_menu.visible
-	elif event.is_action_pressed("debug_restart"):
+	elif Game.dev and event.is_action_pressed("debug_restart"):
 		Game.new_ranch()
 		get_tree().reload_current_scene()
 	elif event.is_action_pressed("build_mode"):

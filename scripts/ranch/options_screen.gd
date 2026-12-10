@@ -2,6 +2,7 @@ class_name OptionsScreen
 extends MenuScreen
 ## Options: the controls, saving by hand, and starting over. Opened from Manage. A
 ## reset takes two clicks on the same button, so that it is quick but not by accident.
+## A release has only the reset of everything, called "Reset game".
 
 const PAPER := Color("fbe4c4")
 const INK := Color("222034")
@@ -39,6 +40,9 @@ func _ready() -> void:
 	for button: Button in [reset_button, reset_all_button]:
 		button.add_theme_color_override("font_color", DANGER)
 		button.add_theme_color_override("font_hover_color", Color.WHITE)
+	if not Game.dev:
+		reset_button.visible = false
+		reset_all_button.position.y = reset_button.position.y
 	controls_button.pressed.connect(func() -> void:
 		Game.choose_controls(not Game.wasd_controls)
 		_refresh())
@@ -57,8 +61,9 @@ func _draw_sheet() -> void:
 	RanchArt.text(_page, "Options", Vector2(640.0, 77.0), RanchArt.BIG, Color.WHITE, INK)
 	_label("Game", 120.0, Color("37946e"))
 	_label("Start over", 322.0, Color("9a4f50"))
-	_note("Keeps your gems and achievements", 416.0)
-	_note("Erases everything, gems and achievements too", 534.0)
+	if Game.dev:
+		_note("Keeps your gems and achievements", 416.0)
+	_note("Erases everything, gems and achievements too", 534.0 if Game.dev else 416.0)
 
 
 ## A heading with a line under it, across the sheet.
@@ -107,5 +112,5 @@ func _refresh() -> void:
 	save_button.text = "Save now"
 	reset_button.text = "Click again to reset the ranch" if _asked == "ranch" \
 			else "Reset the ranch"
-	reset_all_button.text = "Click again to reset everything" if _asked == "all" \
-			else "Reset everything"
+	var all := "everything" if Game.dev else "game"
+	reset_all_button.text = "Click again to reset %s" % all if _asked == "all" else "Reset %s" % all

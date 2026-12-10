@@ -325,7 +325,7 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	# No restarting or debug keys in a Free Battle.
-	if not is_free_battle():
+	if not is_free_battle() and Game.dev:
 		if event.is_action_pressed("demo_restart"):
 			_restart()
 		elif event.is_action_pressed("debug_enemy_up"):

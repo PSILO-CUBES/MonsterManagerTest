@@ -10,9 +10,11 @@ config_version=5
 
 [application]
 
-config/name="MonsterManagerTest"
+config/name="Monstronium"
 run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+config/use_custom_user_dir.template=true
+config/custom_user_dir_name.template="Monstronium"
 
 [autoload]
 
@@ -27,7 +29,7 @@ window/stretch/mode="canvas_items"
 
 [dotnet]
 
-project/assembly_name="MonsterManagerTest"
+project/assembly_name="Monstronium"
 
 [input]
 

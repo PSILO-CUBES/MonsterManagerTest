@@ -56,11 +56,11 @@ func _run() -> void:
 	var meadow: Dictionary = ChallengeData.CHALLENGES[0]
 	var baby_challenge := {"team": ["pip"]}
 	_check(ChallengeData.fee(baby_challenge) == 15 and ChallengeData.reward(baby_challenge) == 30, "a 1-baby challenge costs 15 and pays 30 (net 15 vs free battle's 5)")
-	_check(ChallengeData.fee(meadow) == 30 and ChallengeData.reward(meadow) == 60, "Meadow Match costs 30 and pays 60 (2x entry fee)")
+	_check(ChallengeData.fee(meadow) == 15 and ChallengeData.reward(meadow) == 30, "Meadow Match costs 15 and pays 30 (2x entry fee)")
 	var said: String = game.win_challenge(meadow)
-	_check(game.money == 90 and game.medals.has("meadow") and "Meadow Medal" in said, "a win pays and gives the medal: " + said)
+	_check(game.money == 60 and game.medals.has("meadow") and "Meadow Medal" in said, "a win pays and gives the medal: " + said)
 	said = game.win_challenge(meadow)
-	_check(game.money == 150 and game.medals.size() == 1 and not "Medal" in said, "a second win pays again but the medal counts once")
+	_check(game.money == 90 and game.medals.size() == 1 and not "Medal" in said, "a second win pays again but the medal counts once")
 
 	# Qualifying: medals from any fight count, and only a qualification raises your rank.
 	_check(ChallengeData.qualify_refusal(0, 1) != "", "qualifying needs 3 medals")

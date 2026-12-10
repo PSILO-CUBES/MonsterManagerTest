@@ -21,7 +21,7 @@ extends RefCounted
 
 const CHALLENGES: Array[Dictionary] = [
 	{"id": "meadow", "name": "Meadow Match", "season": "Spring", "day": 2,
-			"team": ["shroomie"], "training": 0, "medal": "Meadow Medal"},
+			"team": ["pibble"], "training": 0, "medal": "Meadow Medal"},
 	{"id": "puddle", "name": "Puddle Cup", "season": "Spring", "day": 3,
 			"team": ["tidlet", "tidlet"], "training": 0, "medal": "Puddle Medal"},
 	{"id": "gears", "name": "Gear Grinder", "season": "Spring", "day": 6, "rank": 3,
@@ -29,7 +29,7 @@ const CHALLENGES: Array[Dictionary] = [
 	{"id": "halo", "name": "Holy Ground", "season": "Spring", "day": 7, "rank": 4,
 			"team": ["seraph", "holy_snake"], "training": 0.65, "medal": "Halo Medal"},
 	{"id": "slime", "name": "Slime Scramble", "season": "Spring", "day": 5,
-			"team": ["slimie", "slimie", "slimie"], "training": 0.05, "medal": "Slime Medal"},
+			"team": ["gablino", "slimie", "slimie"], "training": 0.05, "medal": "Slime Medal"},
 	{"id": "fluff", "name": "Fluff Parade", "season": "Winter", "day": 5, "rank": 2,
 			"team": ["fluff", "puff"], "training": 0.05, "medal": "Fluff Medal"},
 	{"id": "deep", "name": "Deep Dive", "season": "Spring", "day": 5, "rank": 2,

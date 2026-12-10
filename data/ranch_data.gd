@@ -276,7 +276,7 @@ const FREE_BATTLE_ENEMIES := {
 ## challenge battles.
 const FREE_BATTLE_TEAMS: Array[Array] = [
 	# One opponent: one of each tier up to veteran.
-	["pip"], ["slimie"], ["gablino"], ["embereen"], ["mach"], ["fire_dog"], ["sand_bear"],
+	["fluff"], ["slimie"], ["gablino"], ["embereen"], ["mach"], ["fire_dog"], ["sand_bear"],
 	# Two: each tier, and blends of two.
 	["pip", "tidlet"], ["fluff", "puff"],
 	["gablino", "shroomie"], ["croc", "loko"],

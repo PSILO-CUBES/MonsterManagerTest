@@ -87,6 +87,11 @@ const SAVED: Array[String] = ["ranch_seconds", "time_speed", "money", "medals", 
 		"stock", "upgrades", "modules", "sockets", "gear", "belt", "sleep_bait", "stations",
 		"arena_theme", "champion"]
 
+## True when playing from the editor, false in an exported release: no debug menu or
+## debug keys there, a start menu, and one reset. Set it to false to try the release.
+var dev := OS.is_debug_build()
+## Whether there was a ranch to open when the game started.
+var had_save := false
 ## Off while testing something that must not touch the file.
 var saving := true
 var _since_save := 0.0
@@ -97,8 +102,12 @@ var _review_in := 0.0
 func _ready() -> void:
 	_load_settings()
 	_load_collection()
-	if not load_ranch():
+	had_save = load_ranch()
+	if not had_save:
 		new_ranch()
+		# In a release nothing is written until Play, so that closing the start menu
+		# does not leave a ranch to continue.
+		saving = dev
 	layout_changed.connect(func() -> void: _dirty = true)
 	get_tree().auto_accept_quit = false
 
