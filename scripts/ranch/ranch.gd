@@ -832,7 +832,7 @@ func start_battle(fighters: Array[RaisedMonster], wild: Array, challenge := {}) 
 		return
 	# Both free battles and challenges cost an entry fee, kept whether you win or not.
 	var free := challenge.is_empty()
-	var fee: int = RanchData.free_fee(wild) if free else ChallengeData.fee(challenge)
+	var fee: int = RanchData.entry_fee(wild) if free else ChallengeData.fee(challenge)
 	if Game.money < fee:
 		return
 	if challenge.get("final", -1) == 0:

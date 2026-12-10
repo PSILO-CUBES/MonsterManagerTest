@@ -222,8 +222,8 @@ func _show_opponents() -> void:
 		_heading("%dv%d" % [count, count])
 		for team: Array in teams:
 			var button := TeamButton.new(team, team.map(_seen))
-			button.fee = RanchData.free_fee(team)
-			button.affordable = RanchData.free_fee(team) <= Game.money
+			button.fee = RanchData.entry_fee(team)
+			button.affordable = button.fee <= Game.money
 			button.disabled = not button.affordable
 			button.pressed.connect(_choose_fight.bind(team, {}))
 			opponents.add_child(button)
@@ -290,7 +290,7 @@ func _refresh_picks() -> void:
 	for button: FighterButton in fighters.get_children():
 		button.place = picked.find(button.monster) + 1
 		button.queue_redraw()
-	var fee: int = RanchData.free_fee(fight_team) if fight_challenge.is_empty() else ChallengeData.fee(fight_challenge)
+	var fee: int = RanchData.entry_fee(fight_team) if fight_challenge.is_empty() else ChallengeData.fee(fight_challenge)
 	var broke: bool = fee > Game.money
 	var broken := ChallengeData.team_refusal(fight_challenge, picked) if not fight_challenge.is_empty() else ""
 	next_button.disabled = picked.is_empty() or broke or broken != ""

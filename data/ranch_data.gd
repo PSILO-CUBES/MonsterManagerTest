@@ -311,6 +311,15 @@ static func free_fee(team: Array) -> int:
 	return fee
 
 
+## The Free Battles that cost nothing to enter and still pay, so that spending all your
+## money never leaves you without a way to earn more.
+const NO_FEE_TEAMS: Array[Array] = [["fluff"], ["slimie"]]
+
+
+static func entry_fee(team: Array) -> int:
+	return 0 if NO_FEE_TEAMS.has(team) else free_fee(team)
+
+
 static func free_reward(team: Array) -> int:
 	return roundi(free_fee(team) * FREE_PAYOUT / 5.0) * 5
 
