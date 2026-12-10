@@ -62,16 +62,14 @@ func _run() -> void:
 	said = game.win_challenge(meadow)
 	_check(game.money == 150 and game.medals.size() == 1 and not "Medal" in said, "a second win pays again but the medal counts once")
 
-	# The title match: medals from any fight count.
-	var title := _fight("title_spring")
-	_check(game.challenge_refusal(title) != "", "the title match needs 3 medals: " + game.challenge_refusal(title))
+	# Qualifying: medals from any fight count, and only a qualification raises your rank.
+	_check(ChallengeData.qualify_refusal(0, 1) != "", "qualifying needs 3 medals")
 	game.win_challenge(_fight("puddle"))
 	game.win_challenge(_fight("slime"))
-	_check(game.medals.size() == 3 and game.challenge_refusal(title) == "", "3 medals open it")
-	_check(is_equal_approx(ChallengeData.training_of(title, 0), 0.4) and is_equal_approx(ChallengeData.training_of(title, 1), 0.52), "it gets stronger with rank")
-	said = game.win_challenge(title)
+	_check(game.medals.size() == 3 and game.rank == 0 and ChallengeData.qualify_refusal(0, 3) == "", "3 medals open it")
+	said = game.win_challenge(ChallengeData.QUALIFIERS[0])
 	_check(game.rank == 1 and "Rank up" in said, "winning it raises rank: " + said)
-	_check(game.challenge_refusal(title) == "Needs 7 medals (you have 3)", "the next rank needs 7 in all: " + game.challenge_refusal(title))
+	_check(ChallengeData.qualify_refusal(1, 3) == "Needs 7 medals (you have 3)", "the next rank needs 7 in all")
 	_check(ChallengeData.TITLE_MEDALS == [3, 7, 12, 18, 25] and ChallengeData.MASTER_MEDALS == 35, "3, 4, 5, 6 and 7 more, then 10 more")
 
 	# Fights that wait for a rank, and the master challenge.
@@ -95,7 +93,7 @@ func _run() -> void:
 	for fight in medalled:
 		game.medals[fight["id"]] = true
 	_check(game.challenge_refusal(master) == "", "then it opens")
-	_check(game.challenge_refusal(title) == "You are the top rank", "nothing past the top rank")
+	_check(ChallengeData.qualify_refusal(5, 99) != "" and ChallengeData.final_refusal(5) == "", "past the top rank only the championship is left")
 	game.new_ranch()
 	_check(game.rank == 0 and game.medals.is_empty() and game.money == 30, "a new ranch starts over")
 
@@ -104,7 +102,7 @@ func _run() -> void:
 	var kee = rooks.create_grown({"name": "Keewee", "sprite": "keewee", "species": "keewee", "stage": "rookie", "color": Color.GRAY})
 	var kee2 = rooks.create_grown({"name": "Keewee", "sprite": "keewee", "species": "keewee", "stage": "rookie", "color": Color.GRAY})
 	var no_rules := ChallengeData.CHALLENGES.filter(func(c: Dictionary) -> bool: return not ChallengeData.RULES.has(c["id"]))
-	_check(no_rules.all(func(c: Dictionary) -> bool: return c.get("rank", 0) == 0 or c.get("title", false)), "only the first rank and the title matches have no rules")
+	_check(no_rules.all(func(c: Dictionary) -> bool: return c.get("rank", 0) == 0), "only the first rank has no rules")
 	_check(ChallengeData.RULES.size() == 24 and ChallengeData.RULES.keys().all(func(id: String) -> bool: return ChallengeData.CHALLENGES.any(func(c: Dictionary) -> bool: return c["id"] == id)), "24 fights have rules, all real")
 	var snow := _fight("snow")
 	_check(ChallengeData.rule_line(snow) == "Bring only 1" and ChallengeData.team_limit(snow, 3) == 1 and ChallengeData.team_limit(_fight("meadow"), 3) == 3, "a 1v3 takes only one")
@@ -180,7 +178,7 @@ func _run() -> void:
 	menu.picked.assign([game.monsters.filter(func(m) -> bool: return m.hatched)[0]])
 	menu._show_opponents()
 	await _frames(3)
-	_check(menu.opponents.get_child_count() == 1 and menu.opponents.get_child(0).text.begins_with("Meadow Match"), "today's challenges are listed")
+	_check(menu.opponents.get_child_count() == 1 and menu.opponents.get_child(0).challenge["name"] == "Meadow Match", "today's challenges are listed")
 	game.ranch_seconds = 1.0
 	menu._show_opponents()
 	await _frames(3)

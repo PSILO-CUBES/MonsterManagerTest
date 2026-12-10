@@ -25,7 +25,8 @@ func think(me: Monster, delta: float) -> void:
 	var to := target.position - me.position
 	var distance := to.length()
 	var direction := to.normalized()
-	var reach: float = me.basic_attack()["range"]
+	# How far away it can hit: a thrown cloud goes further than it is wide.
+	var reach: float = AttackShape.reach(me.basic_attack())
 
 	if me.is_guarding():
 		me.move_intent = direction if distance > Monster.RADIUS * 2.0 else Vector2.ZERO
@@ -43,7 +44,7 @@ func think(me: Monster, delta: float) -> void:
 			return
 	if _cooldown <= 0.0 and me.attack_ready() and distance <= reach * 0.85:
 		if me.try_attack(direction):
-			_cooldown = randf_range(0.5, 1.1) * me.recovery_scale
+			_cooldown = randf_range(0.5, 1.1) * minf(me.recovery_scale, 1.0)
 			_strafe = -_strafe
 			print("[%s] winds up %s at %s" % [me.display_name, me.attack["id"], target.display_name])
 		return

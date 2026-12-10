@@ -11,13 +11,19 @@ signal challenge_chosen(fighters: Array[RaisedMonster], challenge: Dictionary)
 enum Step { PYRAMID, OPPONENTS, FIGHTERS }
 
 ## The most monsters you can bring, and the most opponents a fight has.
+const ChallengeCard := preload("res://scripts/ranch/challenge_card.gd")
+const LeagueCard := preload("res://scripts/ranch/league_card.gd")
 const TEAM_LIMIT := 3
-const STEP_NAMES: Array[String] = ["Battles", "Fight", "Team"]
+## The steps after picking the kind of battle on the pyramid.
+const STEP_NAMES: Array[String] = ["Fight", "Team"]
 
 var pyramid := Pyramid.new(RanchData.BATTLE_MODES)
 var step := Step.PYRAMID
 ## The face of the pyramid that was chosen.
 var mode := 0
+## In the league, which of its two kinds of fight is open: "qualify", "final" or "" for
+## neither yet.
+var league_pick := ""
 ## Your monsters picked so far, in the order picked. You start in control of the
 ## first.
 var picked: Array[RaisedMonster] = []
@@ -89,7 +95,8 @@ func _ready() -> void:
 	_add_control_choice()
 
 
-## The steps along the top: Battles, Fight, Team. The ones behind you take you back.
+## The steps along the top: Fight, Team. The one you are on is lit, and the one behind
+## you takes you back. The pyramid is left with Back.
 func _add_steps() -> void:
 	var left := 640.0 - (STEP_NAMES.size() * 156.0 - 6.0) / 2.0
 	for i in STEP_NAMES.size():
@@ -98,18 +105,15 @@ func _add_steps() -> void:
 		button.position = Vector2(left + i * 156.0, 68.0)
 		button.size = Vector2(150.0, 36.0)
 		button.focus_mode = Control.FOCUS_NONE
+		button.toggle_mode = true
 		button.pressed.connect(_go_to.bind(i))
 		_screen.add_child(button)
 		step_buttons.append(button)
 
 
-## A step along the top was clicked: only the ones behind this one work.
+## A step along the top was clicked: only the one behind this one does anything.
 func _go_to(index: int) -> void:
-	if index >= int(step):
-		return
-	if index == Step.PYRAMID:
-		_show_pyramid()
-	else:
+	if index + 1 < int(step):
 		_show_opponents()
 
 
@@ -152,7 +156,10 @@ func open() -> void:
 	visible = true
 	picked.clear()
 	(wasd_button if Game.wasd_controls else moba_button).button_pressed = true
-	pyramid.turn_to(0)
+	# It opens on the league when there is a fight to take there.
+	var league := _league_face()
+	pyramid.calling = league if Game.league_ready() else -1
+	pyramid.turn_to(maxi(pyramid.calling, 0))
 	_show_pyramid()
 
 
@@ -163,7 +170,11 @@ func back() -> void:
 		Step.FIGHTERS:
 			_show_opponents()
 		Step.OPPONENTS:
-			_show_pyramid()
+			if league_pick != "":
+				league_pick = ""
+				_show_opponents()
+			else:
+				_show_pyramid()
 		Step.PYRAMID:
 			close()
 
@@ -175,6 +186,12 @@ func _process(_delta: float) -> void:
 	_caption.text = RanchData.BATTLE_MODES[index]["about"]
 
 
+func _league_face() -> int:
+	for i in RanchData.BATTLE_MODES.size():
+		if RanchData.BATTLE_MODES[i].get("league", false):
+			return i
+	return -1
+
 func _show_pyramid() -> void:
 	_show_step(Step.PYRAMID, "Battles")
 	_caption.text = RanchData.BATTLE_MODES[pyramid.front]["about"]
@@ -183,6 +200,7 @@ func _show_pyramid() -> void:
 func _choose_mode(index: int) -> void:
 	if RanchData.BATTLE_MODES[index]["open"]:
 		mode = index
+		league_pick = ""
 		_show_opponents()
 
 
@@ -192,6 +210,9 @@ func _show_opponents() -> void:
 	_clear(opponents)
 	if RanchData.BATTLE_MODES[mode].get("challenges", false):
 		_show_challenges()
+		return
+	if RanchData.BATTLE_MODES[mode].get("league", false):
+		_show_league()
 		return
 	for count in range(1, TEAM_LIMIT + 1):
 		var teams: Array = RanchData.FREE_BATTLE_TEAMS.filter(func(team: Array) -> bool:
@@ -305,8 +326,12 @@ func _show_step(new_step: Step, title: String) -> void:
 	_opponent_scroll.visible = opponents.visible
 	for i in step_buttons.size():
 		step_buttons[i].visible = step != Step.PYRAMID
-		# Only the steps behind this one are open to click.
-		step_buttons[i].disabled = i >= int(step)
+		# Button 0 is the step after the pyramid. The one you are on is lit and takes
+		# no clicks; the ones still ahead are greyed.
+		var here := i + 1 == int(step)
+		step_buttons[i].set_pressed_no_signal(here)
+		step_buttons[i].disabled = i + 1 > int(step)
+		step_buttons[i].mouse_filter = Control.MOUSE_FILTER_IGNORE if here else Control.MOUSE_FILTER_STOP
 
 
 func _clear(cards: Container) -> void:
@@ -321,28 +346,62 @@ func _show_challenges() -> void:
 	var held := Game.challenges_today()
 	for challenge in held:
 		var entry := ChallengeData.fee(challenge)
-		var payout := ChallengeData.reward(challenge)
 		var refusal := Game.challenge_refusal(challenge)
 		if refusal == "" and Game.money < entry:
 			refusal = "Needs %d credits" % entry
-		var button := Button.new()
-		button.custom_minimum_size = Vector2(330.0, 220.0)
-		button.focus_mode = Control.FOCUS_NONE
-		var enemies: Array = challenge["team"].map(func(id: String) -> String: return id.capitalize())
-		var lines := [challenge["name"], ", ".join(enemies), "Entry %d  |  Win %d credits" % [entry, payout]]
-		if ChallengeData.rule_line(challenge) != "":
-			lines.append(ChallengeData.rule_line(challenge))
-		if challenge.has("medal"):
-			lines.append("%s%s" % [challenge["medal"], " (won)" if Game.medals.has(challenge["id"]) else ""])
-		if challenge.get("title", false):
-			lines.append("Win to rank up")
-		if challenge.get("hard", false):
-			lines.append("Very hard")
-		if refusal != "":
-			lines.append(refusal)
-		button.text = "\n".join(lines)
-		button.disabled = refusal != ""
+		var button := ChallengeCard.new(challenge, refusal)
 		button.pressed.connect(_choose_fight.bind(challenge["team"], challenge))
 		opponents.add_child(button)
 	_caption.text = "Click a fight to start it." if not held.is_empty() \
 			else "No challenge battles today. The calendar (C) shows when they are held."
+
+
+## The league: first the two kinds of fight, each open only when there is one to take,
+## and after picking one, the fight itself.
+func _show_league() -> void:
+	var rank := Game.effective_rank()
+	_title.text = "Champion of the league" if Game.champion else "The league"
+	if league_pick == "qualify":
+		var next: Dictionary = ChallengeData.QUALIFIERS[mini(rank, ChallengeData.QUALIFIERS.size() - 1)]
+		_title.text = next["name"]
+		_heading("Win to reach rank %d   |   %d credits" % [rank + 1, ChallengeData.reward(next)])
+		_league_fight(next)
+		_caption.text = "Click the fight to choose your team."
+		return
+	if league_pick == "final":
+		var finals := ChallengeData.FINALS
+		_title.text = "Championship"
+		_heading("%d fights back to back, with the HP you have left. The first:" % finals.size())
+		_league_fight(finals[0])
+		_caption.text = "Then " + ", then ".join(finals.slice(1).map(
+				func(fight: Dictionary) -> String: return _names(fight["team"])))
+		return
+	_league_card("Qualification Battle", LeagueCard.MEDAL, "qualify", ChallengeData.qualify_refusal(rank, Game.medals.size()))
+	_league_card("Championship Battle", LeagueCard.TROPHY, "final", ChallengeData.final_refusal(rank))
+	_caption.text = "Qualifications passed: %d of %d.   Medals: %d." % [
+			mini(rank, ChallengeData.QUALIFIERS.size()), ChallengeData.QUALIFIERS.size(), Game.medals.size()]
+
+
+## One of the two choices, greyed out with the reason while there is nothing to take.
+func _league_card(title: String, rows: Array[String], pick: String, refusal: String) -> void:
+	var button := LeagueCard.new(title, rows, refusal)
+	button.pressed.connect(func() -> void:
+		league_pick = pick
+		_show_opponents())
+	opponents.add_child(button)
+
+
+## The card of a league fight, as a free battle's.
+func _league_fight(fight: Dictionary) -> void:
+	var team: Array = fight["team"]
+	var button := TeamButton.new(team, team.map(_seen))
+	button.fee = ChallengeData.fee(fight)
+	button.affordable = button.fee <= Game.money
+	button.disabled = not button.affordable
+	button.pressed.connect(_choose_fight.bind(team, fight))
+	opponents.add_child(button)
+
+
+func _names(team: Array) -> String:
+	return ", ".join(team.map(func(id: String) -> String:
+		return MonsterData.MONSTERS[id]["name"] if _seen(id) else "???"))

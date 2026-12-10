@@ -46,6 +46,8 @@ var time_speed := 1
 ## your trainer rank.
 var money := 0
 var medals := {}
+## Whether you have won the championship.
+var champion := false
 var rank := 0:
 	set(value):
 		rank = value
@@ -83,7 +85,7 @@ const SAVE_EVERY := 10.0
 ## already do) and it is kept. One an older save lacks keeps its start value.
 const SAVED: Array[String] = ["ranch_seconds", "time_speed", "money", "medals", "rank", "tracked", "owned",
 		"stock", "upgrades", "modules", "sockets", "gear", "belt", "sleep_bait", "stations",
-		"arena_theme"]
+		"arena_theme", "champion"]
 
 ## Off while testing something that must not touch the file.
 var saving := true
@@ -164,6 +166,7 @@ func new_ranch() -> void:
 	medals.clear()
 	tracked.clear()
 	rank = 0
+	champion = false
 	owned.assign(RanchData.START_STATIONS.keys())
 	stock = RanchData.START_STOCK.duplicate()
 	modules.clear()
@@ -432,6 +435,15 @@ func refresh_rank() -> void:
 func challenges_today() -> Array[Dictionary]:
 	var current := effective_rank()
 	return ChallengeData.on(day()).filter(func(c: Dictionary) -> bool: return not ChallengeData.hidden(c, current))
+
+
+## Whether a league fight is waiting for you: a qualification, or the championship you
+## have yet to win.
+func league_ready() -> bool:
+	var current := effective_rank()
+	if ChallengeData.qualify_refusal(current, medals.size()) == "":
+		return true
+	return ChallengeData.final_refusal(current) == "" and not champion
 
 
 ## Why a challenge cannot be entered, or "" if it can.
@@ -721,6 +733,8 @@ func achievement_met(id: String) -> bool:
 			return medals.size() >= 5
 		"rank_up":
 			return rank >= 1
+		"champion":
+			return champion
 		"dex_25":
 			return evolution_seen.size() >= 25
 		"dex_50":
@@ -863,9 +877,13 @@ func win_challenge(challenge: Dictionary) -> String:
 	var payout := ChallengeData.reward(challenge)
 	money += payout
 	var got := "%d credits" % payout
-	if challenge.get("title", false):
-		rank += 1
+	if challenge.get("qualify", false):
+		rank = mini(rank + 1, ChallengeData.QUALIFIERS.size())
 		return "%s. Rank up!" % got
+	if challenge.get("final", -1) == ChallengeData.FINALS.size() - 1:
+		champion = true
+		achieve("champion")
+		return "You are the champion!"
 	if challenge.has("medal") and not medals.has(challenge["id"]):
 		medals[challenge["id"]] = true
 		got += " and the %s" % challenge["medal"]

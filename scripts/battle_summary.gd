@@ -98,7 +98,7 @@ func _has_medal() -> bool:
 
 
 func _has_rank_up() -> bool:
-	return _arena != null and _won and _arena.rank_up_to > 0
+	return _arena != null and _won and (_arena.rank_up_to > 0 or _arena.champion)
 
 
 ## How many slots the case has: the medals the next rank asks for, and no more.
@@ -284,17 +284,17 @@ func _draw_case() -> void:
 		draw_circle(_slot_at(target), _slot_radius() + 10.0 * (1.0 - _flash), Color(1, 1, 1, _flash * 0.6))
 
 
-## A title match won: a line in the case row, and a sheet over the stats with all it opens.
+## A qualification or the championship won: a line in the case row, and a sheet over the stats with all it opens.
 func _draw_rank_up() -> void:
 	var box := _case_rect()
 	RanchArt.panel(self, box, Color("4d3a2a"), Color("2b2018"))
 	var a := _rank_a
-	RanchArt.text(self, "RANK UP!   Rank %d" % _arena.rank_up_to, box.get_center() + Vector2(0.0, 8.0),
+	RanchArt.text(self, "CHAMPION!" if _arena.champion else "RANK UP!   Rank %d" % _arena.rank_up_to, box.get_center() + Vector2(0.0, 8.0),
 			RanchArt.BIG, Color(0.88, 0.69, 0.19, a), Color(0, 0, 0, a))
 	var sheet := Rect2(SHEET.position + Vector2(24.0, 84.0), Vector2(SHEET.size.x - 48.0, SHEET.size.y - 108.0))
 	RanchArt.panel(self, sheet, Color(0.91, 0.86, 0.76, a), Color(0.56, 0.48, 0.34, a))
 	var y := sheet.position.y + 34.0
-	RanchArt.text(self, "Rank %d" % _arena.rank_up_to, Vector2(sheet.get_center().x, y), RanchArt.BIG,
+	RanchArt.text(self, "Champion of the league" if _arena.champion else "Rank %d" % _arena.rank_up_to, Vector2(sheet.get_center().x, y), RanchArt.BIG,
 			Color(0.55, 0.29, 0.14, a))
 	y += 40.0
 	for line in _arena.rank_up_lines:

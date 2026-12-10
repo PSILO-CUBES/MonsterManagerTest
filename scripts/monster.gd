@@ -204,7 +204,8 @@ func set_strength(factor: float) -> void:
 	for key in base_stats:
 		var scale_by := factor if key in MonsterData.SCALED_STATS else 1.0
 		stats[key] = base_stats[key] * scale_by
-	max_hp = roundf(MonsterData.effective_hp(stats["hp"]))
+	max_hp = roundf(MonsterData.effective_hp(stats["hp"])
+			* (MonsterData.BABY_HP if monster_id in MonsterData.BABIES else 1.0))
 	hp = max_hp * hp_fraction
 	max_mp = stats["mp"]
 	mp = minf(mp, max_mp)
@@ -321,7 +322,7 @@ func try_attack(direction: Vector2) -> bool:
 	_start_attack(_basic_id(), false, direction)
 	if attack.has("alternate"):
 		_second_head = not _second_head
-	_attack_cooldown = attack.get("cooldown", 0.0)
+	_attack_cooldown = MonsterData.auto_wait_for(attack, recovery_scale)
 	_spend_stamina()
 	return true
 
@@ -805,7 +806,7 @@ func _update_timers(delta: float) -> void:
 	if _regen_wait > 0.0:
 		_regen_wait -= delta
 	elif state == State.FREE or state == State.STAGGER:
-		stamina = minf(max_stamina, stamina + MonsterData.STAMINA_REGEN_PER_SECOND / recovery_scale * delta)
+		stamina = minf(max_stamina, stamina + MonsterData.STAMINA_REGEN_PER_SECOND / minf(recovery_scale, 1.0) * delta)
 	if tired and stamina >= max_stamina * MonsterData.TIRED_RECOVER_FRACTION:
 		tired = false
 		print("[%s] recovered" % display_name)

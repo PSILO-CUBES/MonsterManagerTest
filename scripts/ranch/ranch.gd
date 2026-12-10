@@ -910,13 +910,18 @@ func _prepare_rewards(challenge: Dictionary) -> void:
 	if challenge.has("medal") and not Game.medals.has(challenge["id"]):
 		battle.medal_id = challenge["id"]
 		battle.medal_name = challenge["medal"]
-	if not challenge.get("title", false):
+	if challenge.get("final", -1) == ChallengeData.FINALS.size() - 1:
+		battle.champion = true
+		battle.rank_up_lines.assign(["You won all %d championship fights." % ChallengeData.FINALS.size(),
+				"You have finished the game!", "Your ranch carries on."])
+		return
+	if not challenge.get("qualify", false):
 		return
 	var next := rank + 1
 	battle.rank_up_to = next
 	var fights: Array[String] = []
 	for fight: Dictionary in ChallengeData.CHALLENGES:
-		if fight.get("rank", 0) == next and not fight.get("title", false):
+		if fight.get("rank", 0) == next:
 			fights.append(fight["name"])
 	var places: Array[String] = []
 	for place: Dictionary in HuntData.NODES.values():
@@ -938,12 +943,16 @@ func _prepare_rewards(challenge: Dictionary) -> void:
 		if not entry[1].is_empty():
 			battle.rank_up_lines.append("%s: %s" % [entry[0], ", ".join(entry[1])])
 	if battle.rank_up_lines.is_empty():
-		battle.rank_up_lines.append("Title matches get harder")
+		battle.rank_up_lines.append("Harder fights ahead")
 	var columns := RanchData.GROWTH_RANKS.count(next)
 	if columns > 0:
 		battle.rank_up_lines.append("Ranch: %d new cells" % (columns * RanchData.ROWS))
-	var goal := ChallengeData.TITLE_MEDALS[next] if next < ChallengeData.TITLE_MEDALS.size() else ChallengeData.MASTER_MEDALS
-	battle.rank_up_lines.append("Next goal: %d medals" % goal)
+	if next >= ChallengeData.QUALIFIERS.size():
+		battle.rank_up_lines.append("The Championship is open")
+	elif Game.medals.size() >= ChallengeData.TITLE_MEDALS[next]:
+		battle.rank_up_lines.append("You have the medals to qualify again")
+	else:
+		battle.rank_up_lines.append("Next qualification: %d medals" % ChallengeData.TITLE_MEDALS[next])
 
 
 func _finish_battle(won: bool) -> void:
@@ -955,9 +964,17 @@ func _finish_battle(won: bool) -> void:
 	if won and _free_reward > 0:
 		Game.money += _free_reward
 	_free_reward = 0
+	# In the championship the next fight follows at once, for those still standing.
+	var final: int = _challenge.get("final", -1)
+	var standing: Array[RaisedMonster] = []
+	standing.assign(battle.challengers.filter(func(m: RaisedMonster) -> bool: return m.battle_refusal() == ""))
 	_challenge = {}
 	battle.queue_free()
 	battle = null
+	if won and final >= 0 and final + 1 < ChallengeData.FINALS.size() and not standing.is_empty():
+		var after: Dictionary = ChallengeData.FINALS[final + 1]
+		start_battle(standing, after["team"], after)
+		return
 	_show_ranch(true)
 
 

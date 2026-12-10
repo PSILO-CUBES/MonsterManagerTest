@@ -12,7 +12,8 @@ extends RefCounted
 ##   rank          the rank you need to enter it, if it is not open from the start
 ##   rare          the medal is a rare one
 ##   hard          too strong for a first year: shown, but you will lose it then
-##   title         a title match: needs medals, and winning it raises your rank
+##   qualify       a league qualification fight (QUALIFIERS), which raises your rank
+##   final         a championship fight (FINALS), by its place in the run, from 0
 ##   master        the master challenge: needs the top rank and a pile of medals
 ## Veterans are the late-game goal; legends only turn up in five places here (the temple, the
 ## ascent and the master challenge), as the league tier above them.
@@ -37,8 +38,6 @@ const CHALLENGES: Array[Dictionary] = [
 			"team": ["birdman", "veil_spirit", "needle_wyrm"], "training": 0.8, "medal": "Wind Medal"},
 	{"id": "pibble", "name": "Pibble Pit", "season": "Summer", "day": 5, "rank": 1,
 			"team": ["pibble", "gablino"], "training": 0.1, "medal": "Pibble Medal"},
-	{"id": "title_spring", "name": "Title Match", "season": "Spring", "day": 8, "title": true,
-			"team": ["gablino", "gablino", "shroomie"], "training": 0.4},
 	{"id": "gauntlet", "name": "Iron Gauntlet", "season": "Summer", "day": 4, "rank": 2, "hard": true,
 			"team": ["gablino", "gablino", "shroomie"], "training": 1, "medal": "Iron Medal"},
 	{"id": "sand", "name": "Sand Sprint", "season": "Summer", "day": 1,
@@ -57,8 +56,6 @@ const CHALLENGES: Array[Dictionary] = [
 			"team": ["twin_dog", "ferret"], "training": 0.7, "medal": "Fang Medal"},
 	{"id": "ember", "name": "Ember Duel", "season": "Summer", "day": 2, "rank": 1,
 			"team": ["embereen"], "training": 0.25, "medal": "Ember Medal"},
-	{"id": "title_summer", "name": "Title Match", "season": "Summer", "day": 8, "title": true,
-			"team": ["gablino", "gablino", "shroomie"], "training": 0.4},
 	{"id": "harvest", "name": "Harvest Duel", "season": "Autumn", "day": 2,
 			"team": ["gablino", "shroomie"], "training": 0.2, "medal": "Harvest Medal"},
 	{"id": "spore", "name": "Mushroom March", "season": "Winter", "day": 6, "rank": 2,
@@ -77,8 +74,6 @@ const CHALLENGES: Array[Dictionary] = [
 			"team": ["yaldabaoth", "twin_dog", "sand_bear"], "training": 0.95, "medal": "Savage Medal"},
 	{"id": "tide", "name": "Sealeon Splash", "season": "Autumn", "day": 4, "rank": 1,
 			"team": ["sealeon", "tidlet", "tidlet"], "training": 0.35, "medal": "Tide Medal"},
-	{"id": "title_autumn", "name": "Title Match", "season": "Autumn", "day": 8, "title": true,
-			"team": ["gablino", "gablino", "shroomie"], "training": 0.4},
 	{"id": "frost", "name": "Frost Fight", "season": "Winter", "day": 1,
 			"team": ["maaph", "lopper"], "training": 0.3, "medal": "Frost Medal"},
 	{"id": "moon", "name": "Lunar Lullaby", "season": "Winter", "day": 2,
@@ -97,8 +92,6 @@ const CHALLENGES: Array[Dictionary] = [
 			"team": ["croc", "luna", "sealeon"], "training": 0.6, "medal": "Rare Medal"},
 	{"id": "master", "name": "Master Challenge", "season": "Winter", "day": 7, "rank": 5, "rare": true, "master": true,
 			"team": ["phoenix", "serpent", "baboon"], "training": 1, "medal": "Master Medal"},
-	{"id": "title_winter", "name": "Title Match", "season": "Winter", "day": 8, "title": true,
-			"team": ["gablino", "gablino", "shroomie"], "training": 0.4},
 ]
 
 ## Challenges cost 3x the Free Battle fee for the same team and pay back twice
@@ -108,20 +101,63 @@ const CHALLENGE_PAYOUT := 2
 
 
 static func fee(challenge: Dictionary) -> int:
+	if challenge.has("final"):
+		return 0
 	return RanchData.free_fee(challenge["team"]) * CHALLENGE_FEE_SCALE
 
 
 static func reward(challenge: Dictionary) -> int:
 	return fee(challenge) * CHALLENGE_PAYOUT
 
-## The medals in all you need to enter a title match, by your rank now: 3 for the first
-## rank, then 4 more for the next, and so on (5, 6 and 7 more). At the last rank there is
-## nothing more to win but the master challenge.
+## The medals in all you need for the next qualification, by your rank now: 3 for the first
+## rank, then 4 more for the next, and so on (5, 6 and 7 more).
 const TITLE_MEDALS: Array[int] = [3, 7, 12, 18, 25]
 ## The medals in all for the master challenge: 10 more than the last rank.
 const MASTER_MEDALS := 35
-## Each rank makes a title match this much better trained.
-const TITLE_TRAINING_PER_RANK := 0.12
+
+
+# --- The league -------------------------------------------------------------
+
+## The qualification fights, one for each rank, in order. You may take the next one on any
+## day once you have its TITLE_MEDALS; medals won early are kept, but never raise your rank
+## by themselves. Teams and training are placeholders.
+const QUALIFIERS: Array[Dictionary] = [
+	{"id": "qualify_1", "name": "Qualification 1", "qualify": true,
+			"team": ["helmer", "shellter", "croc"], "training": 0.4},
+	{"id": "qualify_2", "name": "Qualification 2", "qualify": true,
+			"team": ["snoobb", "luna", "skopt"], "training": 0.55},
+	{"id": "qualify_3", "name": "Qualification 3", "qualify": true,
+			"team": ["crasher", "fire_cannonier", "seraph"], "training": 0.65},
+	{"id": "qualify_4", "name": "Qualification 4", "qualify": true,
+			"team": ["holy_snake", "prophecy", "bell_warden"], "training": 0.8},
+	{"id": "qualify_5", "name": "Qualification 5", "qualify": true,
+			"team": ["gold_ox", "birdman", "yaldabaoth"], "training": 0.95},
+]
+## The championship: fought back to back, with the HP you have left, once you have passed
+## every qualification. Winning the last makes you champion. No fee and no credits.
+const FINALS: Array[Dictionary] = [
+	{"id": "final_1", "name": "Championship 1 of 3", "final": 0,
+			"team": ["spirit_fox", "veil_spirit", "needle_wyrm"], "training": 1},
+	{"id": "final_2", "name": "Championship 2 of 3", "final": 1,
+			"team": ["phoenix", "sleeping_guardian", "sand_bear"], "training": 1},
+	{"id": "final_3", "name": "Championship Final", "final": 2,
+			"team": ["temple_cat", "jackal_beast", "birdman"], "training": 1},
+]
+
+
+## Why you cannot take the next qualification now, or "" if you can.
+static func qualify_refusal(rank: int, medals: int) -> String:
+	if rank >= QUALIFIERS.size():
+		return "You have passed them all"
+	if medals < TITLE_MEDALS[rank]:
+		return "Needs %d medals (you have %d)" % [TITLE_MEDALS[rank], medals]
+	return ""
+
+
+static func final_refusal(rank: int) -> String:
+	if rank < QUALIFIERS.size():
+		return "Pass all %d qualifications (%d so far)" % [QUALIFIERS.size(), rank]
+	return ""
 
 
 ## The challenges held on a day, counted from 1.
@@ -144,9 +180,8 @@ static func in_season(season: String) -> Array[Dictionary]:
 	return held
 
 
-static func training_of(challenge: Dictionary, rank: int) -> float:
-	var extra := TITLE_TRAINING_PER_RANK * rank if challenge.get("title", false) else 0.0
-	return minf(1.0, challenge["training"] + extra)
+static func training_of(challenge: Dictionary, _rank: int) -> float:
+	return challenge["training"]
 
 
 ## Whether it is kept out of sight: one that waits for a rank you do not have yet.
@@ -157,7 +192,7 @@ static func hidden(challenge: Dictionary, rank: int) -> bool:
 ## What you may bring to a fight, by its id. The early ones (rank 0) have none: just beat
 ## them. Rank 1 gets very easy ones, rank 2 one that asks for a little, and from rank 3 you
 ## need a build, or a monster strong enough to fight three on its own; rank 4 is harder
-## and rank 5 asks for a good build and strong monsters. Title matches have none.
+## and rank 5 asks for a good build and strong monsters. League fights have none.
 ##   max N                  bring at most N monsters
 ##   tier / tier_max / tier_min   only that tier, that tier or weaker, that tier or stronger
 ##   stat, min, each        each (or, if "each" is false, at least one) has that stat that high
@@ -260,10 +295,4 @@ static func refusal(challenge: Dictionary, rank: int, medals: int) -> String:
 		if medals < MASTER_MEDALS:
 			return "Needs %d medals (you have %d)" % [MASTER_MEDALS, medals]
 		return ""
-	if not challenge.get("title", false):
-		return ""
-	if rank >= TITLE_MEDALS.size():
-		return "You are the top rank"
-	if medals < TITLE_MEDALS[rank]:
-		return "Needs %d medals (you have %d)" % [TITLE_MEDALS[rank], medals]
 	return ""

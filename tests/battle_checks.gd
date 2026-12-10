@@ -45,7 +45,7 @@ func _start(ranch, wasd: bool) -> void:
 	var ones: Array = menu.opponents.get_children().filter(func(n) -> bool: return n is TeamButton and n.team.size() == 1)
 	await _pick_fight(menu, ones[0])
 	_check(menu.limit == 1 and menu.picked.size() == 1, "a 1 on 1 fight takes only one, the picks are cut")
-	await _press(menu.step_buttons[1])
+	await _press(menu.step_buttons[0])
 	_check(menu.step == 1, "the steps along the top go back")
 	threes = menu.opponents.get_children().filter(func(n) -> bool: return n is TeamButton and n.team.size() == 3)
 	await _pick_fight(menu, threes[0])

@@ -151,6 +151,7 @@ func _shots_fly(data, middle: Vector2) -> void:
 	_check(behind.hp == behind.max_hp and arena.shots.is_empty(), "only the first one it touches")
 	_check(absf(sealeon.mp - sealeon.max_mp * data.MP_SHARE_PER_HIT) < 0.01, "a hit gives MP")
 	await _frames(30)
+	sealeon._attack_cooldown = 0.0
 	_check(sealeon.try_attack(Vector2.LEFT) and not sealeon.try_attack(Vector2.LEFT), "it shoots again")
 	await _frames(35)
 	_check(sealeon.state == 0 and not sealeon.try_attack(Vector2.LEFT), "but has to wait before the next")
@@ -170,6 +171,7 @@ func _shots_fly(data, middle: Vector2) -> void:
 	await _frames(60)
 	_check(dodger.hp == dodger.max_hp, "a dodged shot does nothing")
 	await _frames(60)
+	brainy._attack_cooldown = 0.0
 	brainy.try_attack(Vector2.RIGHT)
 	await _frames(80)
 	_check(dodger.hp < dodger.max_hp, "one that is not dodged does")

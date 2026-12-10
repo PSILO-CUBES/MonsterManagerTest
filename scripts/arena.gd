@@ -80,6 +80,8 @@ var medals_before: Array = []
 ## the rank you reach and what it opens.
 var medals_needed := 0
 var rank_up_to := 0
+## Winning this one makes you champion.
+var champion := false
 ## One line for each thing it opens, such as "Fights: A, B", and the next goal.
 var rank_up_lines: Array[String] = []
 ## A key of ThemeData.THEMES. Set it before the arena is added.

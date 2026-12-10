@@ -245,8 +245,8 @@ const BATTLE_MODES := [
 			"about": "Free Battle: 1v1, 2v2 or 3v3 against wild monsters."},
 	{"name": ["Challenge", "Battle"], "color": "5b6ee1", "open": true, "challenges": true,
 			"about": "Challenge Battle: set fights on set days. Check the calendar (C)."},
-	{"name": ["League", "Battle"], "color": "ac3232", "open": false,
-			"about": "League Battle: not open yet."},
+	{"name": ["League", "Battle"], "color": "ac3232", "open": true, "league": true,
+			"about": "League Battle: qualify to rank up, then win the championship."},
 	{"name": ["???"], "color": "76687e", "open": false, "about": "???"},
 ]
 ## The wild monsters of a Free Battle (ids in monster_data.gd), each with its
@@ -268,7 +268,8 @@ const FREE_BATTLE_ENEMIES := {
 	"meggstic": "meggstic", "ice_mage": "ice_mage", "snow_fox": "snow_fox", "bell_warden": "bell_warden",
 	"skopt": "skopt", "helmer": "helmer", "chubby": "chubby", "mourner": "mourner",
 	"phoenix": "phoenix", "falcon_god": "falcon_god", "serpent": "serpent", "baboon": "baboon",
-	"spirit_monk": "spirit_monk",
+	"spirit_monk": "spirit_monk", "shellter": "shellter", "snoobb": "snoobb", "crasher": "crasher",
+	"prophecy": "prophecy", "yaldabaoth": "yaldabaoth",
 }
 ## The teams you can choose to fight in a Free Battle, each a list of ids from
 ## FREE_BATTLE_ENEMIES. You bring as many monsters as the team has (up to three). They run

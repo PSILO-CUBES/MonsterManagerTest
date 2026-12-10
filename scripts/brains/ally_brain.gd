@@ -66,7 +66,7 @@ func think(me: Monster, delta: float) -> void:
 	# A healing pulse is also worth it for a hurt teammate close by.
 	if me.special_ready() and me.special_attack().has("heal") and not me.special_attack().has("mines"):
 		use_special = use_special or _hurt_friend_near(me)
-	if use_special or distance <= me.basic_attack()["range"] * 0.95:
+	if use_special or distance <= AttackShape.reach(me.basic_attack()) * 0.95:
 		_attack_wait += delta
 		_waiting = true
 		if _attack_wait >= delay * 0.6:
@@ -76,7 +76,7 @@ func think(me: Monster, delta: float) -> void:
 			if acted:
 				_attack_wait = 0.0
 				return
-		if me.is_ranged() and distance < me.basic_attack()["range"] * KEEP_AWAY:
+		if me.is_ranged() and distance < AttackShape.reach(me.basic_attack()) * KEEP_AWAY:
 			me.move_intent = retreat(me, target.position)
 	else:
 		_attack_wait = 0.0

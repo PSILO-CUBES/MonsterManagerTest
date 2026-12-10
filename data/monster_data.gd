@@ -945,6 +945,13 @@ const HP_POWER := 0.6
 const HP_REF := 40.0
 
 
+## Babies go into a fight with this share of the HP their stat would give, so that their
+## fights do not drag.
+const BABY_HP := 0.75
+const BABIES: Array[String] = ["pip", "tidlet", "slimie", "puff", "glow", "lizard", "redhorn", "pibble",
+		"gold_rat", "fluff", "egg"]
+
+
 static func effective_hp(hp: float) -> float:
 	var scale: float = RanchData.POTENTIAL_SCALE["hp"]
 	var points := effective(hp / scale) * scale
@@ -959,6 +966,23 @@ const SPEED_COOLDOWN := 0.8
 ## Multiplier on cooldowns: speed 10 = 1.0, speed 100 = 0.16.
 static func recovery_scale_for(speed_stat: float) -> float:
 	return pow(10.0 / maxf(effective(speed_stat), 1.0), SPEED_COOLDOWN)
+
+
+## At speed 10 the rest after a basic attack, on top of the time it takes to do.
+const AUTO_GAP := 0.7
+
+
+## Seconds from the start of a basic attack to the next: longer for a slower attack,
+## follow-ups included, and shorter the more speed. Around speed 40 there is next to no
+## rest left.
+static func auto_wait_for(attack: Dictionary, recovery_scale: float) -> float:
+	var takes := 0.0
+	var part := attack
+	while not part.is_empty():
+		takes += part["windup"] + part["strike"] + part["recover"]
+		part = ATTACKS.get(part.get("then", ""), {})
+	# Below speed 10 it waits no longer, so that baby fights do not drag.
+	return maxf(attack.get("cooldown", 0.0), takes + AUTO_GAP) * minf(recovery_scale, 1.0)
 
 
 static func max_stamina_for(stamina_stat: float) -> int:
@@ -976,6 +1000,9 @@ const DEFENCE_K := 40.0
 ## far more than the others. Damage is kept the same size around ATTACK_REF.
 const ATTACK_POWER := 0.8
 const ATTACK_REF := 10.0
+## Every attack stat counts this many points higher in a hit: a lot to a baby with 5,
+## next to nothing to a grown monster with 80.
+const EARLY_ATTACK := 8.0
 ## Hits are harder than heals by this much, to keep a fight with equal stats of 10 as it was,
 ## and then HIT_SHARE of that: a squishy monster takes six to eight hits, not three.
 const HIT_SHARE := 0.416
@@ -985,7 +1012,7 @@ const HIT_SCALE := DAMAGE_SCALE * (DEFENCE_K + ATTACK_REF) / DEFENCE_K * HIT_SHA
 ## What one hit takes off: the attacker's stat, the attack's multiplier and the
 ## target's defence.
 static func damage_for(attack_stat: float, multiplier: float, defence: float) -> float:
-	var power := pow(effective(attack_stat), ATTACK_POWER) * pow(ATTACK_REF, 1.0 - ATTACK_POWER)
+	var power := pow(effective(attack_stat) + EARLY_ATTACK, ATTACK_POWER) * pow(ATTACK_REF, 1.0 - ATTACK_POWER)
 	return power * multiplier * HIT_SCALE * DEFENCE_K / (DEFENCE_K + effective(defence))
 
 

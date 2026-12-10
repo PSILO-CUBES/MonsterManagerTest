@@ -26,6 +26,7 @@ const ACHIEVEMENTS := {
 	"first_medal": {"group": "Battles", "name": "Win a challenge medal", "gems": 200},
 	"five_medals": {"group": "Battles", "name": "Win 5 medals", "gems": 500},
 	"rank_up": {"group": "Battles", "name": "Rank up", "gems": 500},
+	"champion": {"group": "Battles", "name": "Become the champion", "gems": 1000},
 	"dex_25": {"group": "Collection", "name": "Find 25 monsters", "gems": 300},
 	"dex_50": {"group": "Collection", "name": "Find 50 monsters", "gems": 600},
 	"dex_all": {"group": "Collection", "name": "Find every monster", "gems": 1500},

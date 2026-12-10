@@ -29,6 +29,8 @@ var faces: Array = []
 var front := 0
 ## The face under the mouse, -1 for none.
 var hovered := -1
+## A face with something waiting on it, which glows and pulses; -1 for none.
+var calling := -1
 
 ## Per face: its corners, outward direction, middle and which way is up on it.
 var _corners: Array[PackedVector3Array] = []
@@ -188,6 +190,8 @@ func _draw() -> void:
 		color = color.darkened(0.45 * (1.0 - clampf(out.dot(LIGHT.normalized()), 0.0, 1.0)))
 		if i == hovered:
 			color = color.lightened(0.15)
+		if i == calling:
+			color = color.lightened(0.28 * _pulse())
 		var points := outline(i)
 		draw_colored_polygon(points, color)
 
@@ -210,7 +214,26 @@ func _draw() -> void:
 			RanchArt.text(self, lines[line], Vector2(0.0, 24.0 + (line - (lines.size() - 1) / 2.0) * 45.0),
 					print_size, Color("fff1d6"), RanchArt.INK)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
+	if calling >= 0 and is_showing(calling):
+		_draw_glow(calling)
 	if hovered >= 0:
 		var edge := outline(hovered)
 		edge.append(edge[0])
 		draw_polyline(edge, RanchArt.GOLD, 6.0)
+
+
+## 0 to 1 and back, about once a second.
+func _pulse() -> float:
+	return 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 5.0)
+
+
+## A golden light round a face that swells and fades.
+func _draw_glow(index: int) -> void:
+	var points := outline(index)
+	var middle := _project(_view() * _middles[index])
+	var grow := 1.0 + 0.05 * _pulse()
+	for i in points.size():
+		points[i] = middle + (points[i] - middle) * grow
+	points.append(points[0])
+	for layer: Array in [[30.0, 0.12], [18.0, 0.22], [9.0, 0.5], [4.0, 1.0]]:
+		draw_polyline(points, Color(RanchArt.GOLD, layer[1] * (0.45 + 0.55 * _pulse())), layer[0])
