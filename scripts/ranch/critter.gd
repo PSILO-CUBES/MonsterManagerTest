@@ -698,6 +698,9 @@ func _draw_status() -> void:
 		var rise := fmod(_time * 0.6, 1.0)
 		RanchArt.text(_status, "z", Vector2(54.0 + rise * 15.0, -36.0 - rise * 33.0), RanchArt.BIG,
 				Color(1.0, 1.0, 1.0, 1.0 - rise), Color(RanchArt.INK, 0.6 * (1.0 - rise)))
+		if _resting():
+			# Over its head, to watch it fill back up.
+			_draw_hp_bar(RanchArt.snap(body.position + Vector2(0.0, creature.head_height() - 18.0)).y)
 	elif monster.in_station():
 		_draw_hp_bar()
 
@@ -711,8 +714,8 @@ func _draw_status() -> void:
 
 
 ## The HP it has left, under its feet while it trains.
-func _draw_hp_bar() -> void:
-	var area := Rect2(-HP_BAR.x / 2.0, 57.0, HP_BAR.x, HP_BAR.y)
+func _draw_hp_bar(top := 57.0) -> void:
+	var area := Rect2(-HP_BAR.x / 2.0, top, HP_BAR.x, HP_BAR.y)
 	_status.draw_rect(area.grow(RanchArt.PX), RanchArt.WOOD_DARK)
 	_status.draw_rect(area, Color("c4a888"))
 	var length := snappedf(area.size.x * monster.hp_ratio(), float(RanchArt.PX))
@@ -725,6 +728,9 @@ func _think_of_food() -> void:
 	# It moves with the head as the monster hops or hangs from your hand.
 	var head: float = creature.head_height()
 	var at := RanchArt.snap(body.position + Vector2(0.0, head))
+	# Above the health bar, when that is up there.
+	if _resting():
+		at.y -= 24.0
 	# Two puffs leading up to the bubble.
 	RanchArt.panel(_status, Rect2(at + Vector2(0.0, -18.0), Vector2(15.0, 15.0)), Color.WHITE, RanchArt.WOOD)
 	RanchArt.panel(_status, Rect2(at + Vector2(9.0, -39.0), Vector2(18.0, 18.0)), Color.WHITE, RanchArt.WOOD)

@@ -1,8 +1,8 @@
 extends CanvasLayer
 ## Overlay: settings and controls on top, your team down the left, result banner.
 
-const MOBA_CONTROLS := "Right-click move   Q attack   W ability   E ultimate   Space/Shift dash"
-const WASD_CONTROLS := "WASD move   LMB/J attack   RMB/K ability   E ultimate   Space/Shift dash"
+const MOBA_CONTROLS := "Right-click move"
+const WASD_CONTROLS := "WASD move"
 
 @onready var info_label: Label = $Info
 @onready var team_list: TeamList = $Team
@@ -10,6 +10,10 @@ const WASD_CONTROLS := "WASD move   LMB/J attack   RMB/K ability   E ultimate   
 
 const DamageTracker := preload("res://scripts/damage_tracker.gd")
 const BattleSummary := preload("res://scripts/battle_summary.gd")
+const AbilityBar := preload("res://scripts/ability_bar.gd")
+
+## The moves of the monster you control, top left.
+var abilities := AbilityBar.new()
 
 ## The live damage tally in the corner.
 var tracker := DamageTracker.new()
@@ -18,6 +22,11 @@ var summary := BattleSummary.new()
 
 
 func _ready() -> void:
+	add_child(abilities)
+	# The line of help sits under the moves.
+	info_label.offset_left = 14.0
+	info_label.offset_top = 76.0
+	info_label.offset_bottom = 126.0
 	add_child(tracker)
 	add_child(summary)
 
@@ -36,6 +45,7 @@ func refresh(arena: Arena) -> void:
 				+ "   |   Backspace restart   [ ] enemy strength   N enemy count") % [
 						arena.enemies.size(), Arena.enemy_scale, arena.ally_order.to_upper(),
 						switch_keys]
+	abilities.refresh(arena)
 	team_list.refresh(arena)
 	tracker.refresh(arena)
 
@@ -53,10 +63,10 @@ func show_banner(text: String) -> void:
 
 ## A button back to the ranch, under the banner. It appears after a moment, so a
 ## last flurry of clicks does not press it.
-func offer_return(pressed: Callable) -> void:
+func offer_return(pressed: Callable, text := "") -> void:
 	var button := Button.new()
 	button.name = "Return"
-	button.text = "Back to the ranch"
+	button.text = "Back to the ranch" if text == "" else text
 	button.focus_mode = Control.FOCUS_NONE
 	button.position = Vector2(520.0, summary.bottom() + 14.0)
 	button.size = Vector2(240.0, 56.0)

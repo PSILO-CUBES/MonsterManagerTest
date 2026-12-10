@@ -34,6 +34,6 @@ func _draw() -> void:
 	if station.has("gains"):
 		lines = []
 		for stat: String in station["gains"]:
-			lines.append("%+d %s" % [station["gains"][stat], MonsterData.STAT_LABELS[stat]])
+			lines.append("%s %s" % [RanchData.gain_text(station["gains"][stat]), MonsterData.STAT_LABELS[stat]])
 	for i in lines.size():
 		RanchArt.text(self, lines[i], Vector2(102.0, 65.0 + i * 20.0), RanchArt.SMALL, RanchArt.ACCENT)

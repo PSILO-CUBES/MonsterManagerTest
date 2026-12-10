@@ -199,7 +199,9 @@ const SUPPLY_PRICES := {"food": 5, "medicine": 15}
 const SUPPLY_NAMES := {"food": "Food", "medicine": "Medicine"}
 ## Upgrades to the ranch, bought once. "effect" is two short lines for its card.
 const UPGRADES := {
-	"iv_reader": {"name": "IV Reader", "rank": 2, "price": 400, "effect": ["Shows your", "monsters' IVs"]},
+	"care_reader": {"name": "Care Reader", "rank": 1, "price": 200, "effect": ["Shows the", "Care window"]},
+	"moves_reader": {"name": "Moves Reader", "rank": 2, "price": 400, "effect": ["Shows the", "Moves window"]},
+	"iv_reader": {"name": "IV Reader", "rank": 3, "price": 600, "effect": ["Shows your", "monsters' IVs"]},
 	"beach_ball": {"name": "Beach Ball", "toy": true, "price": 150, "effect": ["Keep it up", "together"]},
 }
 ## What a station costs. A level 2 station is sold once you own its level 1, and
@@ -221,9 +223,6 @@ const STATION_RANKS := {"log": 1, "spar": 1, "garden": 2, "track": 2,
 
 ## Seconds one training repetition takes.
 const REP_SECONDS := 3.0
-## The most a stat can reach.
-const STAT_MAX := 120
-const HP_MAX := 400
 ## Stations cannot lower a stat below this. MP keeps enough for one special
 ## (MonsterData.SPECIAL_COST).
 const STAT_MIN := 1
@@ -499,11 +498,6 @@ const DROPPING_SECONDS := Vector2(45.0, 90.0)
 const MAX_DROPPINGS := 12
 
 
-## The most this stat can reach.
-static func stat_max(stat: String) -> int:
-	return HP_MAX if stat == "hp" else STAT_MAX
-
-
 ## The least a station can lower this stat to.
 static func stat_min(stat: String) -> int:
 	return int(MonsterData.SPECIAL_COST) if stat == "mp" else STAT_MIN
@@ -515,7 +509,7 @@ static func stat_range(stat: String, start: int, stage: String) -> Vector2i:
 	var scale: float = POTENTIAL_SCALE.get(stat, 1.0)
 	var down := roundi(POTENTIAL[stage]["down"] * scale)
 	var up := roundi(POTENTIAL[stage]["up"] * scale)
-	return Vector2i(maxi(start - down, stat_min(stat)), mini(start + up, stat_max(stat)))
+	return Vector2i(maxi(start - down, stat_min(stat)), start + up)
 
 
 ## What an individual value adds to a stat at a stage.
@@ -559,6 +553,15 @@ static func trained_stats(species: String, stage: String, share: float) -> Dicti
 ## Whose floor and furniture a station (or other room style) uses.
 static func theme_of(style: String) -> String:
 	return STATIONS.get(style, {}).get("theme", style)
+
+
+## What a station says it gives of a stat it lists at `base`: a gain is rolled, so it is
+## a range such as "+1~3", and a loss is always the same.
+static func gain_text(base: int) -> String:
+	if base <= 0:
+		return "%+d" % base
+	var span := gain_range(base)
+	return "+%d" % span.x if span.x == span.y else "+%d~%d" % [span.x, span.y]
 
 
 ## Short text for what a station does, e.g. "+2 SPEED -1 DEF".

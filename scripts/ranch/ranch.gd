@@ -7,6 +7,7 @@ const BeachBall := preload("res://scripts/ranch/beach_ball.gd")
 const CRITTER_SCENE := preload("res://scenes/critter.tscn")
 const ARENA_SCENE := preload("res://scenes/arena.tscn")
 const DebugMenu := preload("res://scripts/ranch/debug_menu.gd")
+const FinalBreak := preload("res://scripts/ranch/final_break.gd")
 const PAN_SPEED := 900.0
 ## While dragging, the view scrolls when the cursor is this close to a side.
 const EDGE_SCROLL := 60.0
@@ -98,6 +99,9 @@ var _from_globe := false
 ## The challenge battle being fought, if it is one.
 var _challenge := {}
 var debug_menu := DebugMenu.new()
+var final_break := FinalBreak.new()
+## Everyone who started the championship, for the breaks between its fights.
+var _final_team: Array[RaisedMonster] = []
 var _weather: Weather
 ## The beach ball toy, null until you buy it.
 var beach_ball: BeachBall
@@ -167,6 +171,7 @@ func _add_menus() -> void:
 	_add_menu(belt_menu)
 	_add_menu(day_screen)
 	_add_menu(expedition_screen)
+	_add_menu(final_break)
 	seen_day = Game.day()
 
 
@@ -551,6 +556,10 @@ func spawn_monster(entry: Dictionary) -> void:
 	var who := entry.duplicate()
 	who["color"] = SpriteData.roll_color(entry["sprite"], entry["color"])
 	var monster := RaisedMonster.create_grown(who)
+	if entry.get("trained", false):
+		monster.stats = RanchData.trained_stats(entry["species"], entry["stage"], 1.0)
+		monster.stage_stats = monster.stats.duplicate()
+		monster.hp = monster.stats["hp"]
 	Game.monsters.append(monster)
 	_arrive(monster)
 	print("[Debug] spawned %s" % monster.display_name())
@@ -825,6 +834,8 @@ func start_battle(fighters: Array[RaisedMonster], wild: Array, challenge := {}) 
 	var fee: int = RanchData.free_fee(wild) if free else ChallengeData.fee(challenge)
 	if Game.money < fee:
 		return
+	if challenge.get("final", -1) == 0:
+		_final_team = fighters.duplicate()
 	battle_menu.close()
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	_show_ranch(false)
@@ -845,6 +856,9 @@ func start_battle(fighters: Array[RaisedMonster], wild: Array, challenge := {}) 
 		battle.wild_training = ChallengeData.training_of(challenge, Game.effective_rank())
 		battle.reward = ChallengeData.reward(challenge)
 		_prepare_rewards(challenge)
+		var final: int = challenge.get("final", -1)
+		if final >= 0 and final + 1 < ChallengeData.FINALS.size():
+			battle.next_text = "Continue"
 	battle.return_requested.connect(func(won: bool) -> void:
 		Transition.change(_finish_battle.bind(won)))
 	get_tree().root.add_child(battle)
@@ -964,7 +978,7 @@ func _finish_battle(won: bool) -> void:
 	if won and _free_reward > 0:
 		Game.money += _free_reward
 	_free_reward = 0
-	# In the championship the next fight follows at once, for those still standing.
+	# In the championship those still standing get a break, then the next fight.
 	var final: int = _challenge.get("final", -1)
 	var standing: Array[RaisedMonster] = []
 	standing.assign(battle.challengers.filter(func(m: RaisedMonster) -> bool: return m.battle_refusal() == ""))
@@ -973,10 +987,27 @@ func _finish_battle(won: bool) -> void:
 	battle = null
 	if won and final >= 0 and final + 1 < ChallengeData.FINALS.size() and not standing.is_empty():
 		var after: Dictionary = ChallengeData.FINALS[final + 1]
-		start_battle(standing, after["team"], after)
+		_break_before(after, standing)
 		return
 	_show_ranch(true)
 
+
+## Heals the ones still standing and shows the break, whose button starts `after`.
+func _break_before(after: Dictionary, standing: Array[RaisedMonster]) -> void:
+	var team := _final_team if not _final_team.is_empty() else standing
+	var from: Array[float] = []
+	for monster in team:
+		from.append(monster.hp_ratio())
+	for monster in standing:
+		monster.hp = monster.stats["hp"]
+	_show_ranch(false)
+	for old: Dictionary in final_break.fight_pressed.get_connections():
+		final_break.fight_pressed.disconnect(old["callable"])
+	final_break.fight_pressed.connect(func() -> void:
+		Transition.change(func() -> void:
+			final_break.close()
+			start_battle(standing, after["team"], after)), CONNECT_ONE_SHOT)
+	final_break.show_break(after, team, from)
 
 # --- Evolutions -------------------------------------------------------------
 

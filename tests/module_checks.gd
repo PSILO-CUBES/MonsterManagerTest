@@ -30,6 +30,8 @@ func _run() -> void:
 	game.new_ranch()
 	_check(game.sockets == ["", "", "", ""] and not game.buy_module("hp_analyzer"), "four empty sockets, no credits")
 	game.money = 5000
+	# High enough a rank for the shop to sell every module.
+	game.rank = 5
 	change_scene_to_file("res://scenes/ranch.tscn")
 	await scene_changed
 	var ranch = current_scene
@@ -38,12 +40,17 @@ func _run() -> void:
 		await _key(KEY_B)
 	await _key(KEY_P)
 	await _click(ranch.shop.tabs["Modules"].get_global_rect().get_center())
-	_check(ranch.shop._cards.get_child_count() == ModuleData.MODULES.size(), "the shop has a modules tab")
+	# The headings are not cards.
+	var cards := func() -> Array: return ranch.shop._cards.get_children().filter(func(c) -> bool: return c is Button and not c.is_queued_for_deletion())
+	_check(cards.call().size() == ModuleData.MODULES.size(), "the shop has a modules tab: %d of %d" % [cards.call().size(), ModuleData.MODULES.size()])
 	await _shot("shop")
 	for i in ModuleData.MODULES.size():
-		await _click(ranch.shop._cards.get_child(0).get_global_rect().get_center())
+		await _click(cards.call()[0].get_global_rect().get_center())
 		await _frames(2)
-	_check(game.modules.size() == 6 and game.money == 5000 - 1250, "bought each once: %s" % [game.modules])
+	var total := 0
+	for each: Dictionary in ModuleData.MODULES.values():
+		total += each["price"]
+	_check(game.modules.size() == ModuleData.MODULES.size() and game.money == 5000 - total, "bought each once: %s" % [game.modules])
 	await _key(KEY_P)
 
 	await _key(KEY_H)
@@ -62,7 +69,7 @@ func _run() -> void:
 	await _shot("menu_spark")
 	await _drag(menu.place_of("iv_analyzer") + half, menu.socket_at(1) + half)
 	await _click(menu.tabs["radar"].get_global_rect().get_center())
-	_check(menu.in_drawer() == ["baby_radar", "cave_radar"], "radar tab")
+	_check(menu.in_drawer() == ModuleData.MODULES.keys().filter(func(id) -> bool: return ModuleData.MODULES[id]["type"] == "radar"), "radar tab: %s" % [menu.in_drawer()])
 	await _drag(menu.place_of("baby_radar") + half, menu.socket_at(2) + half)
 	_check(game.sockets == ["hp_analyzer", "iv_analyzer", "baby_radar", ""], "three in: %s" % [game.sockets])
 	await _drag(menu.place_of("hp_analyzer") + half, menu.socket_at(1) + half)

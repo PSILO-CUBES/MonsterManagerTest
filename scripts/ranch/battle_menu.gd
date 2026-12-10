@@ -371,7 +371,7 @@ func _show_league() -> void:
 	if league_pick == "final":
 		var finals := ChallengeData.FINALS
 		_title.text = "Championship"
-		_heading("%d fights back to back, with the HP you have left. The first:" % finals.size())
+		_heading("%d fights back to back. Your team heals in between, but not the knocked out." % finals.size())
 		_league_fight(finals[0])
 		_caption.text = "Then " + ", then ".join(finals.slice(1).map(
 				func(fight: Dictionary) -> String: return _names(fight["team"])))

@@ -744,8 +744,8 @@ const ATTACKS := {
 
 # Movement speed in pixels per second = base + square root of the speed stat * this, so
 # that speed 120 is twice as fast as 10 and not six times.
-const MOVE_SPEED_BASE := 120.0
-const MOVE_SPEED_ROOT := 31.6
+const MOVE_SPEED_BASE := 70.0
+const MOVE_SPEED_ROOT := 24.0
 
 # Stamina: attacks before tiring = stamina stat * this. A dodge costs 1 too.
 const ATTACKS_PER_STAMINA_POINT := 0.5
@@ -762,6 +762,11 @@ const DODGE_COOLDOWN := 0.35
 
 # Getting hit (player team). Enemies only flinch from specials.
 const STAGGER_TIME := 0.20
+## An ability, or a slow wind-up, is only broken off once it has cost this share of its max
+## HP while winding up: one big hit, or a couple of small ones.
+const POISE_SHARE := 0.1
+## A wind-up this long counts as slow.
+const POISE_WINDUP := 0.35
 const HURT_INVULNERABLE := 0.45
 # Seconds after a knockback before the next one can take hold, so nobody is kept from acting.
 const KNOCK_IMMUNITY := 2.0
@@ -956,6 +961,32 @@ static func effective_hp(hp: float) -> float:
 	var scale: float = RanchData.POTENTIAL_SCALE["hp"]
 	var points := effective(hp / scale) * scale
 	return pow(points, HP_POWER) * pow(HP_REF, 1.0 - HP_POWER)
+
+
+## How much bigger the hit areas of a basic attack and of an ability are at each stage.
+## Ultimates are the same at every stage.
+const AUTO_SIZE := {"baby": 1.0, "rookie": 1.15, "challenger": 1.3, "master": 1.45, "legend": 1.6}
+const ABILITY_SIZE := {"baby": 1.0, "rookie": 1.1, "challenger": 1.2, "master": 1.3, "legend": 1.4}
+
+
+## A copy of an attack with its hit area that many times the size. A lunge goes no further
+## and a shot flies no further, they only get wider.
+static func sized(attack: Dictionary, factor: float) -> Dictionary:
+	var result := attack.duplicate()
+	var keys := ["width", "length", "offset"]
+	if not (attack.has("lunge") or attack.has("shot")):
+		keys.append("range")
+	for key: String in keys:
+		if result.has(key):
+			result[key] = float(result[key]) * factor
+	# What it grows to when charged.
+	if result.has("full"):
+		var full: Dictionary = result["full"].duplicate()
+		for key: String in keys:
+			if full.has(key):
+				full[key] = float(full[key]) * factor
+		result["full"] = full
+	return result
 
 
 static func move_speed_for(speed_stat: float) -> float:

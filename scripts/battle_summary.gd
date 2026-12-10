@@ -14,6 +14,13 @@ const Creature := preload("res://scenes/creature_view.tscn")
 const STAGE_Y := 224.0
 ## The most height a monster on the stage may take.
 const STAGE_H := 100.0
+## The champion has no stats to make room for, so the team stands lower and bigger.
+const CHAMPION_Y := 300.0
+## On a rank up the team stands higher and smaller, to leave the list its room.
+const RANK_Y := 164.0
+const RANK_H := 52.0
+const CHAMPION_H := 170.0
+const LeagueCard := preload("res://scripts/ranch/league_card.gd")
 const WIN := Color("37946e")
 const LOSS := Color("ac3232")
 const STATS := [["Most damage", "dealt"], ["Most tanked", "tanked"], ["Most healed", "healed"]]
@@ -97,6 +104,10 @@ func _has_medal() -> bool:
 	return _arena != null and _won and _arena.medal_id != ""
 
 
+func _has_champion() -> bool:
+	return _arena != null and _won and _arena.champion
+
+
 func _has_rank_up() -> bool:
 	return _arena != null and _won and (_arena.rank_up_to > 0 or _arena.champion)
 
@@ -149,6 +160,8 @@ func _award_medal(wait: float) -> void:
 
 ## Where the bottom of everything is, for the button under it.
 func bottom() -> float:
+	if _has_champion():
+		return SHEET.end.y
 	return PURSE_TOP + (124.0 if _has_medal() or _has_rank_up() else 60.0)
 
 
@@ -194,9 +207,9 @@ func _set_stage() -> void:
 		view.set_pose("idle", false)
 		var tall: float = maxf(16.0, view.GROUND - view.head_height())
 		var wide: float = view._sheet["cell"] * view._sheet["scale"]
-		var fit := minf(STAGE_H / tall, SHEET.size.x / (team.size() + 1.0) / wide)
+		var fit := minf(_stage_height() / tall, SHEET.size.x / (team.size() + 1.0) / wide)
 		view.scale = Vector2.ONE * clampf(fit, 0.3, 2.0)
-		view.position = Vector2(x, STAGE_Y - view.GROUND * view.scale.y)
+		view.position = Vector2(x, _stage_feet() - view.GROUND * view.scale.y)
 		var fell := fighter.is_down()
 		view.set_pose("hurt" if fell else ("happy" if _won else "tired"), false)
 		if fell:
@@ -208,6 +221,18 @@ func _set_stage() -> void:
 			hop.tween_property(view, "position:y", view.position.y, 0.22).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 			hop.tween_interval(0.35)
 		_stage.append(view)
+
+
+func _stage_feet() -> float:
+	if _has_champion():
+		return CHAMPION_Y
+	return RANK_Y if _has_rank_up() else STAGE_Y
+
+
+func _stage_height() -> float:
+	if _has_champion():
+		return CHAMPION_H
+	return RANK_H if _has_rank_up() else STAGE_H
 
 
 ## Who on a side did most of something, null if nobody did any.
@@ -223,6 +248,9 @@ func _draw() -> void:
 	if _arena == null:
 		return
 	RanchArt.panel(self, SHEET, RanchArt.PAPER, RanchArt.WOOD)
+	if _has_champion():
+		_draw_champion()
+		return
 	var head := Rect2(SHEET.position + Vector2(12.0, 12.0), Vector2(SHEET.size.x - 24.0, 52.0))
 	RanchArt.panel(self, head, WIN if _won else LOSS, (WIN if _won else LOSS).darkened(0.3))
 	RanchArt.text(self, "VICTORY" if _won else "DEFEAT", head.get_center() + Vector2(0.0, 10.0),
@@ -284,25 +312,55 @@ func _draw_case() -> void:
 		draw_circle(_slot_at(target), _slot_radius() + 10.0 * (1.0 - _flash), Color(1, 1, 1, _flash * 0.6))
 
 
-## A qualification or the championship won: a line in the case row, and a sheet over the stats with all it opens.
+## A qualification won: a line in the case row, and a sheet over the stats, below your
+## team, with all it opens.
 func _draw_rank_up() -> void:
 	var box := _case_rect()
 	RanchArt.panel(self, box, Color("4d3a2a"), Color("2b2018"))
 	var a := _rank_a
-	RanchArt.text(self, "CHAMPION!" if _arena.champion else "RANK UP!   Rank %d" % _arena.rank_up_to, box.get_center() + Vector2(0.0, 8.0),
+	RanchArt.text(self, "RANK UP!   Rank %d" % _arena.rank_up_to, box.get_center() + Vector2(0.0, 8.0),
 			RanchArt.BIG, Color(0.88, 0.69, 0.19, a), Color(0, 0, 0, a))
-	var sheet := Rect2(SHEET.position + Vector2(24.0, 84.0), Vector2(SHEET.size.x - 48.0, SHEET.size.y - 108.0))
+	var top := RANK_Y + 8.0
+	var sheet := Rect2(Vector2(SHEET.position.x + 16.0, top), Vector2(SHEET.size.x - 32.0, SHEET.end.y - top - 10.0))
 	RanchArt.panel(self, sheet, Color(0.91, 0.86, 0.76, a), Color(0.56, 0.48, 0.34, a))
-	var y := sheet.position.y + 34.0
-	RanchArt.text(self, "Champion of the league" if _arena.champion else "Rank %d" % _arena.rank_up_to, Vector2(sheet.get_center().x, y), RanchArt.BIG,
+	var y := sheet.position.y + 30.0
+	RanchArt.text(self, "Rank %d" % _arena.rank_up_to, Vector2(sheet.get_center().x, y), RanchArt.BIG,
 			Color(0.55, 0.29, 0.14, a))
-	y += 40.0
-	for line in _arena.rank_up_lines:
-		for row in _wrap(line, 62):
+	y += 32.0
+	var wrapped: Array = _arena.rank_up_lines.map(func(line: String) -> Array[String]: return _wrap(line, 70))
+	var rows := 0
+	for block: Array in wrapped:
+		rows += block.size()
+	# The rows close up when there is a lot to list.
+	var step := minf(24.0, (sheet.end.y - 12.0 - y - 5.0 * (wrapped.size() - 1)) / maxf(1.0, rows - 1.0))
+	for block: Array in wrapped:
+		for row: String in block:
 			RanchArt.text(self, row, Vector2(sheet.get_center().x, y), RanchArt.SMALL, Color(0.13, 0.12, 0.2, a))
-			y += 26.0
-		y += 14.0
+			y += step
+		y += 5.0
 
+
+## The championship won, and nothing else on the sheet: your team on a golden step, then
+## the title between two trophies.
+func _draw_champion() -> void:
+	var head := Rect2(SHEET.position + Vector2(12.0, 12.0), Vector2(SHEET.size.x - 24.0, 52.0))
+	RanchArt.panel(self, head, Color("c08a1c"), Color("8a5a14"))
+	RanchArt.text(self, "CHAMPION!", head.get_center() + Vector2(0.0, 10.0), RanchArt.BIG, Color.WHITE, RanchArt.INK)
+	var middle := SHEET.get_center().x
+	draw_rect(Rect2(SHEET.position.x + 40.0, CHAMPION_Y, SHEET.size.x - 80.0, 12.0), Color("f0c030"))
+	draw_rect(Rect2(SHEET.position.x + 56.0, CHAMPION_Y + 12.0, SHEET.size.x - 112.0, 10.0), Color("c08a1c"))
+	for x: float in [middle - 290.0, middle + 234.0]:
+		_draw_icon(LeagueCard.TROPHY, Vector2(x, 350.0), 4.0)
+	RanchArt.text(self, "Champion of the league", Vector2(middle, 384.0), RanchArt.BIG, Color("8f4a24"))
+	for i in _arena.rank_up_lines.size():
+		RanchArt.text(self, _arena.rank_up_lines[i], Vector2(middle, 424.0 + i * 28.0), RanchArt.SMALL, RanchArt.INK)
+
+
+func _draw_icon(rows: Array[String], corner: Vector2, block: float) -> void:
+	for y in rows.size():
+		for x in rows[y].length():
+			if LeagueCard.COLORS.has(rows[y][x]):
+				draw_rect(Rect2(corner + Vector2(x, y) * block, Vector2(block, block)), LeagueCard.COLORS[rows[y][x]])
 
 ## A line cut into rows of about this many letters, at the commas.
 static func _wrap(line: String, width: int) -> Array[String]:

@@ -32,7 +32,7 @@ const MODULES := {
 		"picture": ["##.....##", ".##...##.", "..#...#..", ".........", "..#####..", ".#.....#.", "........."],
 	},
 	"iv_analyzer": {
-		"name": "IV Analyzer", "rank": 2, "type": "analyzer", "reads": "iv", "price": 400,
+		"name": "IV Analyzer", "rank": 3, "type": "analyzer", "reads": "iv", "price": 600,
 		"about": "Shows the IV total of wild monsters.",
 		"picture": ["###.#...#", ".#..#...#", ".#..#...#", ".#..#...#", ".#...#.#.", "###...#..", "........."],
 	},

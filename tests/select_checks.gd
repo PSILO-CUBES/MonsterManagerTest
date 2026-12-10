@@ -18,6 +18,7 @@ func _run() -> void:
 	await process_frame
 	game = root.get_node("Game")
 	game.new_ranch()
+	game.upgrades.append_array(["care_reader", "moves_reader"])
 	var raised = load("res://scripts/ranch/raised_monster.gd")
 	var mach = raised.create_grown({"name": "Mach", "sprite": "mach", "species": "mach", "stage": "challenger", "color": Color.GRAY})
 	var keewee = raised.create_grown({"name": "Keewee", "sprite": "keewee", "species": "keewee", "stage": "rookie", "color": Color.GRAY})

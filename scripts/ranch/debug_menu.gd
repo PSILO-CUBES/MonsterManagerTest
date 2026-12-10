@@ -154,6 +154,8 @@ const SPAWNS: Array[Dictionary] = [
 const TABS := {"baby": "Babies", "rookie": "Rookies", "challenger": "Challengers",
 		"master": "Veterans", "legend": "Legends"}
 
+## Whether the monsters spawned from here come fully trained.
+var spawn_trained := false
 
 func _ready() -> void:
 	layer = 3
@@ -196,7 +198,10 @@ func _ready() -> void:
 			button.text = entry["name"]
 			button.custom_minimum_size = Vector2(130.0, 48.0)
 			button.focus_mode = Control.FOCUS_NONE
-			button.pressed.connect(func() -> void: spawn_chosen.emit(entry))
+			button.pressed.connect(func() -> void:
+				var who := entry.duplicate()
+				who["trained"] = spawn_trained
+				spawn_chosen.emit(who))
 			grid.add_child(button)
 
 	var skins := HBoxContainer.new()
@@ -215,13 +220,25 @@ func _ready() -> void:
 	reset.pressed.connect(func() -> void:
 		Game.reset_collection()
 		island_chosen.emit(Game.island_theme))
-	var reveal := _skin_button(rows)
+	# One row for both, so the panel gets no taller.
+	var toggles := HBoxContainer.new()
+	toggles.alignment = BoxContainer.ALIGNMENT_CENTER
+	toggles.add_theme_constant_override("separation", 8)
+	rows.add_child(toggles)
+	var reveal := _skin_button(toggles)
 	reveal.toggle_mode = true
-	reveal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	reveal.text = "Reveal evolutions: off"
 	reveal.toggled.connect(func(on: bool) -> void:
 		Game.reveal_evolutions = on
 		reveal.text = "Reveal evolutions: " + ("on" if on else "off"))
+	# For trying the late fights: what you spawn comes with all its training, as strong as
+	# the championship's own monsters.
+	var trained := _skin_button(toggles)
+	trained.toggle_mode = true
+	trained.text = "Spawn fully trained: off"
+	trained.toggled.connect(func(on: bool) -> void:
+		spawn_trained = on
+		trained.text = "Spawn fully trained: " + ("on" if on else "off"))
 	# Balance test: six fights one after the other, set up for you.
 	var test := HBoxContainer.new()
 	test.alignment = BoxContainer.ALIGNMENT_CENTER

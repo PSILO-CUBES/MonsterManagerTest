@@ -76,6 +76,8 @@ var overhead := 0.0
 var _facing_left := false
 var _dodge_direction := Vector2.ZERO
 var _dodge_cooldown := 0.0
+## What it has lost since the wind-up it is in began.
+var _windup_taken := 0.0
 var _attack_cooldown := 0.0
 var _special_cooldown := 0.0
 var _ultimate_cooldown := 0.0
@@ -238,12 +240,27 @@ func state_progress() -> float:
 
 ## The basic attack it would use next.
 func basic_attack() -> Dictionary:
-	return MonsterData.ATTACKS[_basic_id()]
+	return _sized(_basic_id(), false)
+
+
+## An attack as this monster does it: its hit area grows with the stage.
+func _sized(id: String, is_special: bool) -> Dictionary:
+	if id == data["ultimate"]:
+		return MonsterData.ATTACKS[id].duplicate()
+	var stage := "baby" if monster_id in MonsterData.BABIES else EvolutionData.stage_of(monster_id)
+	var sizes: Dictionary = MonsterData.ABILITY_SIZE if is_special else MonsterData.AUTO_SIZE
+	return MonsterData.sized(MonsterData.ATTACKS[id], sizes[stage])
 
 
 func _basic_id() -> String:
 	var id: String = data["attack"]
 	return MonsterData.ATTACKS[id]["alternate"] if _second_head else id
+
+
+## Seconds a move still has to wait: 0 the basic attack, 1 the ability, 2 the ultimate,
+## 3 the dash.
+func cooldown_left(slot: int) -> float:
+	return [_attack_cooldown, _special_cooldown, _ultimate_cooldown, _dodge_cooldown][slot]
 
 
 func attack_ready() -> bool:
@@ -258,7 +275,7 @@ func is_ranged() -> bool:
 func special_attack() -> Dictionary:
 	if data["special"] == "":
 		return {}
-	return MonsterData.ATTACKS[data["special"]]
+	return _sized(data["special"], true)
 
 
 func special_ready() -> bool:
@@ -379,6 +396,8 @@ func receive_hit(damage: float, from_special: bool, stagger := 0.0) -> bool:
 		return false
 	damage = _shatter(damage)
 	var taken := _lose(damage)
+	if state == State.WINDUP:
+		_windup_taken += taken
 	_store(taken)
 	_flash = 0.12
 	print("[%s] hit for %.0f | hp %.0f/%.0f" % [display_name, damage, hp, max_hp])
@@ -386,9 +405,9 @@ func receive_hit(damage: float, from_special: bool, stagger := 0.0) -> bool:
 		_go_down()
 	elif team == PLAYER_TEAM:
 		_invulnerable = MonsterData.HURT_INVULNERABLE
-		if not _is_steady() and not is_feared():
+		if not _is_steady() and not is_feared() and not _holds_on():
 			_enter(State.STAGGER, stagger if stagger > 0.0 else MonsterData.STAGGER_TIME)
-	elif from_special and not _is_steady() and not is_feared():
+	elif from_special and not _is_steady() and not is_feared() and not _holds_on():
 		# Enemies shrug off basic hits but a special interrupts them.
 		_enter(State.STAGGER, stagger if stagger > 0.0 else MonsterData.STAGGER_TIME * 3.0)
 	return true
@@ -396,7 +415,7 @@ func receive_hit(damage: float, from_special: bool, stagger := 0.0) -> bool:
 
 ## Staggers it whatever the hit was, unless it is doing something hits leave alone.
 func stagger_for(seconds: float) -> void:
-	if not is_down() and not _is_steady() and (state != State.STAGGER or state_time < seconds):
+	if not is_down() and not _is_steady() and not _holds_on() and (state != State.STAGGER or state_time < seconds):
 		_enter(State.STAGGER, seconds)
 
 
@@ -520,7 +539,7 @@ func heal(amount: float, by: Monster = null) -> void:
 func knock_back(direction: Vector2, distance: float, stagger: float, delay := 0.0,
 		follow_up := false) -> void:
 	if is_down() or (_knock_immune > 0.0 and not follow_up) or is_biding() \
-			or is_rampaging():
+			or is_rampaging() or _holds_on():
 		return
 	_knock = direction.normalized() * distance / KNOCK_SLIDE
 	_knock_stagger = stagger
@@ -582,6 +601,12 @@ func is_stalking() -> bool:
 func _is_steady() -> bool:
 	return is_leaping() or is_biding() or is_stalking() or is_rampaging() \
 			or (state == State.STRIKE and attack.has("hold"))
+
+
+## Whether it is winding up something that it has not yet been hurt enough to lose.
+func _holds_on() -> bool:
+	return state == State.WINDUP and _windup_taken < max_hp * MonsterData.POISE_SHARE \
+			and (attack["special"] or attack.has("charge") or attack["windup"] >= MonsterData.POISE_WINDUP)
 
 
 func is_biding() -> bool:
@@ -707,7 +732,7 @@ func stand_down() -> void:
 # --- Internals ---------------------------------------------------------------
 
 func _start_attack(attack_id: String, is_special: bool, direction: Vector2) -> void:
-	attack = MonsterData.ATTACKS[attack_id].duplicate()
+	attack = _sized(attack_id, is_special)
 	attack["id"] = attack_id
 	attack["special"] = is_special
 	calm = 0.0
@@ -717,6 +742,7 @@ func _start_attack(attack_id: String, is_special: bool, direction: Vector2) -> v
 		landing = _landing_for(aim * float(attack["throw"]))
 	elif attack.has("leap") or attack.has("throw"):
 		landing = _landing_for(direction.limit_length(AttackShape.reach(attack)))
+	_windup_taken = 0.0
 	stored = 0.0
 	charged = 0.0
 	let_go = false

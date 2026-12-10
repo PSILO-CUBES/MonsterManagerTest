@@ -14,7 +14,7 @@ motion_mode = 1
 script = ExtResource("1_monster")
 
 [node name="Telegraph" type="Node2D" parent="."]
-z_index = -1
+z_index = 4
 script = ExtResource("2_telegraph")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]

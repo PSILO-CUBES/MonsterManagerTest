@@ -656,7 +656,7 @@ func _field(data, middle: Vector2) -> void:
 	await _frames(35)
 	var bubbles := _bubbles()
 	var spot := middle + Vector2(200, 0)
-	_check(bubbles.size() == 8 and bubbles.all(func(b) -> bool: return b.position.distance_to(spot) <= 110.0), "8 bubbles round the spot")
+	_check(bubbles.size() == 8 and bubbles.all(func(b) -> bool: return b.position.distance_to(spot) <= 110.0 * data.ABILITY_SIZE["rookie"] + 0.1), "8 bubbles round the spot")
 	await _shot("field")
 	friend.position = bubbles[0].position
 	await _frames(2)

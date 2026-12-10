@@ -82,6 +82,8 @@ var medals_needed := 0
 var rank_up_to := 0
 ## Winning this one makes you champion.
 var champion := false
+## What the button on the result sheet says if you win.
+var next_text := ""
 ## One line for each thing it opens, such as "Fights: A, B", and the next goal.
 var rank_up_lines: Array[String] = []
 ## A key of ThemeData.THEMES. Set it before the arena is added.
@@ -915,7 +917,8 @@ func _end_battle(player_won: bool) -> void:
 		elif hurt.size() > 1:
 			notes = "%d of yours are hurt" % hurt.size()
 		hud.show_summary(self, player_won, notes, money_before, reward)
-		hud.offer_return(func() -> void: return_requested.emit(player_won))
+		hud.offer_return(func() -> void: return_requested.emit(player_won),
+				next_text if player_won else "")
 	battle_ended.emit(player_won)
 
 

@@ -106,12 +106,18 @@ func _process(_delta: float) -> void:
 
 func page_wanted() -> String:
 	if pinned:
-		return tab
-	if Input.is_key_pressed(KEY_SHIFT):
+		return tab if _unlocked(tab) else "stats"
+	if Input.is_key_pressed(KEY_SHIFT) and _unlocked("care"):
 		return "care"
-	if Input.is_key_pressed(KEY_CTRL):
+	if Input.is_key_pressed(KEY_CTRL) and _unlocked("kit"):
 		return "kit"
 	return "stats"
+
+
+## The Care and Moves pages each take their reader from the shop.
+func _unlocked(page: String) -> bool:
+	var needs: String = {"care": "care_reader", "kit": "moves_reader"}.get(page, "")
+	return needs == "" or Game.upgrades.has(needs)
 
 
 func _fill() -> void:
@@ -144,13 +150,15 @@ static func monster_rows(monster: RaisedMonster, target: String) -> Array:
 	var result: Array = []
 	for stat in MonsterData.STAT_NAMES:
 		var now: int = monster.stats[stat]
+		# Only which way it goes: a gain is rolled, and the card has no room for a range.
 		var change := monster.changed_stat(stat, gains.get(stat, 0)) - now
+		var shown := "+" if change > 0 else ("-" if change < 0 else "")
 		var value := str(now)
 		if stat == "hp":
 			value = "%d/%s" % [int(monster.hp), value]
 		if Game.upgrades.has("iv_reader") and monster.iv.get(stat, 0) > 0:
 			value += " (iv %d)" % monster.iv[stat]
-		result.append([MonsterData.STAT_LABELS[stat], value, "%+d" % change if change != 0 else "", monster.stat_fill(stat)])
+		result.append([MonsterData.STAT_LABELS[stat], value, shown, monster.stat_fill(stat)])
 	return result
 
 
@@ -211,7 +219,7 @@ static func station_rows(station_id: String) -> Array:
 		return rows
 	var result: Array = []
 	for stat: String in station["gains"]:
-		result.append([MonsterData.STAT_LABELS[stat], "", "%+d" % station["gains"][stat]])
+		result.append([MonsterData.STAT_LABELS[stat], "", RanchData.gain_text(station["gains"][stat])])
 	result.append(["HP cost", str(station["cost"]), ""])
 	result.append(["Risk", "%d%%" % roundi(station["risk"] * 100.0), ""])
 	return result
@@ -303,12 +311,18 @@ func _draw() -> void:
 	if _monster != null and pinned:
 		_draw_tabs()
 	elif _monster != null:
-		RanchArt.text(self, "Shift: care   Ctrl: moves", Vector2(WIDTH / 2.0, size.y + 15.0), RanchArt.SMALL, WHITE, RanchArt.INK)
+		var keys: Array[String] = []
+		if _unlocked("care"):
+			keys.append("Shift: care")
+		if _unlocked("kit"):
+			keys.append("Ctrl: moves")
+		RanchArt.text(self, "   ".join(keys), Vector2(WIDTH / 2.0, size.y + 15.0), RanchArt.SMALL, WHITE, RanchArt.INK)
 
 
 ## The tabs under a pinned card: the pages, and the expedition once it is a challenger.
 func tab_list() -> Array[Dictionary]:
 	var tabs: Array[Dictionary] = [{"id": "stats", "text": "Stats"}, {"id": "care", "text": "Care"}, {"id": "kit", "text": "Moves"}]
+	tabs = tabs.filter(func(entry: Dictionary) -> bool: return _unlocked(entry["id"]))
 	if _monster != null and _monster.stage in ExpeditionData.TIERS:
 		tabs.append({"id": "trip", "text": "Trip"})
 	var width := (WIDTH - 7.0 * (tabs.size() - 1)) / tabs.size()

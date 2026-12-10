@@ -67,7 +67,8 @@ func _run() -> void:
 	owner.iv = {"atk": 3}
 	var shows := func() -> bool: return str(load("res://scripts/ranch/monster_card.gd").monster_rows(owner, "")).contains("(iv 3)")
 	_check(not shows.call(), "IVs are hidden without the IV Reader")
-	game.money = 400
+	game.money = 600
+	game.rank = 3
 	await _key(KEY_P)
 	await _frames(5)
 	await _shot("ranch_tab")
